@@ -74,7 +74,7 @@ func (w *VehicleWorker) Run() {
 	}
 
 	if len(dataset) > 0 {
-		filename := fmt.Sprintf("%s.parquet", time.Now().Format("20060102_150405"))
+		filename := fmt.Sprintf("data/%s.parquet", time.Now().Format("20060102_150405"))
 		_ = parquet.WriteFile(filename, dataset)
 	}
 }
