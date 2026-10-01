@@ -32,6 +32,8 @@ func fetchVehicle(req api.VehicleAPIRequest, client *http.Client) ([]api.Vehicle
 		return nil, err
 	}
 
+	fmt.Println(data)
+
 	return data, nil
 }
 
