@@ -1,0 +1,3738 @@
+[
+  {
+    "osm_id": 3775543930,
+    "osm_type": "node",
+    "nome": "Aracê de Santo Antônio I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9428821,
+    "longitude": -47.9431771
+  },
+  {
+    "osm_id": 6137907845,
+    "osm_type": "node",
+    "nome": "Aracê de Santo Antônio II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9467771,
+    "longitude": -47.9392107
+  },
+  {
+    "osm_id": 6137907846,
+    "osm_type": "node",
+    "nome": "Aracê de Santo Antônio III",
+    "tipo_osm": "suburb",
+    "latitude": -21.9322974,
+    "longitude": -47.9354525
+  },
+  {
+    "osm_id": 1125185346,
+    "osm_type": "node",
+    "nome": "Arnon de Melo (São Carlos V)",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9895841,
+    "longitude": -47.9279583
+  },
+  {
+    "osm_id": 993164299,
+    "osm_type": "way",
+    "nome": "Arnon de Melo (São Carlos V)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9916353,
+    "longitude": -47.9272015
+  },
+  {
+    "osm_id": 1096070654,
+    "osm_type": "node",
+    "nome": "Azulville",
+    "tipo_osm": "suburb",
+    "latitude": -22.0275009,
+    "longitude": -47.867797
+  },
+  {
+    "osm_id": 993358585,
+    "osm_type": "way",
+    "nome": "Azulville I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0272783,
+    "longitude": -47.8677851
+  },
+  {
+    "osm_id": 1096070683,
+    "osm_type": "node",
+    "nome": "Azulville II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0293795,
+    "longitude": -47.8675825
+  },
+  {
+    "osm_id": 993358586,
+    "osm_type": "way",
+    "nome": "Azulville II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0293922,
+    "longitude": -47.8674808
+  },
+  {
+    "osm_id": 4272084449,
+    "osm_type": "node",
+    "nome": "Babilônia",
+    "tipo_osm": "suburb",
+    "latitude": -21.9961765,
+    "longitude": -47.7928752
+  },
+  {
+    "osm_id": 416766213,
+    "osm_type": "node",
+    "nome": "Balneário de Pratas",
+    "tipo_osm": "suburb",
+    "latitude": -27.0790664,
+    "longitude": -53.0537171
+  },
+  {
+    "osm_id": 504168646,
+    "osm_type": "node",
+    "nome": "Bela Vista São-Carlense",
+    "tipo_osm": "suburb",
+    "latitude": -22.0350836,
+    "longitude": -47.9040748
+  },
+  {
+    "osm_id": 1004781944,
+    "osm_type": "way",
+    "nome": "C.E.A.T. Centro Empresarial de Alta Tecnologia Dr. Emílio Fehr",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0705576,
+    "longitude": -47.8826485
+  },
+  {
+    "osm_id": 1015694028,
+    "osm_type": "way",
+    "nome": "CIdade Jardim",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9993177,
+    "longitude": -47.8938492
+  },
+  {
+    "osm_id": 1004106748,
+    "osm_type": "way",
+    "nome": "Centreville",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0229053,
+    "longitude": -47.8836543
+  },
+  {
+    "osm_id": 5560277480,
+    "osm_type": "node",
+    "nome": "Centro",
+    "tipo_osm": "suburb",
+    "latitude": -22.0220194,
+    "longitude": -47.8929316
+  },
+  {
+    "osm_id": 1111531050,
+    "osm_type": "node",
+    "nome": "Chácara Bataglia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0034575,
+    "longitude": -47.8863365
+  },
+  {
+    "osm_id": 993523924,
+    "osm_type": "way",
+    "nome": "Chácara Bataglia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0033236,
+    "longitude": -47.885906
+  },
+  {
+    "osm_id": 1111531067,
+    "osm_type": "node",
+    "nome": "Chácara Casale",
+    "tipo_osm": "suburb",
+    "latitude": -22.0037065,
+    "longitude": -47.8925202
+  },
+  {
+    "osm_id": 997043834,
+    "osm_type": "way",
+    "nome": "Chácara Casale",
+    "tipo_osm": "suburb",
+    "latitude": -22.003651,
+    "longitude": -47.8923745
+  },
+  {
+    "osm_id": 9477323032,
+    "osm_type": "node",
+    "nome": "Chácara Ferradura",
+    "tipo_osm": "suburb",
+    "latitude": -22.0432582,
+    "longitude": -47.9193971
+  },
+  {
+    "osm_id": 1028213960,
+    "osm_type": "way",
+    "nome": "Chácara Ferradura",
+    "tipo_osm": "suburb",
+    "latitude": -22.0431856,
+    "longitude": -47.9190917
+  },
+  {
+    "osm_id": 1160925926,
+    "osm_type": "way",
+    "nome": "Chácara Monjolinho",
+    "tipo_osm": "suburb",
+    "latitude": -22.0020715,
+    "longitude": -47.9009985
+  },
+  {
+    "osm_id": 1111531032,
+    "osm_type": "node",
+    "nome": "Chácara Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0005908,
+    "longitude": -47.8828286
+  },
+  {
+    "osm_id": 1147641313,
+    "osm_type": "way",
+    "nome": "Chácara Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0005836,
+    "longitude": -47.882869
+  },
+  {
+    "osm_id": 1147477042,
+    "osm_type": "way",
+    "nome": "Chácara Parolo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0131381,
+    "longitude": -47.8810338
+  },
+  {
+    "osm_id": 9198488386,
+    "osm_type": "node",
+    "nome": "Chácara São Caetano",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0068346,
+    "longitude": -47.8761886
+  },
+  {
+    "osm_id": 996159768,
+    "osm_type": "way",
+    "nome": "Chácara São Caetano",
+    "tipo_osm": "suburb",
+    "latitude": -22.0072199,
+    "longitude": -47.8762605
+  },
+  {
+    "osm_id": 9673076911,
+    "osm_type": "node",
+    "nome": "Chácara São João",
+    "tipo_osm": "suburb",
+    "latitude": -22.0119602,
+    "longitude": -47.8765405
+  },
+  {
+    "osm_id": 1052550526,
+    "osm_type": "way",
+    "nome": "Chácara São João",
+    "tipo_osm": "suburb",
+    "latitude": -22.011802,
+    "longitude": -47.8766077
+  },
+  {
+    "osm_id": 9477419596,
+    "osm_type": "node",
+    "nome": "Chácara das Flores",
+    "tipo_osm": "suburb",
+    "latitude": -22.0542664,
+    "longitude": -47.8783735
+  },
+  {
+    "osm_id": 1028223666,
+    "osm_type": "way",
+    "nome": "Chácara das Flores",
+    "tipo_osm": "suburb",
+    "latitude": -22.0544615,
+    "longitude": -47.8774749
+  },
+  {
+    "osm_id": 10797733641,
+    "osm_type": "node",
+    "nome": "Chácaras Monjolinho",
+    "tipo_osm": "suburb",
+    "latitude": -22.0018216,
+    "longitude": -47.9011693
+  },
+  {
+    "osm_id": 10797688992,
+    "osm_type": "node",
+    "nome": "Chácaras de Recreio Monte Carlo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0088742,
+    "longitude": -47.8540191
+  },
+  {
+    "osm_id": 1160923546,
+    "osm_type": "way",
+    "nome": "Chácaras de Recreio Monte Carlo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0094258,
+    "longitude": -47.8529326
+  },
+  {
+    "osm_id": 569075427,
+    "osm_type": "node",
+    "nome": "Cidade Jardim",
+    "tipo_osm": "suburb",
+    "latitude": -21.9996964,
+    "longitude": -47.8937761
+  },
+  {
+    "osm_id": 1016426405,
+    "osm_type": "way",
+    "nome": "Cidade Universitária",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0057648,
+    "longitude": -47.893992
+  },
+  {
+    "osm_id": 956193478,
+    "osm_type": "way",
+    "nome": "Condomínio Faixa Azul",
+    "tipo_osm": "suburb",
+    "latitude": -21.9579679,
+    "longitude": -47.8881868
+  },
+  {
+    "osm_id": 1125165993,
+    "osm_type": "node",
+    "nome": "Condomínio Moradas São Carlos I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9804039,
+    "longitude": -47.94346
+  },
+  {
+    "osm_id": 4732928,
+    "osm_type": "relation",
+    "nome": "Condomínio Moradas São Carlos I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9802444,
+    "longitude": -47.9440495
+  },
+  {
+    "osm_id": 9421609637,
+    "osm_type": "node",
+    "nome": "Condomínio Parque Faber III",
+    "tipo_osm": "suburb",
+    "latitude": -22.013012,
+    "longitude": -47.9222525
+  },
+  {
+    "osm_id": 4748715,
+    "osm_type": "relation",
+    "nome": "Condomínio Parque Residencial Dahma III",
+    "tipo_osm": "suburb",
+    "latitude": -21.9710658,
+    "longitude": -47.8937318
+  },
+  {
+    "osm_id": 88846148,
+    "osm_type": "way",
+    "nome": "Condomínio Parque Residencial Damha I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9642811,
+    "longitude": -47.9019073
+  },
+  {
+    "osm_id": 4748713,
+    "osm_type": "relation",
+    "nome": "Condomínio Parque Residencial Damha II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9688508,
+    "longitude": -47.898359
+  },
+  {
+    "osm_id": 3818194101,
+    "osm_type": "node",
+    "nome": "Condomínio Recanto dos Pássaros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0542767,
+    "longitude": -47.792575
+  },
+  {
+    "osm_id": 1147474639,
+    "osm_type": "way",
+    "nome": "Condomínio Recanto dos Pássaros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0541253,
+    "longitude": -47.7921979
+  },
+  {
+    "osm_id": 9191369373,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial Bosque de São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -21.9628152,
+    "longitude": -47.8872375
+  },
+  {
+    "osm_id": 956193476,
+    "osm_type": "way",
+    "nome": "Condomínio Residencial Bosque de São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -21.9625817,
+    "longitude": -47.8870616
+  },
+  {
+    "osm_id": 1123346356,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial Eldorado",
+    "tipo_osm": "suburb",
+    "latitude": -21.9800971,
+    "longitude": -47.9274614
+  },
+  {
+    "osm_id": 96935683,
+    "osm_type": "way",
+    "nome": "Condomínio Residencial Eldorado",
+    "tipo_osm": "suburb",
+    "latitude": -21.9802957,
+    "longitude": -47.9272177
+  },
+  {
+    "osm_id": 10693716345,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial Montreal",
+    "tipo_osm": "suburb",
+    "latitude": -21.9847143,
+    "longitude": -47.9291918
+  },
+  {
+    "osm_id": 56670969,
+    "osm_type": "way",
+    "nome": "Condomínio Residencial Montreal",
+    "tipo_osm": "suburb",
+    "latitude": -21.9847775,
+    "longitude": -47.9289203
+  },
+  {
+    "osm_id": 1122406133,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial Quebec",
+    "tipo_osm": "suburb",
+    "latitude": -21.9864196,
+    "longitude": -47.9338191
+  },
+  {
+    "osm_id": 96859531,
+    "osm_type": "way",
+    "nome": "Condomínio Residencial Quebec",
+    "tipo_osm": "suburb",
+    "latitude": -21.9867099,
+    "longitude": -47.9340095
+  },
+  {
+    "osm_id": 10608714029,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial Reserva Aquarela",
+    "tipo_osm": "suburb",
+    "latitude": -22.0100026,
+    "longitude": -47.9172729
+  },
+  {
+    "osm_id": 4732931,
+    "osm_type": "relation",
+    "nome": "Condomínio Residencial Reserva Aquarela",
+    "tipo_osm": "suburb",
+    "latitude": -22.0100869,
+    "longitude": -47.917125
+  },
+  {
+    "osm_id": 7770135456,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial São Carlos Moradas II",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9833713,
+    "longitude": -47.9427759
+  },
+  {
+    "osm_id": 6872116167,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial São Carlos Moradas III",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9873854,
+    "longitude": -47.9422518
+  },
+  {
+    "osm_id": 10292147889,
+    "osm_type": "node",
+    "nome": "Condomínio Residencial Village São Carlos I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9756055,
+    "longitude": -47.9015218
+  },
+  {
+    "osm_id": 1125185513,
+    "osm_type": "node",
+    "nome": "Condomínio Terra Nova Rodobens São Carlos I",
+    "tipo_osm": "suburb",
+    "latitude": -21.986095,
+    "longitude": -47.9392609
+  },
+  {
+    "osm_id": 10608572745,
+    "osm_type": "node",
+    "nome": "Conjunto Habitacional Doutor Romeu Santini (São Carlos VI)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0264736,
+    "longitude": -47.9172726
+  },
+  {
+    "osm_id": 1138093019,
+    "osm_type": "way",
+    "nome": "Conjunto Habitacional Doutor Romeu Santini (São Carlos VI)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0266792,
+    "longitude": -47.9172097
+  },
+  {
+    "osm_id": 1138093030,
+    "osm_type": "way",
+    "nome": "Conjunto Habitacional Doutor Romeu Santini (São Carlos VI)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0253062,
+    "longitude": -47.9149445
+  },
+  {
+    "osm_id": 9684112642,
+    "osm_type": "node",
+    "nome": "Conjunto Habitacional João Tavoni",
+    "tipo_osm": "suburb",
+    "latitude": -21.7673398,
+    "longitude": -47.7919543
+  },
+  {
+    "osm_id": 1053773656,
+    "osm_type": "way",
+    "nome": "Conjunto Habitacional João Tavoni",
+    "tipo_osm": "suburb",
+    "latitude": -21.7674693,
+    "longitude": -47.7917307
+  },
+  {
+    "osm_id": 1125185574,
+    "osm_type": "node",
+    "nome": "Conjunto Habitacional Santa Angelina",
+    "tipo_osm": "suburb",
+    "latitude": -21.9938695,
+    "longitude": -47.9288792
+  },
+  {
+    "osm_id": 992589867,
+    "osm_type": "way",
+    "nome": "Conjunto Habitacional Santa Angelina",
+    "tipo_osm": "suburb",
+    "latitude": -21.9940748,
+    "longitude": -47.9291756
+  },
+  {
+    "osm_id": 1125185482,
+    "osm_type": "node",
+    "nome": "Conjunto Habitacional São Carlos III",
+    "tipo_osm": "suburb",
+    "latitude": -21.9924547,
+    "longitude": -47.9249877
+  },
+  {
+    "osm_id": 996970258,
+    "osm_type": "way",
+    "nome": "Conjunto Habitacional São Carlos III",
+    "tipo_osm": "suburb",
+    "latitude": -21.9926045,
+    "longitude": -47.9253193
+  },
+  {
+    "osm_id": 1050661134,
+    "osm_type": "way",
+    "nome": "Convívio Residencial Ise Koizumi",
+    "tipo_osm": "suburb",
+    "latitude": -21.9918371,
+    "longitude": -47.9025256
+  },
+  {
+    "osm_id": 6411068,
+    "osm_type": "relation",
+    "nome": "Damha Golf",
+    "tipo_osm": "suburb",
+    "latitude": -21.9565932,
+    "longitude": -47.8952956
+  },
+  {
+    "osm_id": 9135367,
+    "osm_type": "relation",
+    "nome": "Damha IV",
+    "tipo_osm": "suburb",
+    "latitude": -21.9642694,
+    "longitude": -47.8931625
+  },
+  {
+    "osm_id": 4748716,
+    "osm_type": "relation",
+    "nome": "Damha Village III",
+    "tipo_osm": "suburb",
+    "latitude": -21.9731681,
+    "longitude": -47.8974986
+  },
+  {
+    "osm_id": 9135366,
+    "osm_type": "relation",
+    "nome": "Damha Village IV",
+    "tipo_osm": "suburb",
+    "latitude": -21.9768394,
+    "longitude": -47.8908638
+  },
+  {
+    "osm_id": 10797689003,
+    "osm_type": "node",
+    "nome": "Desmembramento Chácaras de Recreio Monte Carlo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0170824,
+    "longitude": -47.8556672
+  },
+  {
+    "osm_id": 1160923547,
+    "osm_type": "way",
+    "nome": "Desmembramento Chácaras de Recreio Monte Carlo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0172007,
+    "longitude": -47.8556678
+  },
+  {
+    "osm_id": 1164757337,
+    "osm_type": "way",
+    "nome": "Distrito Industrial Miguel Abdelnur",
+    "tipo_osm": "suburb",
+    "latitude": -22.0409522,
+    "longitude": -47.8728239
+  },
+  {
+    "osm_id": 5025457617,
+    "osm_type": "node",
+    "nome": "Encontro Valparaíso I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9266801,
+    "longitude": -47.9177146
+  },
+  {
+    "osm_id": 1021284379,
+    "osm_type": "way",
+    "nome": "Encontro Valparaíso I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9265177,
+    "longitude": -47.9182165
+  },
+  {
+    "osm_id": 9419352369,
+    "osm_type": "node",
+    "nome": "Encontro Valparaíso II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9332661,
+    "longitude": -47.9293119
+  },
+  {
+    "osm_id": 1021289604,
+    "osm_type": "way",
+    "nome": "Encontro Valparaíso II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9331452,
+    "longitude": -47.9287483
+  },
+  {
+    "osm_id": 1017685177,
+    "osm_type": "way",
+    "nome": "Estância Balneária Concórdia",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9143531,
+    "longitude": -47.8064761
+  },
+  {
+    "osm_id": 1017685178,
+    "osm_type": "way",
+    "nome": "Estância Balneária Concórdia Prolongamento",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9084077,
+    "longitude": -47.8056376
+  },
+  {
+    "osm_id": 11263414060,
+    "osm_type": "node",
+    "nome": "Estância Maria Alice",
+    "tipo_osm": "suburb",
+    "latitude": -22.0496698,
+    "longitude": -47.9285791
+  },
+  {
+    "osm_id": 1215648594,
+    "osm_type": "way",
+    "nome": "Estância Maria Alice",
+    "tipo_osm": "suburb",
+    "latitude": -22.0496379,
+    "longitude": -47.9285907
+  },
+  {
+    "osm_id": 1125185588,
+    "osm_type": "node",
+    "nome": "Jardim Acapulco",
+    "tipo_osm": "suburb",
+    "latitude": -21.9955714,
+    "longitude": -47.9130292
+  },
+  {
+    "osm_id": 992570350,
+    "osm_type": "way",
+    "nome": "Jardim Acapulco",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9957266,
+    "longitude": -47.912644
+  },
+  {
+    "osm_id": 569074737,
+    "osm_type": "node",
+    "nome": "Jardim Alvorada",
+    "tipo_osm": "suburb",
+    "latitude": -22.0090168,
+    "longitude": -47.9066813
+  },
+  {
+    "osm_id": 992584408,
+    "osm_type": "way",
+    "nome": "Jardim Alvorada",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0088975,
+    "longitude": -47.9065725
+  },
+  {
+    "osm_id": 5824267603,
+    "osm_type": "node",
+    "nome": "Jardim Araucária",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9753845,
+    "longitude": -47.9491317
+  },
+  {
+    "osm_id": 992961009,
+    "osm_type": "way",
+    "nome": "Jardim Araucária",
+    "tipo_osm": "suburb",
+    "latitude": -21.9764879,
+    "longitude": -47.948824
+  },
+  {
+    "osm_id": 1125185655,
+    "osm_type": "node",
+    "nome": "Jardim Bandeirantes",
+    "tipo_osm": "suburb",
+    "latitude": -22.001537,
+    "longitude": -47.9073556
+  },
+  {
+    "osm_id": 993361500,
+    "osm_type": "way",
+    "nome": "Jardim Bandeirantes",
+    "tipo_osm": "suburb",
+    "latitude": -22.0015715,
+    "longitude": -47.9068042
+  },
+  {
+    "osm_id": 993527288,
+    "osm_type": "way",
+    "nome": "Jardim Beatriz",
+    "tipo_osm": "suburb",
+    "latitude": -22.0400057,
+    "longitude": -47.9054114
+  },
+  {
+    "osm_id": 1091319319,
+    "osm_type": "node",
+    "nome": "Jardim Bethania",
+    "tipo_osm": "suburb",
+    "latitude": -22.0143855,
+    "longitude": -47.9001784
+  },
+  {
+    "osm_id": 993780501,
+    "osm_type": "way",
+    "nome": "Jardim Bethania",
+    "tipo_osm": "suburb",
+    "latitude": -22.0144159,
+    "longitude": -47.9003457
+  },
+  {
+    "osm_id": 9181495959,
+    "osm_type": "node",
+    "nome": "Jardim Bicão",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0291188,
+    "longitude": -47.9116313
+  },
+  {
+    "osm_id": 993782166,
+    "osm_type": "way",
+    "nome": "Jardim Bicão",
+    "tipo_osm": "suburb",
+    "latitude": -22.0292061,
+    "longitude": -47.9117634
+  },
+  {
+    "osm_id": 9191430429,
+    "osm_type": "node",
+    "nome": "Jardim Botafogo",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0232513,
+    "longitude": -47.9103695
+  },
+  {
+    "osm_id": 995361823,
+    "osm_type": "way",
+    "nome": "Jardim Botafogo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0235167,
+    "longitude": -47.9095015
+  },
+  {
+    "osm_id": 995400767,
+    "osm_type": "way",
+    "nome": "Jardim Brasil",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0209128,
+    "longitude": -47.8784926
+  },
+  {
+    "osm_id": 9203555175,
+    "osm_type": "node",
+    "nome": "Jardim Cardinali",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0217837,
+    "longitude": -47.8723972
+  },
+  {
+    "osm_id": 996744781,
+    "osm_type": "way",
+    "nome": "Jardim Cardinali",
+    "tipo_osm": "suburb",
+    "latitude": -22.0221627,
+    "longitude": -47.8726628
+  },
+  {
+    "osm_id": 1125185435,
+    "osm_type": "node",
+    "nome": "Jardim Centenário",
+    "tipo_osm": "suburb",
+    "latitude": -21.9982136,
+    "longitude": -47.9058905
+  },
+  {
+    "osm_id": 997298325,
+    "osm_type": "way",
+    "nome": "Jardim Centenário",
+    "tipo_osm": "suburb",
+    "latitude": -21.998349,
+    "longitude": -47.9053956
+  },
+  {
+    "osm_id": 1016675772,
+    "osm_type": "way",
+    "nome": "Jardim Citelli",
+    "tipo_osm": "suburb",
+    "latitude": -22.0190309,
+    "longitude": -47.8697862
+  },
+  {
+    "osm_id": 5558263341,
+    "osm_type": "node",
+    "nome": "Jardim Cruzeiro do Sul",
+    "tipo_osm": "suburb",
+    "latitude": -22.0409641,
+    "longitude": -47.8920629
+  },
+  {
+    "osm_id": 1017969201,
+    "osm_type": "way",
+    "nome": "Jardim Cruzeiro do Sul",
+    "tipo_osm": "suburb",
+    "latitude": -22.0421079,
+    "longitude": -47.8897752
+  },
+  {
+    "osm_id": 1017697901,
+    "osm_type": "way",
+    "nome": "Jardim De Cresci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0300763,
+    "longitude": -47.8633486
+  },
+  {
+    "osm_id": 2385548708,
+    "osm_type": "node",
+    "nome": "Jardim Dona Francisca",
+    "tipo_osm": "suburb",
+    "latitude": -22.0313727,
+    "longitude": -47.865995
+  },
+  {
+    "osm_id": 1028226199,
+    "osm_type": "way",
+    "nome": "Jardim Dona Francisca",
+    "tipo_osm": "suburb",
+    "latitude": -22.0315238,
+    "longitude": -47.8662755
+  },
+  {
+    "osm_id": 1121915531,
+    "osm_type": "node",
+    "nome": "Jardim Embaré",
+    "tipo_osm": "suburb",
+    "latitude": -21.9668988,
+    "longitude": -47.9377752
+  },
+  {
+    "osm_id": 1020994084,
+    "osm_type": "way",
+    "nome": "Jardim Embaré",
+    "tipo_osm": "suburb",
+    "latitude": -21.9669487,
+    "longitude": -47.9370588
+  },
+  {
+    "osm_id": 9491086429,
+    "osm_type": "node",
+    "nome": "Jardim Gibertoni",
+    "tipo_osm": "suburb",
+    "latitude": -22.0189526,
+    "longitude": -47.9071237
+  },
+  {
+    "osm_id": 1029445841,
+    "osm_type": "way",
+    "nome": "Jardim Gibertoni",
+    "tipo_osm": "suburb",
+    "latitude": -22.0189958,
+    "longitude": -47.9069218
+  },
+  {
+    "osm_id": 9543883402,
+    "osm_type": "node",
+    "nome": "Jardim Gonzaga",
+    "tipo_osm": "suburb",
+    "latitude": -22.0439036,
+    "longitude": -47.8930464
+  },
+  {
+    "osm_id": 1035862823,
+    "osm_type": "way",
+    "nome": "Jardim Gonzaga",
+    "tipo_osm": "suburb",
+    "latitude": -22.0436653,
+    "longitude": -47.8930899
+  },
+  {
+    "osm_id": 1120084991,
+    "osm_type": "node",
+    "nome": "Jardim Guanabara",
+    "tipo_osm": "suburb",
+    "latitude": -21.9877078,
+    "longitude": -47.8925414
+  },
+  {
+    "osm_id": 1035865665,
+    "osm_type": "way",
+    "nome": "Jardim Guanabara",
+    "tipo_osm": "suburb",
+    "latitude": -21.9879795,
+    "longitude": -47.8927783
+  },
+  {
+    "osm_id": 1036411058,
+    "osm_type": "way",
+    "nome": "Jardim Hikare",
+    "tipo_osm": "suburb",
+    "latitude": -21.993528,
+    "longitude": -47.9015702
+  },
+  {
+    "osm_id": 1118683631,
+    "osm_type": "node",
+    "nome": "Jardim Hikari",
+    "tipo_osm": "suburb",
+    "latitude": -21.993491,
+    "longitude": -47.9016213
+  },
+  {
+    "osm_id": 9654913549,
+    "osm_type": "node",
+    "nome": "Jardim Ipanema",
+    "tipo_osm": "suburb",
+    "latitude": -21.9885287,
+    "longitude": -47.9302266
+  },
+  {
+    "osm_id": 1050641061,
+    "osm_type": "way",
+    "nome": "Jardim Ipanema",
+    "tipo_osm": "suburb",
+    "latitude": -21.9885474,
+    "longitude": -47.9301624
+  },
+  {
+    "osm_id": 1050887179,
+    "osm_type": "way",
+    "nome": "Jardim Itararé",
+    "tipo_osm": "suburb",
+    "latitude": -21.7668482,
+    "longitude": -47.794303
+  },
+  {
+    "osm_id": 9673114227,
+    "osm_type": "node",
+    "nome": "Jardim Jacobucci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0377598,
+    "longitude": -47.8891558
+  },
+  {
+    "osm_id": 1052545621,
+    "osm_type": "way",
+    "nome": "Jardim Jacobucci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0376713,
+    "longitude": -47.8891833
+  },
+  {
+    "osm_id": 1120106942,
+    "osm_type": "node",
+    "nome": "Jardim Jóckey Clube",
+    "tipo_osm": "suburb",
+    "latitude": -21.9802119,
+    "longitude": -47.8999415
+  },
+  {
+    "osm_id": 569075294,
+    "osm_type": "node",
+    "nome": "Jardim Lutfalla",
+    "tipo_osm": "suburb",
+    "latitude": -22.0054872,
+    "longitude": -47.8935566
+  },
+  {
+    "osm_id": 569073852,
+    "osm_type": "node",
+    "nome": "Jardim Macarengo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0072191,
+    "longitude": -47.8883442
+  },
+  {
+    "osm_id": 10679459032,
+    "osm_type": "node",
+    "nome": "Jardim Maracanã",
+    "tipo_osm": "suburb",
+    "latitude": -22.0374365,
+    "longitude": -47.8643282
+  },
+  {
+    "osm_id": 1147767214,
+    "osm_type": "way",
+    "nome": "Jardim Maracanã",
+    "tipo_osm": "suburb",
+    "latitude": -22.0377982,
+    "longitude": -47.8648998
+  },
+  {
+    "osm_id": 1096070693,
+    "osm_type": "node",
+    "nome": "Jardim Maria Alice",
+    "tipo_osm": "suburb",
+    "latitude": -22.0257383,
+    "longitude": -47.8791139
+  },
+  {
+    "osm_id": 1215647401,
+    "osm_type": "way",
+    "nome": "Jardim Maria Alice",
+    "tipo_osm": "suburb",
+    "latitude": -22.0256325,
+    "longitude": -47.8790968
+  },
+  {
+    "osm_id": 10832968582,
+    "osm_type": "node",
+    "nome": "Jardim Martinelli",
+    "tipo_osm": "suburb",
+    "latitude": -22.0404447,
+    "longitude": -47.899907
+  },
+  {
+    "osm_id": 1164767655,
+    "osm_type": "way",
+    "nome": "Jardim Martinelli",
+    "tipo_osm": "suburb",
+    "latitude": -22.0403514,
+    "longitude": -47.8999219
+  },
+  {
+    "osm_id": 10832938823,
+    "osm_type": "node",
+    "nome": "Jardim Medeiros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0391052,
+    "longitude": -47.9122891
+  },
+  {
+    "osm_id": 1164760569,
+    "osm_type": "way",
+    "nome": "Jardim Medeiros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0387838,
+    "longitude": -47.9120197
+  },
+  {
+    "osm_id": 10832898661,
+    "osm_type": "node",
+    "nome": "Jardim Mercedes",
+    "tipo_osm": "suburb",
+    "latitude": -22.0288428,
+    "longitude": -47.8837923
+  },
+  {
+    "osm_id": 1164758026,
+    "osm_type": "way",
+    "nome": "Jardim Mercedes",
+    "tipo_osm": "suburb",
+    "latitude": -22.0288789,
+    "longitude": -47.8838214
+  },
+  {
+    "osm_id": 1148350827,
+    "osm_type": "way",
+    "nome": "Jardim Munique",
+    "tipo_osm": "suburb",
+    "latitude": -22.0018082,
+    "longitude": -47.8612057
+  },
+  {
+    "osm_id": 10684330997,
+    "osm_type": "node",
+    "nome": "Jardim Nossa Senhora Aparecida",
+    "tipo_osm": "suburb",
+    "latitude": -22.0236271,
+    "longitude": -47.8773926
+  },
+  {
+    "osm_id": 1148344988,
+    "osm_type": "way",
+    "nome": "Jardim Nossa Senhora Aparecida",
+    "tipo_osm": "suburb",
+    "latitude": -22.0237097,
+    "longitude": -47.8771344
+  },
+  {
+    "osm_id": 10684324372,
+    "osm_type": "node",
+    "nome": "Jardim Nossa Senhora Aparecida (Prolongamento)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0243092,
+    "longitude": -47.8764917
+  },
+  {
+    "osm_id": 1148345710,
+    "osm_type": "way",
+    "nome": "Jardim Nossa Senhora Aparecida (Prolongamento)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0242908,
+    "longitude": -47.8765229
+  },
+  {
+    "osm_id": 1110223598,
+    "osm_type": "node",
+    "nome": "Jardim Nova Santa Paula",
+    "tipo_osm": "suburb",
+    "latitude": -21.9977262,
+    "longitude": -47.9000495
+  },
+  {
+    "osm_id": 1148092987,
+    "osm_type": "way",
+    "nome": "Jardim Nova Santa Paula",
+    "tipo_osm": "suburb",
+    "latitude": -21.9975717,
+    "longitude": -47.8998931
+  },
+  {
+    "osm_id": 1096070670,
+    "osm_type": "node",
+    "nome": "Jardim Nova São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -22.0310496,
+    "longitude": -47.8735153
+  },
+  {
+    "osm_id": 1148091805,
+    "osm_type": "way",
+    "nome": "Jardim Nova São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -22.0315123,
+    "longitude": -47.8723861
+  },
+  {
+    "osm_id": 10682020712,
+    "osm_type": "node",
+    "nome": "Jardim Novo Horizonte",
+    "tipo_osm": "suburb",
+    "latitude": -22.0381904,
+    "longitude": -47.8562529
+  },
+  {
+    "osm_id": 1148085456,
+    "osm_type": "way",
+    "nome": "Jardim Novo Horizonte",
+    "tipo_osm": "suburb",
+    "latitude": -22.0384892,
+    "longitude": -47.8557155
+  },
+  {
+    "osm_id": 1147653419,
+    "osm_type": "way",
+    "nome": "Jardim Pacaembu",
+    "tipo_osm": "suburb",
+    "latitude": -22.039254,
+    "longitude": -47.8962643
+  },
+  {
+    "osm_id": 330425060,
+    "osm_type": "node",
+    "nome": "Jardim Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0032772,
+    "longitude": -47.9015518
+  },
+  {
+    "osm_id": 1147644286,
+    "osm_type": "way",
+    "nome": "Jardim Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0099414,
+    "longitude": -47.9021718
+  },
+  {
+    "osm_id": 10677010840,
+    "osm_type": "node",
+    "nome": "Jardim Paulista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0202627,
+    "longitude": -47.9055574
+  },
+  {
+    "osm_id": 1147453430,
+    "osm_type": "way",
+    "nome": "Jardim Paulista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0205055,
+    "longitude": -47.9056352
+  },
+  {
+    "osm_id": 1118683637,
+    "osm_type": "node",
+    "nome": "Jardim Paulistano",
+    "tipo_osm": "suburb",
+    "latitude": -21.9954646,
+    "longitude": -47.8972227
+  },
+  {
+    "osm_id": 1147448757,
+    "osm_type": "way",
+    "nome": "Jardim Paulistano",
+    "tipo_osm": "suburb",
+    "latitude": -21.9958438,
+    "longitude": -47.8969453
+  },
+  {
+    "osm_id": 10608752018,
+    "osm_type": "node",
+    "nome": "Jardim Real",
+    "tipo_osm": "suburb",
+    "latitude": -22.0024957,
+    "longitude": -47.870628
+  },
+  {
+    "osm_id": 1138113817,
+    "osm_type": "way",
+    "nome": "Jardim Real",
+    "tipo_osm": "suburb",
+    "latitude": -22.0024434,
+    "longitude": -47.8706873
+  },
+  {
+    "osm_id": 1096070681,
+    "osm_type": "node",
+    "nome": "Jardim Ricetti",
+    "tipo_osm": "suburb",
+    "latitude": -22.0275426,
+    "longitude": -47.8783422
+  },
+  {
+    "osm_id": 1138097722,
+    "osm_type": "way",
+    "nome": "Jardim Ricetti",
+    "tipo_osm": "suburb",
+    "latitude": -22.0279317,
+    "longitude": -47.8784202
+  },
+  {
+    "osm_id": 10608626871,
+    "osm_type": "node",
+    "nome": "Jardim Ricetti Carreti (Prolongamento)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0270881,
+    "longitude": -47.8770998
+  },
+  {
+    "osm_id": 1138097731,
+    "osm_type": "way",
+    "nome": "Jardim Ricetti Carreti (Prolongamento)",
+    "tipo_osm": "suburb",
+    "latitude": -22.027202,
+    "longitude": -47.8770699
+  },
+  {
+    "osm_id": 9548487378,
+    "osm_type": "node",
+    "nome": "Jardim Santa Helena",
+    "tipo_osm": "suburb",
+    "latitude": -21.993166,
+    "longitude": -47.8856425
+  },
+  {
+    "osm_id": 1036408250,
+    "osm_type": "way",
+    "nome": "Jardim Santa Helena",
+    "tipo_osm": "suburb",
+    "latitude": -21.9938584,
+    "longitude": -47.8854597
+  },
+  {
+    "osm_id": 11263444299,
+    "osm_type": "node",
+    "nome": "Jardim Santa Maria I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0013242,
+    "longitude": -47.8723996
+  },
+  {
+    "osm_id": 1215651857,
+    "osm_type": "way",
+    "nome": "Jardim Santa Maria I",
+    "tipo_osm": "suburb",
+    "latitude": -22.001159,
+    "longitude": -47.8722075
+  },
+  {
+    "osm_id": 1118683634,
+    "osm_type": "node",
+    "nome": "Jardim Santa Paula",
+    "tipo_osm": "suburb",
+    "latitude": -22.0003467,
+    "longitude": -47.9027189
+  },
+  {
+    "osm_id": 1147458313,
+    "osm_type": "way",
+    "nome": "Jardim Santa Paula",
+    "tipo_osm": "suburb",
+    "latitude": -22.000245,
+    "longitude": -47.902922
+  },
+  {
+    "osm_id": 1147469476,
+    "osm_type": "way",
+    "nome": "Jardim Santa Paula (Prolongamento)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9963019,
+    "longitude": -47.9031252
+  },
+  {
+    "osm_id": 1118683563,
+    "osm_type": "node",
+    "nome": "Jardim Santa Paula Prologamento",
+    "tipo_osm": "suburb",
+    "latitude": -21.9962534,
+    "longitude": -47.9030842
+  },
+  {
+    "osm_id": 10573553838,
+    "osm_type": "node",
+    "nome": "Jardim Santa Tereza",
+    "tipo_osm": "suburb",
+    "latitude": -22.0390886,
+    "longitude": -47.8999268
+  },
+  {
+    "osm_id": 1134139846,
+    "osm_type": "way",
+    "nome": "Jardim Santa Tereza",
+    "tipo_osm": "suburb",
+    "latitude": -22.0390285,
+    "longitude": -47.8997055
+  },
+  {
+    "osm_id": 1708529627,
+    "osm_type": "node",
+    "nome": "Jardim Social Antenor Garcia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0524112,
+    "longitude": -47.917792
+  },
+  {
+    "osm_id": 992919812,
+    "osm_type": "way",
+    "nome": "Jardim Social Antenor Garcia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0520141,
+    "longitude": -47.9176636
+  },
+  {
+    "osm_id": 9181474911,
+    "osm_type": "node",
+    "nome": "Jardim Social Belvedere",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0423087,
+    "longitude": -47.903187
+  },
+  {
+    "osm_id": 993779785,
+    "osm_type": "way",
+    "nome": "Jardim Social Belvedere",
+    "tipo_osm": "suburb",
+    "latitude": -22.0423854,
+    "longitude": -47.9025599
+  },
+  {
+    "osm_id": 1708529618,
+    "osm_type": "node",
+    "nome": "Jardim Social Presidente Collor",
+    "tipo_osm": "suburb",
+    "latitude": -22.0632447,
+    "longitude": -47.8963171
+  },
+  {
+    "osm_id": 1016688372,
+    "osm_type": "way",
+    "nome": "Jardim Social Presidente Collor",
+    "tipo_osm": "suburb",
+    "latitude": -22.0641334,
+    "longitude": -47.8943366
+  },
+  {
+    "osm_id": 9205432612,
+    "osm_type": "node",
+    "nome": "Jardim São Carlos",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.01843,
+    "longitude": -47.899933
+  },
+  {
+    "osm_id": 996958638,
+    "osm_type": "way",
+    "nome": "Jardim São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -22.0183112,
+    "longitude": -47.8999365
+  },
+  {
+    "osm_id": 1111531064,
+    "osm_type": "node",
+    "nome": "Jardim São João Batista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0023766,
+    "longitude": -47.8774297
+  },
+  {
+    "osm_id": 1052554908,
+    "osm_type": "way",
+    "nome": "Jardim São João Batista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0024144,
+    "longitude": -47.8773561
+  },
+  {
+    "osm_id": 10653184212,
+    "osm_type": "node",
+    "nome": "Jardim São Paulo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0339647,
+    "longitude": -47.87783
+  },
+  {
+    "osm_id": 1144541726,
+    "osm_type": "way",
+    "nome": "Jardim São Paulo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0340326,
+    "longitude": -47.8778693
+  },
+  {
+    "osm_id": 10608963846,
+    "osm_type": "node",
+    "nome": "Jardim São Rafael",
+    "tipo_osm": "suburb",
+    "latitude": -22.0176816,
+    "longitude": -47.8511968
+  },
+  {
+    "osm_id": 1138144884,
+    "osm_type": "way",
+    "nome": "Jardim São Rafael",
+    "tipo_osm": "suburb",
+    "latitude": -22.0174036,
+    "longitude": -47.8508784
+  },
+  {
+    "osm_id": 1096070664,
+    "osm_type": "node",
+    "nome": "Jardim Taiti",
+    "tipo_osm": "suburb",
+    "latitude": -22.0275818,
+    "longitude": -47.8757004
+  },
+  {
+    "osm_id": 1136182216,
+    "osm_type": "way",
+    "nome": "Jardim Taiti",
+    "tipo_osm": "suburb",
+    "latitude": -22.0276511,
+    "longitude": -47.875685
+  },
+  {
+    "osm_id": 10573643792,
+    "osm_type": "node",
+    "nome": "Jardim Tangará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0149702,
+    "longitude": -47.8550134
+  },
+  {
+    "osm_id": 1134152060,
+    "osm_type": "way",
+    "nome": "Jardim Tangará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0138602,
+    "longitude": -47.8551385
+  },
+  {
+    "osm_id": 10295637972,
+    "osm_type": "node",
+    "nome": "Jardim Tijuca",
+    "tipo_osm": "suburb",
+    "latitude": -22.0375893,
+    "longitude": -47.8582268
+  },
+  {
+    "osm_id": 1125905442,
+    "osm_type": "way",
+    "nome": "Jardim Tijuca",
+    "tipo_osm": "suburb",
+    "latitude": -22.0378019,
+    "longitude": -47.858188
+  },
+  {
+    "osm_id": 10293759100,
+    "osm_type": "node",
+    "nome": "Jardim Veneza",
+    "tipo_osm": "suburb",
+    "latitude": -22.008292,
+    "longitude": -47.8587509
+  },
+  {
+    "osm_id": 1125679535,
+    "osm_type": "way",
+    "nome": "Jardim Veneza",
+    "tipo_osm": "suburb",
+    "latitude": -22.0084805,
+    "longitude": -47.8586142
+  },
+  {
+    "osm_id": 1121915524,
+    "osm_type": "node",
+    "nome": "Jardim Vista Alegre",
+    "tipo_osm": "suburb",
+    "latitude": -21.9604374,
+    "longitude": -47.9280391
+  },
+  {
+    "osm_id": 1125468098,
+    "osm_type": "way",
+    "nome": "Jardim Vista Alegre",
+    "tipo_osm": "suburb",
+    "latitude": -21.9601309,
+    "longitude": -47.9277493
+  },
+  {
+    "osm_id": 10607144280,
+    "osm_type": "node",
+    "nome": "Jardim das Rosas",
+    "tipo_osm": "suburb",
+    "latitude": -22.0403991,
+    "longitude": -47.8971342
+  },
+  {
+    "osm_id": 1137958099,
+    "osm_type": "way",
+    "nome": "Jardim das Rosas",
+    "tipo_osm": "suburb",
+    "latitude": -22.0403789,
+    "longitude": -47.8970976
+  },
+  {
+    "osm_id": 10294279012,
+    "osm_type": "node",
+    "nome": "Jardim das Torres",
+    "tipo_osm": "suburb",
+    "latitude": -22.0322837,
+    "longitude": -47.913088
+  },
+  {
+    "osm_id": 1125742305,
+    "osm_type": "way",
+    "nome": "Jardim das Torres",
+    "tipo_osm": "suburb",
+    "latitude": -22.0319045,
+    "longitude": -47.9136117
+  },
+  {
+    "osm_id": 2396332760,
+    "osm_type": "node",
+    "nome": "Jardim de Cresci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0304766,
+    "longitude": -47.8623293
+  },
+  {
+    "osm_id": 1017692772,
+    "osm_type": "way",
+    "nome": "Jardim dos Coqueiros",
+    "tipo_osm": "suburb",
+    "latitude": -21.9964106,
+    "longitude": -47.8589381
+  },
+  {
+    "osm_id": 1053777404,
+    "osm_type": "way",
+    "nome": "Jockey Club",
+    "tipo_osm": "suburb",
+    "latitude": -21.9814672,
+    "longitude": -47.8999998
+  },
+  {
+    "osm_id": 9170597416,
+    "osm_type": "node",
+    "nome": "Loteamento Albertini",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0089147,
+    "longitude": -47.8755951
+  },
+  {
+    "osm_id": 992571324,
+    "osm_type": "way",
+    "nome": "Loteamento Albertini",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0089196,
+    "longitude": -47.8755928
+  },
+  {
+    "osm_id": 9411462494,
+    "osm_type": "node",
+    "nome": "Loteamento D'Aquino",
+    "tipo_osm": "suburb",
+    "latitude": -22.0296221,
+    "longitude": -47.8790872
+  },
+  {
+    "osm_id": 1111531041,
+    "osm_type": "node",
+    "nome": "Loteamento Emilio Manzano",
+    "tipo_osm": "suburb",
+    "latitude": -22.0031864,
+    "longitude": -47.8840723
+  },
+  {
+    "osm_id": 1021273908,
+    "osm_type": "way",
+    "nome": "Loteamento Emilio Manzano",
+    "tipo_osm": "suburb",
+    "latitude": -22.0032151,
+    "longitude": -47.8840857
+  },
+  {
+    "osm_id": 9477364633,
+    "osm_type": "node",
+    "nome": "Loteamento Fiação de Tecidos São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -22.0268793,
+    "longitude": -47.892807
+  },
+  {
+    "osm_id": 1028215827,
+    "osm_type": "way",
+    "nome": "Loteamento Fiação de Tecidos São Carlos",
+    "tipo_osm": "suburb",
+    "latitude": -22.0268969,
+    "longitude": -47.8927359
+  },
+  {
+    "osm_id": 9488370755,
+    "osm_type": "node",
+    "nome": "Loteamento Giannoti",
+    "tipo_osm": "suburb",
+    "latitude": -22.0087728,
+    "longitude": -47.8690896
+  },
+  {
+    "osm_id": 1029160987,
+    "osm_type": "way",
+    "nome": "Loteamento Giannoti",
+    "tipo_osm": "suburb",
+    "latitude": -22.0087719,
+    "longitude": -47.8688628
+  },
+  {
+    "osm_id": 1165168946,
+    "osm_type": "way",
+    "nome": "Loteamento Parque dos Lilases",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0177558,
+    "longitude": -47.9034199
+  },
+  {
+    "osm_id": 1170798478,
+    "osm_type": "node",
+    "nome": "Loteamento Social Dom Constantino Amstalden (São Carlos VIII)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9952009,
+    "longitude": -47.8663112
+  },
+  {
+    "osm_id": 1017689808,
+    "osm_type": "way",
+    "nome": "Loteamento Social Dom Constantino Amstalden (São Carlos VIII)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9955144,
+    "longitude": -47.865928
+  },
+  {
+    "osm_id": 10595139928,
+    "osm_type": "node",
+    "nome": "Loteamento São Carlos Clube",
+    "tipo_osm": "suburb",
+    "latitude": -22.0101964,
+    "longitude": -47.8948036
+  },
+  {
+    "osm_id": 1136572902,
+    "osm_type": "way",
+    "nome": "Loteamento São Carlos Clube",
+    "tipo_osm": "suburb",
+    "latitude": -22.0102426,
+    "longitude": -47.8948345
+  },
+  {
+    "osm_id": 10591729159,
+    "osm_type": "node",
+    "nome": "Loteamento Taba Yaci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0055851,
+    "longitude": -47.9011425
+  },
+  {
+    "osm_id": 1136185450,
+    "osm_type": "way",
+    "nome": "Loteamento Taba Yaci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0056077,
+    "longitude": -47.9012446
+  },
+  {
+    "osm_id": 1708529621,
+    "osm_type": "node",
+    "nome": "Loteamento de Interese Social Cidade Aracy",
+    "tipo_osm": "suburb",
+    "latitude": -22.0589541,
+    "longitude": -47.904102
+  },
+  {
+    "osm_id": 1004788805,
+    "osm_type": "way",
+    "nome": "Loteamento de Interesse Social Cidade Aracy",
+    "tipo_osm": "suburb",
+    "latitude": -22.0569219,
+    "longitude": -47.9060357
+  },
+  {
+    "osm_id": 10832898932,
+    "osm_type": "node",
+    "nome": "Mirante da Bela Vista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0428685,
+    "longitude": -47.909424
+  },
+  {
+    "osm_id": 1164756298,
+    "osm_type": "way",
+    "nome": "Mirante da Bela Vista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0428522,
+    "longitude": -47.9091567
+  },
+  {
+    "osm_id": 1118683640,
+    "osm_type": "node",
+    "nome": "Monjolinho",
+    "tipo_osm": "suburb",
+    "latitude": -21.9905248,
+    "longitude": -47.8925599
+  },
+  {
+    "osm_id": 1125185489,
+    "osm_type": "node",
+    "nome": "Morada dos Deuses",
+    "tipo_osm": "suburb",
+    "latitude": -21.9985662,
+    "longitude": -47.9140037
+  },
+  {
+    "osm_id": 1020658212,
+    "osm_type": "way",
+    "nome": "Morada dos Deuses",
+    "tipo_osm": "suburb",
+    "latitude": -21.9985839,
+    "longitude": -47.914001
+  },
+  {
+    "osm_id": 681298534,
+    "osm_type": "way",
+    "nome": "Moradas 2",
+    "tipo_osm": "suburb",
+    "latitude": -21.983222,
+    "longitude": -47.9428088
+  },
+  {
+    "osm_id": 1093093622,
+    "osm_type": "node",
+    "nome": "Nucleo Residencial Castelo Branco",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0293403,
+    "longitude": -47.8705802
+  },
+  {
+    "osm_id": 1125185407,
+    "osm_type": "node",
+    "nome": "Núcleo Residencial Dario Rodrigues (São Carlos II)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9905276,
+    "longitude": -47.9227939
+  },
+  {
+    "osm_id": 1020418452,
+    "osm_type": "way",
+    "nome": "Núcleo Residencial Dario Rodrigues (São Carlos II)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9904552,
+    "longitude": -47.922629
+  },
+  {
+    "osm_id": 1125185685,
+    "osm_type": "node",
+    "nome": "Núcleo Residencial Ivo Morganti (São Carlos I)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9935667,
+    "longitude": -47.9195375
+  },
+  {
+    "osm_id": 1052167146,
+    "osm_type": "way",
+    "nome": "Núcleo Residencial Ivo Morganti (São Carlos I)",
+    "tipo_osm": "suburb",
+    "latitude": -21.9941583,
+    "longitude": -47.9191795
+  },
+  {
+    "osm_id": 997049982,
+    "osm_type": "way",
+    "nome": "Núcleo Residencial Presidente Castelo Branco",
+    "tipo_osm": "suburb",
+    "latitude": -22.029401,
+    "longitude": -47.8707835
+  },
+  {
+    "osm_id": 10591874719,
+    "osm_type": "node",
+    "nome": "Núcleo Residencial Sylvio Villari",
+    "tipo_osm": "suburb",
+    "latitude": -22.0292047,
+    "longitude": -47.8917697
+  },
+  {
+    "osm_id": 1136212548,
+    "osm_type": "way",
+    "nome": "Núcleo Residencial Sylvio Villari",
+    "tipo_osm": "suburb",
+    "latitude": -22.0293184,
+    "longitude": -47.8918716
+  },
+  {
+    "osm_id": 5560295196,
+    "osm_type": "node",
+    "nome": "Núcleo Residencial Sílvio Vilari",
+    "tipo_osm": "suburb",
+    "latitude": -22.023032,
+    "longitude": -47.8941417
+  },
+  {
+    "osm_id": 4272085028,
+    "osm_type": "node",
+    "nome": "Olhos-d'água",
+    "tipo_osm": "suburb",
+    "latitude": -21.8295669,
+    "longitude": -47.9271053
+  },
+  {
+    "osm_id": 9173263418,
+    "osm_type": "node",
+    "nome": "Parque Anhembi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0190898,
+    "longitude": -47.8710023
+  },
+  {
+    "osm_id": 992914723,
+    "osm_type": "way",
+    "nome": "Parque Anhembi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0188511,
+    "longitude": -47.8711933
+  },
+  {
+    "osm_id": 569076038,
+    "osm_type": "node",
+    "nome": "Parque Arnold Schmidt",
+    "tipo_osm": "suburb",
+    "latitude": -22.0009512,
+    "longitude": -47.8985991
+  },
+  {
+    "osm_id": 993160172,
+    "osm_type": "way",
+    "nome": "Parque Arnold Schmidt",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0006876,
+    "longitude": -47.8980306
+  },
+  {
+    "osm_id": 1170798442,
+    "osm_type": "node",
+    "nome": "Parque Belvedere",
+    "tipo_osm": "suburb",
+    "latitude": -21.996737,
+    "longitude": -47.8718096
+  },
+  {
+    "osm_id": 993778054,
+    "osm_type": "way",
+    "nome": "Parque Belvedere",
+    "tipo_osm": "suburb",
+    "latitude": -21.996742,
+    "longitude": -47.8716605
+  },
+  {
+    "osm_id": 1118683622,
+    "osm_type": "node",
+    "nome": "Parque Delta I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9907035,
+    "longitude": -47.8959997
+  },
+  {
+    "osm_id": 1020421349,
+    "osm_type": "way",
+    "nome": "Parque Delta I",
+    "tipo_osm": "suburb",
+    "latitude": -21.9904922,
+    "longitude": -47.8958169
+  },
+  {
+    "osm_id": 9411531569,
+    "osm_type": "node",
+    "nome": "Parque Delta II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9899271,
+    "longitude": -47.8939368
+  },
+  {
+    "osm_id": 1020421359,
+    "osm_type": "way",
+    "nome": "Parque Delta II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9900005,
+    "longitude": -47.8938826
+  },
+  {
+    "osm_id": 9414283265,
+    "osm_type": "node",
+    "nome": "Parque Douradinho",
+    "tipo_osm": "suburb",
+    "latitude": -22.0175685,
+    "longitude": -47.8457708
+  },
+  {
+    "osm_id": 1020717200,
+    "osm_type": "way",
+    "nome": "Parque Douradinho",
+    "tipo_osm": "suburb",
+    "latitude": -22.0177651,
+    "longitude": -47.8463114
+  },
+  {
+    "osm_id": 4301426111,
+    "osm_type": "node",
+    "nome": "Parque Ecotec Damha",
+    "tipo_osm": "suburb",
+    "latitude": -21.9571341,
+    "longitude": -47.8903442
+  },
+  {
+    "osm_id": 6411065,
+    "osm_type": "relation",
+    "nome": "Parque Ecotec Damha",
+    "tipo_osm": "suburb",
+    "latitude": -21.958236,
+    "longitude": -47.890945
+  },
+  {
+    "osm_id": 1111530997,
+    "osm_type": "node",
+    "nome": "Parque Estância Suiça",
+    "tipo_osm": "suburb",
+    "latitude": -21.9986015,
+    "longitude": -47.8800368
+  },
+  {
+    "osm_id": 1021313615,
+    "osm_type": "way",
+    "nome": "Parque Estância Suíça",
+    "tipo_osm": "suburb",
+    "latitude": -21.9996645,
+    "longitude": -47.8806874
+  },
+  {
+    "osm_id": 1096134303,
+    "osm_type": "node",
+    "nome": "Parque Faber I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0161568,
+    "longitude": -47.9193351
+  },
+  {
+    "osm_id": 1021527009,
+    "osm_type": "way",
+    "nome": "Parque Faber I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0170672,
+    "longitude": -47.9176683
+  },
+  {
+    "osm_id": 1096134304,
+    "osm_type": "node",
+    "nome": "Parque Faber II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0138798,
+    "longitude": -47.9132553
+  },
+  {
+    "osm_id": 590832713,
+    "osm_type": "node",
+    "nome": "Parque Fehr",
+    "tipo_osm": "suburb",
+    "latitude": -21.9796546,
+    "longitude": -47.936367
+  },
+  {
+    "osm_id": 6689121,
+    "osm_type": "relation",
+    "nome": "Parque Fehr",
+    "tipo_osm": "suburb",
+    "latitude": -21.9800854,
+    "longitude": -47.9358086
+  },
+  {
+    "osm_id": 9567045037,
+    "osm_type": "node",
+    "nome": "Parque Iguatemi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0011698,
+    "longitude": -47.9251341
+  },
+  {
+    "osm_id": 1038883304,
+    "osm_type": "way",
+    "nome": "Parque Iguatemi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0012047,
+    "longitude": -47.9250703
+  },
+  {
+    "osm_id": 1118683627,
+    "osm_type": "node",
+    "nome": "Parque Industrial",
+    "tipo_osm": "suburb",
+    "latitude": -21.9901567,
+    "longitude": -47.8997227
+  },
+  {
+    "osm_id": 1038887187,
+    "osm_type": "way",
+    "nome": "Parque Industrial",
+    "tipo_osm": "suburb",
+    "latitude": -21.9904389,
+    "longitude": -47.8995602
+  },
+  {
+    "osm_id": 6695385834,
+    "osm_type": "node",
+    "nome": "Parque Itaipu",
+    "tipo_osm": "suburb",
+    "latitude": -22.0639258,
+    "longitude": -47.8089166
+  },
+  {
+    "osm_id": 1050666252,
+    "osm_type": "way",
+    "nome": "Parque Itaipu",
+    "tipo_osm": "suburb",
+    "latitude": -22.064135,
+    "longitude": -47.8095802
+  },
+  {
+    "osm_id": 1026246645,
+    "osm_type": "way",
+    "nome": "Parque Jardim Santa Felícia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0014214,
+    "longitude": -47.9167964
+  },
+  {
+    "osm_id": 5248669821,
+    "osm_type": "node",
+    "nome": "Parque Monte Everest",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9785039,
+    "longitude": -47.9400099
+  },
+  {
+    "osm_id": 10679412834,
+    "osm_type": "node",
+    "nome": "Parque Novo Mundo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0649926,
+    "longitude": -47.8829952
+  },
+  {
+    "osm_id": 1147762345,
+    "osm_type": "way",
+    "nome": "Parque Novo Mundo",
+    "tipo_osm": "suburb",
+    "latitude": -22.0646883,
+    "longitude": -47.882786
+  },
+  {
+    "osm_id": 1125185663,
+    "osm_type": "node",
+    "nome": "Parque Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0026599,
+    "longitude": -47.9104208
+  },
+  {
+    "osm_id": 1147638777,
+    "osm_type": "way",
+    "nome": "Parque Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0026828,
+    "longitude": -47.9104934
+  },
+  {
+    "osm_id": 10650585031,
+    "osm_type": "node",
+    "nome": "Parque Primavera",
+    "tipo_osm": "suburb",
+    "latitude": -22.0069301,
+    "longitude": -47.8669354
+  },
+  {
+    "osm_id": 1144199907,
+    "osm_type": "way",
+    "nome": "Parque Primavera",
+    "tipo_osm": "suburb",
+    "latitude": -22.0069792,
+    "longitude": -47.8667891
+  },
+  {
+    "osm_id": 11263246923,
+    "osm_type": "node",
+    "nome": "Parque Residencial Maria Stella Fagá",
+    "tipo_osm": "suburb",
+    "latitude": -22.0018351,
+    "longitude": -47.8560568
+  },
+  {
+    "osm_id": 1215632191,
+    "osm_type": "way",
+    "nome": "Parque Residencial Maria Stella Fagá",
+    "tipo_osm": "suburb",
+    "latitude": -22.0023152,
+    "longitude": -47.8564097
+  },
+  {
+    "osm_id": 10607169971,
+    "osm_type": "node",
+    "nome": "Parque Sabará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0124561,
+    "longitude": -47.860434
+  },
+  {
+    "osm_id": 56690670,
+    "osm_type": "way",
+    "nome": "Parque Sabará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0126851,
+    "longitude": -47.8612071
+  },
+  {
+    "osm_id": 572024830,
+    "osm_type": "node",
+    "nome": "Parque Santa Elisa",
+    "tipo_osm": "suburb",
+    "latitude": -21.9944278,
+    "longitude": -47.908977
+  },
+  {
+    "osm_id": 1020949882,
+    "osm_type": "way",
+    "nome": "Parque Santa Elisa",
+    "tipo_osm": "suburb",
+    "latitude": -21.9937668,
+    "longitude": -47.9092158
+  },
+  {
+    "osm_id": 1125185670,
+    "osm_type": "node",
+    "nome": "Parque Santa Felícia Jardim",
+    "tipo_osm": "suburb",
+    "latitude": -22.0002251,
+    "longitude": -47.9169821
+  },
+  {
+    "osm_id": 569689381,
+    "osm_type": "node",
+    "nome": "Parque Santa Marta",
+    "tipo_osm": "suburb",
+    "latitude": -21.9969941,
+    "longitude": -47.9084524
+  },
+  {
+    "osm_id": 10833020079,
+    "osm_type": "node",
+    "nome": "Parque Santa Marta",
+    "tipo_osm": "suburb",
+    "latitude": -21.9958896,
+    "longitude": -47.907381
+  },
+  {
+    "osm_id": 1164770864,
+    "osm_type": "way",
+    "nome": "Parque Santa Marta",
+    "tipo_osm": "suburb",
+    "latitude": -21.9959912,
+    "longitude": -47.9074592
+  },
+  {
+    "osm_id": 1091319230,
+    "osm_type": "node",
+    "nome": "Parque Santa Mônica",
+    "tipo_osm": "suburb",
+    "latitude": -22.0111436,
+    "longitude": -47.9028055
+  },
+  {
+    "osm_id": 1160928058,
+    "osm_type": "way",
+    "nome": "Parque Santa Mônica",
+    "tipo_osm": "suburb",
+    "latitude": -22.012023,
+    "longitude": -47.9027971
+  },
+  {
+    "osm_id": 569075008,
+    "osm_type": "node",
+    "nome": "Parque Santa Mônica Prolongamento",
+    "tipo_osm": "suburb",
+    "latitude": -22.0146001,
+    "longitude": -47.9073004
+  },
+  {
+    "osm_id": 1160934134,
+    "osm_type": "way",
+    "nome": "Parque Santa Mônica Prolongamento",
+    "tipo_osm": "suburb",
+    "latitude": -22.0142477,
+    "longitude": -47.9077472
+  },
+  {
+    "osm_id": 10595097155,
+    "osm_type": "node",
+    "nome": "Parque Sisi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0030414,
+    "longitude": -47.923596
+  },
+  {
+    "osm_id": 1136568144,
+    "osm_type": "way",
+    "nome": "Parque Sisi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0030294,
+    "longitude": -47.9235944
+  },
+  {
+    "osm_id": 9821219337,
+    "osm_type": "node",
+    "nome": "Parque São José",
+    "tipo_osm": "suburb",
+    "latitude": -22.0366792,
+    "longitude": -47.8789076
+  },
+  {
+    "osm_id": 1070087017,
+    "osm_type": "way",
+    "nome": "Parque São José",
+    "tipo_osm": "suburb",
+    "latitude": -22.036331,
+    "longitude": -47.8790152
+  },
+  {
+    "osm_id": 1091319339,
+    "osm_type": "node",
+    "nome": "Parque São Vicente de Paula",
+    "tipo_osm": "suburb",
+    "latitude": -22.0159024,
+    "longitude": -47.8980891
+  },
+  {
+    "osm_id": 1125673160,
+    "osm_type": "way",
+    "nome": "Parque São Vicente de Paula",
+    "tipo_osm": "suburb",
+    "latitude": -22.0159224,
+    "longitude": -47.8983192
+  },
+  {
+    "osm_id": 9419525993,
+    "osm_type": "node",
+    "nome": "Parque do Espraiado",
+    "tipo_osm": "suburb",
+    "latitude": -21.9897355,
+    "longitude": -47.8750656
+  },
+  {
+    "osm_id": 956193475,
+    "osm_type": "way",
+    "nome": "Parque do Espraiado",
+    "tipo_osm": "suburb",
+    "latitude": -21.9898101,
+    "longitude": -47.8750555
+  },
+  {
+    "osm_id": 5824267602,
+    "osm_type": "node",
+    "nome": "Parque dos Flamboyants",
+    "tipo_osm": "suburb",
+    "latitude": -21.9786081,
+    "longitude": -47.9443842
+  },
+  {
+    "osm_id": 6152192502,
+    "osm_type": "node",
+    "nome": "Parque dos Pássaros",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9869402,
+    "longitude": -47.890504
+  },
+  {
+    "osm_id": 992560044,
+    "osm_type": "way",
+    "nome": "Parque dos Timburis",
+    "tipo_osm": "suburb",
+    "latitude": -22.0179812,
+    "longitude": -47.8595689
+  },
+  {
+    "osm_id": 569074877,
+    "osm_type": "node",
+    "nome": "Planalto Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0072508,
+    "longitude": -47.9113232
+  },
+  {
+    "osm_id": 1144223152,
+    "osm_type": "way",
+    "nome": "Planalto Paraíso",
+    "tipo_osm": "suburb",
+    "latitude": -22.0072724,
+    "longitude": -47.9114581
+  },
+  {
+    "osm_id": 3282085267,
+    "osm_type": "node",
+    "nome": "Portal do Sol",
+    "tipo_osm": "suburb",
+    "latitude": -22.0248214,
+    "longitude": -47.8738926
+  },
+  {
+    "osm_id": 1144212565,
+    "osm_type": "way",
+    "nome": "Portal do Sol",
+    "tipo_osm": "suburb",
+    "latitude": -22.0246626,
+    "longitude": -47.8737071
+  },
+  {
+    "osm_id": 1096070661,
+    "osm_type": "node",
+    "nome": "Prolongamento Azulville",
+    "tipo_osm": "suburb",
+    "latitude": -22.0286475,
+    "longitude": -47.8690508
+  },
+  {
+    "osm_id": 993357423,
+    "osm_type": "way",
+    "nome": "Prolongamento Azulville",
+    "tipo_osm": "suburb",
+    "latitude": -22.0289093,
+    "longitude": -47.8687406
+  },
+  {
+    "osm_id": 10832970581,
+    "osm_type": "node",
+    "nome": "Prolongamento Jardim Medeiros",
+    "tipo_osm": "suburb",
+    "latitude": -22.037931,
+    "longitude": -47.9156381
+  },
+  {
+    "osm_id": 1164766635,
+    "osm_type": "way",
+    "nome": "Prolongamento Jardim Medeiros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0378032,
+    "longitude": -47.9156615
+  },
+  {
+    "osm_id": 9416732805,
+    "osm_type": "node",
+    "nome": "Prolongamento Parque Estância Suíça",
+    "tipo_osm": "suburb",
+    "latitude": -22.0051461,
+    "longitude": -47.8834859
+  },
+  {
+    "osm_id": 1020990800,
+    "osm_type": "way",
+    "nome": "Prolongamento Parque Estância Suíça",
+    "tipo_osm": "suburb",
+    "latitude": -22.0052773,
+    "longitude": -47.8833545
+  },
+  {
+    "osm_id": 10573661555,
+    "osm_type": "node",
+    "nome": "Prolongamento do Jardim Tangará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0088141,
+    "longitude": -47.8568959
+  },
+  {
+    "osm_id": 1134155433,
+    "osm_type": "way",
+    "nome": "Prolongamento do Jardim Tangará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0083736,
+    "longitude": -47.8570526
+  },
+  {
+    "osm_id": 10294353560,
+    "osm_type": "node",
+    "nome": "Prolongamento do Jardim das Torres",
+    "tipo_osm": "suburb",
+    "latitude": -22.034286,
+    "longitude": -47.9181683
+  },
+  {
+    "osm_id": 1125750388,
+    "osm_type": "way",
+    "nome": "Prolongamento do Jardim das Torres",
+    "tipo_osm": "suburb",
+    "latitude": -22.0346536,
+    "longitude": -47.9181353
+  },
+  {
+    "osm_id": 996744782,
+    "osm_type": "way",
+    "nome": "Quadra 1",
+    "tipo_osm": "suburb",
+    "latitude": -22.0204661,
+    "longitude": -47.8744775
+  },
+  {
+    "osm_id": 996744792,
+    "osm_type": "way",
+    "nome": "Quadra 10",
+    "tipo_osm": "suburb",
+    "latitude": -22.0225607,
+    "longitude": -47.8715268
+  },
+  {
+    "osm_id": 996744793,
+    "osm_type": "way",
+    "nome": "Quadra 11",
+    "tipo_osm": "suburb",
+    "latitude": -22.0210385,
+    "longitude": -47.8704844
+  },
+  {
+    "osm_id": 996744794,
+    "osm_type": "way",
+    "nome": "Quadra 12",
+    "tipo_osm": "suburb",
+    "latitude": -22.0227167,
+    "longitude": -47.8707411
+  },
+  {
+    "osm_id": 996744795,
+    "osm_type": "way",
+    "nome": "Quadra 13",
+    "tipo_osm": "suburb",
+    "latitude": -22.020755,
+    "longitude": -47.8693407
+  },
+  {
+    "osm_id": 996744796,
+    "osm_type": "way",
+    "nome": "Quadra 14",
+    "tipo_osm": "suburb",
+    "latitude": -22.0219849,
+    "longitude": -47.8696853
+  },
+  {
+    "osm_id": 996744783,
+    "osm_type": "way",
+    "nome": "Quadra 2",
+    "tipo_osm": "suburb",
+    "latitude": -22.0216953,
+    "longitude": -47.8746607
+  },
+  {
+    "osm_id": 996744785,
+    "osm_type": "way",
+    "nome": "Quadra 3",
+    "tipo_osm": "suburb",
+    "latitude": -22.0205565,
+    "longitude": -47.873677
+  },
+  {
+    "osm_id": 996744786,
+    "osm_type": "way",
+    "nome": "Quadra 4",
+    "tipo_osm": "suburb",
+    "latitude": -22.0218727,
+    "longitude": -47.8738826
+  },
+  {
+    "osm_id": 993358595,
+    "osm_type": "way",
+    "nome": "Quadra 5",
+    "tipo_osm": "suburb",
+    "latitude": -22.0263029,
+    "longitude": -47.8673796
+  },
+  {
+    "osm_id": 996744787,
+    "osm_type": "way",
+    "nome": "Quadra 5",
+    "tipo_osm": "suburb",
+    "latitude": -22.0207335,
+    "longitude": -47.8728662
+  },
+  {
+    "osm_id": 996744788,
+    "osm_type": "way",
+    "nome": "Quadra 6",
+    "tipo_osm": "suburb",
+    "latitude": -22.0220474,
+    "longitude": -47.8731135
+  },
+  {
+    "osm_id": 996744789,
+    "osm_type": "way",
+    "nome": "Quadra 7",
+    "tipo_osm": "suburb",
+    "latitude": -22.020873,
+    "longitude": -47.8720886
+  },
+  {
+    "osm_id": 996744790,
+    "osm_type": "way",
+    "nome": "Quadra 8",
+    "tipo_osm": "suburb",
+    "latitude": -22.0223884,
+    "longitude": -47.8723115
+  },
+  {
+    "osm_id": 996744791,
+    "osm_type": "way",
+    "nome": "Quadra 9",
+    "tipo_osm": "suburb",
+    "latitude": -22.020951,
+    "longitude": -47.8712764
+  },
+  {
+    "osm_id": 1144541735,
+    "osm_type": "way",
+    "nome": "Quadra 9",
+    "tipo_osm": "suburb",
+    "latitude": -22.0341964,
+    "longitude": -47.8778965
+  },
+  {
+    "osm_id": 992574982,
+    "osm_type": "way",
+    "nome": "Quadra A",
+    "tipo_osm": "suburb",
+    "latitude": -22.0300413,
+    "longitude": -47.8807549
+  },
+  {
+    "osm_id": 992574983,
+    "osm_type": "way",
+    "nome": "Quadra B",
+    "tipo_osm": "suburb",
+    "latitude": -22.0304071,
+    "longitude": -47.8800623
+  },
+  {
+    "osm_id": 992574984,
+    "osm_type": "way",
+    "nome": "Quadra C",
+    "tipo_osm": "suburb",
+    "latitude": -22.0308578,
+    "longitude": -47.8792253
+  },
+  {
+    "osm_id": 992574985,
+    "osm_type": "way",
+    "nome": "Quadra D",
+    "tipo_osm": "suburb",
+    "latitude": -22.0312949,
+    "longitude": -47.8783816
+  },
+  {
+    "osm_id": 992574986,
+    "osm_type": "way",
+    "nome": "Quadra E",
+    "tipo_osm": "suburb",
+    "latitude": -22.0316952,
+    "longitude": -47.8775141
+  },
+  {
+    "osm_id": 992574987,
+    "osm_type": "way",
+    "nome": "Quadra G",
+    "tipo_osm": "suburb",
+    "latitude": -22.0325915,
+    "longitude": -47.8758332
+  },
+  {
+    "osm_id": 992574988,
+    "osm_type": "way",
+    "nome": "Quadra H",
+    "tipo_osm": "suburb",
+    "latitude": -22.0330621,
+    "longitude": -47.8749877
+  },
+  {
+    "osm_id": 992574989,
+    "osm_type": "way",
+    "nome": "Quadra I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0335053,
+    "longitude": -47.8741534
+  },
+  {
+    "osm_id": 992574990,
+    "osm_type": "way",
+    "nome": "Quadra J",
+    "tipo_osm": "suburb",
+    "latitude": -22.0338011,
+    "longitude": -47.8732976
+  },
+  {
+    "osm_id": 992575355,
+    "osm_type": "way",
+    "nome": "Quadra L",
+    "tipo_osm": "suburb",
+    "latitude": -22.0316982,
+    "longitude": -47.8788034
+  },
+  {
+    "osm_id": 992575356,
+    "osm_type": "way",
+    "nome": "Quadra M",
+    "tipo_osm": "suburb",
+    "latitude": -22.0314301,
+    "longitude": -47.8796527
+  },
+  {
+    "osm_id": 992575357,
+    "osm_type": "way",
+    "nome": "Quadra N",
+    "tipo_osm": "suburb",
+    "latitude": -22.0311262,
+    "longitude": -47.8805486
+  },
+  {
+    "osm_id": 992575358,
+    "osm_type": "way",
+    "nome": "Quadra O",
+    "tipo_osm": "suburb",
+    "latitude": -22.0308062,
+    "longitude": -47.8812131
+  },
+  {
+    "osm_id": 5025457618,
+    "osm_type": "node",
+    "nome": "Quinta dos Buritis",
+    "tipo_osm": "suburb",
+    "latitude": -21.9197768,
+    "longitude": -47.8952623
+  },
+  {
+    "osm_id": 996154628,
+    "osm_type": "way",
+    "nome": "Quinta dos Buritis",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9195195,
+    "longitude": -47.8950916
+  },
+  {
+    "osm_id": 9198513545,
+    "osm_type": "node",
+    "nome": "Recreio Campestre",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0812643,
+    "longitude": -47.8342191
+  },
+  {
+    "osm_id": 996163409,
+    "osm_type": "way",
+    "nome": "Recreio Campestre",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0821324,
+    "longitude": -47.8337995
+  },
+  {
+    "osm_id": 9821205450,
+    "osm_type": "node",
+    "nome": "Recreio São Judas Tadeu",
+    "tipo_osm": "suburb",
+    "latitude": -22.0339499,
+    "longitude": -47.8662214
+  },
+  {
+    "osm_id": 1070085307,
+    "osm_type": "way",
+    "nome": "Recreio São Judas Tadeu",
+    "tipo_osm": "suburb",
+    "latitude": -22.0336461,
+    "longitude": -47.8664794
+  },
+  {
+    "osm_id": 9177335828,
+    "osm_type": "node",
+    "nome": "Recreio dos Bandeirantes II",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0238777,
+    "longitude": -47.9128946
+  },
+  {
+    "osm_id": 993359711,
+    "osm_type": "way",
+    "nome": "Recreio dos Bandeirantes II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0242726,
+    "longitude": -47.9127474
+  },
+  {
+    "osm_id": 992586975,
+    "osm_type": "way",
+    "nome": "Residencial Américo Alves Margarido",
+    "tipo_osm": "suburb",
+    "latitude": -22.0086339,
+    "longitude": -47.8653879
+  },
+  {
+    "osm_id": 9177299828,
+    "osm_type": "node",
+    "nome": "Residencial Astolpho Luiz do Prado",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9943757,
+    "longitude": -47.8592676
+  },
+  {
+    "osm_id": 1708529617,
+    "osm_type": "node",
+    "nome": "Residencial Deputado José Zavaglia",
+    "tipo_osm": "suburb",
+    "latitude": -22.047218,
+    "longitude": -47.9232337
+  },
+  {
+    "osm_id": 1070448878,
+    "osm_type": "way",
+    "nome": "Residencial Deputado José Zavaglia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0472233,
+    "longitude": -47.9231272
+  },
+  {
+    "osm_id": 9566951965,
+    "osm_type": "node",
+    "nome": "Residencial Idalina Pozzi Margarido",
+    "tipo_osm": "suburb",
+    "latitude": -22.0076717,
+    "longitude": -47.8630781
+  },
+  {
+    "osm_id": 1038881249,
+    "osm_type": "way",
+    "nome": "Residencial Idalina Pozzi Margarido",
+    "tipo_osm": "suburb",
+    "latitude": -22.0076806,
+    "longitude": -47.8630962
+  },
+  {
+    "osm_id": 1050880226,
+    "osm_type": "way",
+    "nome": "Residencial Itamarati",
+    "tipo_osm": "suburb",
+    "latitude": -22.0003281,
+    "longitude": -47.8537189
+  },
+  {
+    "osm_id": 5559978396,
+    "osm_type": "node",
+    "nome": "Residencial Itamaraty",
+    "tipo_osm": "suburb",
+    "latitude": -21.9996862,
+    "longitude": -47.8534489
+  },
+  {
+    "osm_id": 10607200271,
+    "osm_type": "node",
+    "nome": "Residencial Monsenhor Romeu Tortorelli",
+    "tipo_osm": "suburb",
+    "latitude": -22.0072693,
+    "longitude": -47.922513
+  },
+  {
+    "osm_id": 1137959804,
+    "osm_type": "way",
+    "nome": "Residencial Monsenhor Romeu Tortorelli",
+    "tipo_osm": "suburb",
+    "latitude": -22.0073885,
+    "longitude": -47.9223754
+  },
+  {
+    "osm_id": 1125185595,
+    "osm_type": "node",
+    "nome": "Residencial Parati",
+    "tipo_osm": "suburb",
+    "latitude": -21.9916642,
+    "longitude": -47.917467
+  },
+  {
+    "osm_id": 541219192,
+    "osm_type": "way",
+    "nome": "Residencial Parati",
+    "tipo_osm": "suburb",
+    "latitude": -21.9916883,
+    "longitude": -47.9174706
+  },
+  {
+    "osm_id": 10292052964,
+    "osm_type": "node",
+    "nome": "Residencial Village São Carlos II",
+    "tipo_osm": "suburb",
+    "latitude": -21.9731934,
+    "longitude": -47.9021015
+  },
+  {
+    "osm_id": 1152597084,
+    "osm_type": "node",
+    "nome": "Samambaia Residencial",
+    "tipo_osm": "suburb",
+    "latitude": -21.955984,
+    "longitude": -47.8849015
+  },
+  {
+    "osm_id": 956193477,
+    "osm_type": "way",
+    "nome": "Samambaia Residencial",
+    "tipo_osm": "suburb",
+    "latitude": -21.956276,
+    "longitude": -47.8854321
+  },
+  {
+    "osm_id": 10595080296,
+    "osm_type": "node",
+    "nome": "Solar dos Engenheiros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0033489,
+    "longitude": -47.8946851
+  },
+  {
+    "osm_id": 1136566227,
+    "osm_type": "way",
+    "nome": "Solar dos Engenheiros",
+    "tipo_osm": "suburb",
+    "latitude": -22.0033614,
+    "longitude": -47.8946633
+  },
+  {
+    "osm_id": 1096134302,
+    "osm_type": "node",
+    "nome": "Swiss Park",
+    "tipo_osm": "suburb",
+    "latitude": -22.0160056,
+    "longitude": -47.9235049
+  },
+  {
+    "osm_id": 7637794,
+    "osm_type": "relation",
+    "nome": "Swiss Park Residencial",
+    "tipo_osm": "suburb",
+    "latitude": -22.015866,
+    "longitude": -47.9231999
+  },
+  {
+    "osm_id": 10595145913,
+    "osm_type": "node",
+    "nome": "São Carlos Science Park",
+    "tipo_osm": "suburb",
+    "latitude": -22.0635661,
+    "longitude": -47.8758655
+  },
+  {
+    "osm_id": 1136570725,
+    "osm_type": "way",
+    "nome": "São Carlos Science Park",
+    "tipo_osm": "suburb",
+    "latitude": -22.0650361,
+    "longitude": -47.8755496
+  },
+  {
+    "osm_id": 10297481095,
+    "osm_type": "node",
+    "nome": "Tibaia de São Fernando",
+    "tipo_osm": "suburb",
+    "latitude": -21.934981,
+    "longitude": -47.8867878
+  },
+  {
+    "osm_id": 1126112079,
+    "osm_type": "way",
+    "nome": "Tibaia de São Fernando",
+    "tipo_osm": "suburb",
+    "latitude": -21.9351988,
+    "longitude": -47.8864988
+  },
+  {
+    "osm_id": 569076151,
+    "osm_type": "node",
+    "nome": "Tijuco Preto",
+    "tipo_osm": "suburb",
+    "latitude": -22.0040839,
+    "longitude": -47.8885804
+  },
+  {
+    "osm_id": 10294029816,
+    "osm_type": "node",
+    "nome": "Tutoya do Vale",
+    "tipo_osm": "suburb",
+    "latitude": -21.9312978,
+    "longitude": -47.8958984
+  },
+  {
+    "osm_id": 1125710391,
+    "osm_type": "way",
+    "nome": "Tutoya do Vale",
+    "tipo_osm": "suburb",
+    "latitude": -21.9310092,
+    "longitude": -47.8958386
+  },
+  {
+    "osm_id": 10293928027,
+    "osm_type": "node",
+    "nome": "Vale da Santa Felicidade",
+    "tipo_osm": "suburb",
+    "latitude": -21.9297601,
+    "longitude": -47.8772633
+  },
+  {
+    "osm_id": 1125698195,
+    "osm_type": "way",
+    "nome": "Vale da Santa Felicidade",
+    "tipo_osm": "suburb",
+    "latitude": -21.9287281,
+    "longitude": -47.8776261
+  },
+  {
+    "osm_id": 9170635365,
+    "osm_type": "node",
+    "nome": "Vila Alpes",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0316482,
+    "longitude": -47.8781898
+  },
+  {
+    "osm_id": 992574981,
+    "osm_type": "way",
+    "nome": "Vila Alpes",
+    "tipo_osm": "suburb",
+    "latitude": -22.0318357,
+    "longitude": -47.8772593
+  },
+  {
+    "osm_id": 9175445009,
+    "osm_type": "node",
+    "nome": "Vila Arnaldo",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.012041,
+    "longitude": -47.8815183
+  },
+  {
+    "osm_id": 993154590,
+    "osm_type": "way",
+    "nome": "Vila Arnaldo",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.01203,
+    "longitude": -47.8815172
+  },
+  {
+    "osm_id": 993531103,
+    "osm_type": "way",
+    "nome": "Vila Bela Vista",
+    "tipo_osm": "suburb",
+    "latitude": -22.0275835,
+    "longitude": -47.9008373
+  },
+  {
+    "osm_id": 995068210,
+    "osm_type": "way",
+    "nome": "Vila Boa Vista 3",
+    "tipo_osm": "suburb",
+    "latitude": -22.039988,
+    "longitude": -47.9084345
+  },
+  {
+    "osm_id": 9184199366,
+    "osm_type": "node",
+    "nome": "Vila Boa Vista Gleba C",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0324631,
+    "longitude": -47.9075456
+  },
+  {
+    "osm_id": 994094182,
+    "osm_type": "way",
+    "nome": "Vila Boa Vista Gleba C",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0324612,
+    "longitude": -47.9076479
+  },
+  {
+    "osm_id": 9184210395,
+    "osm_type": "node",
+    "nome": "Vila Boa Vista Gleba D",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0349728,
+    "longitude": -47.9101049
+  },
+  {
+    "osm_id": 994095513,
+    "osm_type": "way",
+    "nome": "Vila Boa Vista Gleba D",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0352102,
+    "longitude": -47.9106668
+  },
+  {
+    "osm_id": 9184190097,
+    "osm_type": "node",
+    "nome": "Vila Boa Vista Gleba E",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0280533,
+    "longitude": -47.9099924
+  },
+  {
+    "osm_id": 994094179,
+    "osm_type": "way",
+    "nome": "Vila Boa Vista Gleba E",
+    "tipo_osm": "suburb",
+    "latitude": -22.0279947,
+    "longitude": -47.910055
+  },
+  {
+    "osm_id": 5558263338,
+    "osm_type": "node",
+    "nome": "Vila Boa Vista I",
+    "tipo_osm": "suburb",
+    "latitude": -22.034209,
+    "longitude": -47.8987459
+  },
+  {
+    "osm_id": 995057767,
+    "osm_type": "way",
+    "nome": "Vila Boa Vista I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0308297,
+    "longitude": -47.9015974
+  },
+  {
+    "osm_id": 9188723126,
+    "osm_type": "node",
+    "nome": "Vila Boa Vista II",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0362233,
+    "longitude": -47.9055199
+  },
+  {
+    "osm_id": 995066571,
+    "osm_type": "way",
+    "nome": "Vila Boa Vista II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0360563,
+    "longitude": -47.9057721
+  },
+  {
+    "osm_id": 9188723125,
+    "osm_type": "node",
+    "nome": "Vila Boa Vista III",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0399523,
+    "longitude": -47.9086084
+  },
+  {
+    "osm_id": 1111531019,
+    "osm_type": "node",
+    "nome": "Vila Brasília",
+    "tipo_osm": "suburb",
+    "latitude": -21.9991353,
+    "longitude": -47.8848872
+  },
+  {
+    "osm_id": 996150961,
+    "osm_type": "way",
+    "nome": "Vila Brasília",
+    "tipo_osm": "suburb",
+    "latitude": -21.9990019,
+    "longitude": -47.8848174
+  },
+  {
+    "osm_id": 9205626246,
+    "osm_type": "node",
+    "nome": "Vila Carmem",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0280548,
+    "longitude": -47.9075751
+  },
+  {
+    "osm_id": 996979013,
+    "osm_type": "way",
+    "nome": "Vila Carmem",
+    "tipo_osm": "suburb",
+    "latitude": -22.028682,
+    "longitude": -47.9074019
+  },
+  {
+    "osm_id": 1004100463,
+    "osm_type": "way",
+    "nome": "Vila Celina",
+    "tipo_osm": "neighbourhood",
+    "latitude": -21.9940847,
+    "longitude": -47.8904565
+  },
+  {
+    "osm_id": 1016691866,
+    "osm_type": "way",
+    "nome": "Vila Conceição",
+    "tipo_osm": "suburb",
+    "latitude": -22.0487143,
+    "longitude": -47.8920003
+  },
+  {
+    "osm_id": 1111531061,
+    "osm_type": "node",
+    "nome": "Vila Costa do Sol",
+    "tipo_osm": "suburb",
+    "latitude": -22.0019397,
+    "longitude": -47.8835156
+  },
+  {
+    "osm_id": 1017695352,
+    "osm_type": "way",
+    "nome": "Vila Costa do Sol",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0022083,
+    "longitude": -47.88387
+  },
+  {
+    "osm_id": 9413598261,
+    "osm_type": "node",
+    "nome": "Vila Deriggi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0109707,
+    "longitude": -47.8781453
+  },
+  {
+    "osm_id": 1020642009,
+    "osm_type": "way",
+    "nome": "Vila Deriggi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0110058,
+    "longitude": -47.8781804
+  },
+  {
+    "osm_id": 569074012,
+    "osm_type": "node",
+    "nome": "Vila Elisabeth",
+    "tipo_osm": "suburb",
+    "latitude": -22.0084551,
+    "longitude": -47.8833048
+  },
+  {
+    "osm_id": 1020962594,
+    "osm_type": "way",
+    "nome": "Vila Elizabeth",
+    "tipo_osm": "suburb",
+    "latitude": -22.0085593,
+    "longitude": -47.8833863
+  },
+  {
+    "osm_id": 9416749890,
+    "osm_type": "node",
+    "nome": "Vila Elizabeth Prolongamento B",
+    "tipo_osm": "suburb",
+    "latitude": -22.0076152,
+    "longitude": -47.8856732
+  },
+  {
+    "osm_id": 1020991088,
+    "osm_type": "way",
+    "nome": "Vila Elizabeth Prolongamento B",
+    "tipo_osm": "suburb",
+    "latitude": -22.0077216,
+    "longitude": -47.8855797
+  },
+  {
+    "osm_id": 9423799009,
+    "osm_type": "node",
+    "nome": "Vila Faria",
+    "tipo_osm": "suburb",
+    "latitude": -22.0152456,
+    "longitude": -47.874571
+  },
+  {
+    "osm_id": 1021775186,
+    "osm_type": "way",
+    "nome": "Vila Faria",
+    "tipo_osm": "suburb",
+    "latitude": -22.0151159,
+    "longitude": -47.8745122
+  },
+  {
+    "osm_id": 9654886167,
+    "osm_type": "node",
+    "nome": "Vila Irene",
+    "tipo_osm": "suburb",
+    "latitude": -22.0309523,
+    "longitude": -47.8837724
+  },
+  {
+    "osm_id": 1050652215,
+    "osm_type": "way",
+    "nome": "Vila Irene",
+    "tipo_osm": "suburb",
+    "latitude": -22.030939,
+    "longitude": -47.8836053
+  },
+  {
+    "osm_id": 5560221282,
+    "osm_type": "node",
+    "nome": "Vila Izabel",
+    "tipo_osm": "suburb",
+    "latitude": -22.0389081,
+    "longitude": -47.8795693
+  },
+  {
+    "osm_id": 9818694255,
+    "osm_type": "node",
+    "nome": "Vila Jacobucci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0049604,
+    "longitude": -47.8715581
+  },
+  {
+    "osm_id": 1052170927,
+    "osm_type": "way",
+    "nome": "Vila Jacobucci",
+    "tipo_osm": "suburb",
+    "latitude": -22.0049809,
+    "longitude": -47.8707664
+  },
+  {
+    "osm_id": 1111530974,
+    "osm_type": "node",
+    "nome": "Vila Laura",
+    "tipo_osm": "suburb",
+    "latitude": -22.0037404,
+    "longitude": -47.8901893
+  },
+  {
+    "osm_id": 1070459458,
+    "osm_type": "way",
+    "nome": "Vila Laura",
+    "tipo_osm": "suburb",
+    "latitude": -22.0037475,
+    "longitude": -47.8901505
+  },
+  {
+    "osm_id": 2825076219,
+    "osm_type": "node",
+    "nome": "Vila Lutfalla",
+    "tipo_osm": "suburb",
+    "latitude": -22.0305885,
+    "longitude": -47.8879404
+  },
+  {
+    "osm_id": 11263451075,
+    "osm_type": "node",
+    "nome": "Vila Marcelino",
+    "tipo_osm": "suburb",
+    "latitude": -22.0296504,
+    "longitude": -47.8827053
+  },
+  {
+    "osm_id": 1215652262,
+    "osm_type": "way",
+    "nome": "Vila Marcelino",
+    "tipo_osm": "suburb",
+    "latitude": -22.0296461,
+    "longitude": -47.8826725
+  },
+  {
+    "osm_id": 1215629333,
+    "osm_type": "way",
+    "nome": "Vila Marigo",
+    "tipo_osm": "suburb",
+    "latitude": -21.994547,
+    "longitude": -47.888428
+  },
+  {
+    "osm_id": 11263167404,
+    "osm_type": "node",
+    "nome": "Vila Marina",
+    "tipo_osm": "suburb",
+    "latitude": -21.9954779,
+    "longitude": -47.8898178
+  },
+  {
+    "osm_id": 1215623934,
+    "osm_type": "way",
+    "nome": "Vila Marina",
+    "tipo_osm": "suburb",
+    "latitude": -21.995207,
+    "longitude": -47.8899245
+  },
+  {
+    "osm_id": 11263126364,
+    "osm_type": "node",
+    "nome": "Vila Marques",
+    "tipo_osm": "suburb",
+    "latitude": -22.0161718,
+    "longitude": -47.8772289
+  },
+  {
+    "osm_id": 1215619712,
+    "osm_type": "way",
+    "nome": "Vila Marques",
+    "tipo_osm": "suburb",
+    "latitude": -22.0162383,
+    "longitude": -47.8774248
+  },
+  {
+    "osm_id": 10832947229,
+    "osm_type": "node",
+    "nome": "Vila Max",
+    "tipo_osm": "suburb",
+    "latitude": -22.0107186,
+    "longitude": -47.8732557
+  },
+  {
+    "osm_id": 1164767093,
+    "osm_type": "way",
+    "nome": "Vila Max",
+    "tipo_osm": "suburb",
+    "latitude": -22.0107814,
+    "longitude": -47.8733072
+  },
+  {
+    "osm_id": 10293979205,
+    "osm_type": "node",
+    "nome": "Vila Monte Carlo (Conjunto Habitacional Douror Ulisses Guimarães)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0479879,
+    "longitude": -47.8954155
+  },
+  {
+    "osm_id": 1125704636,
+    "osm_type": "way",
+    "nome": "Vila Monte Carlo (Conjunto Habitacional Douror Ulisses Guimarães)",
+    "tipo_osm": "suburb",
+    "latitude": -22.0487336,
+    "longitude": -47.8948248
+  },
+  {
+    "osm_id": 10693763170,
+    "osm_type": "node",
+    "nome": "Vila Monteiro Gleba I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0256119,
+    "longitude": -47.8872884
+  },
+  {
+    "osm_id": 1149511808,
+    "osm_type": "way",
+    "nome": "Vila Monteiro Gleba I",
+    "tipo_osm": "suburb",
+    "latitude": -22.0258184,
+    "longitude": -47.8875118
+  },
+  {
+    "osm_id": 10693799272,
+    "osm_type": "node",
+    "nome": "Vila Monteiro Gleba II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0267281,
+    "longitude": -47.8818335
+  },
+  {
+    "osm_id": 1149517084,
+    "osm_type": "way",
+    "nome": "Vila Monteiro Gleba II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0271977,
+    "longitude": -47.8821267
+  },
+  {
+    "osm_id": 1096070675,
+    "osm_type": "node",
+    "nome": "Vila Monteiro Prolongamento",
+    "tipo_osm": "suburb",
+    "latitude": -22.0288897,
+    "longitude": -47.8747011
+  },
+  {
+    "osm_id": 1149536004,
+    "osm_type": "way",
+    "nome": "Vila Monteiro Prolongamento",
+    "tipo_osm": "suburb",
+    "latitude": -22.0291528,
+    "longitude": -47.874728
+  },
+  {
+    "osm_id": 10684443490,
+    "osm_type": "node",
+    "nome": "Vila Morumbi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0451117,
+    "longitude": -47.8848132
+  },
+  {
+    "osm_id": 1148360115,
+    "osm_type": "way",
+    "nome": "Vila Morumbi",
+    "tipo_osm": "suburb",
+    "latitude": -22.0445669,
+    "longitude": -47.8850189
+  },
+  {
+    "osm_id": 10684338789,
+    "osm_type": "node",
+    "nome": "Vila Nancy",
+    "tipo_osm": "suburb",
+    "latitude": -22.0102463,
+    "longitude": -47.8725265
+  },
+  {
+    "osm_id": 1148346654,
+    "osm_type": "way",
+    "nome": "Vila Nancy",
+    "tipo_osm": "suburb",
+    "latitude": -22.0102725,
+    "longitude": -47.872603
+  },
+  {
+    "osm_id": 368179815,
+    "osm_type": "node",
+    "nome": "Vila Nery",
+    "tipo_osm": "suburb",
+    "latitude": -22.0142416,
+    "longitude": -47.8766498
+  },
+  {
+    "osm_id": 1148342275,
+    "osm_type": "way",
+    "nome": "Vila Nossa Senhora de Fátima",
+    "tipo_osm": "suburb",
+    "latitude": -22.0079753,
+    "longitude": -47.8712903
+  },
+  {
+    "osm_id": 1147646760,
+    "osm_type": "way",
+    "nome": "Vila Palmares",
+    "tipo_osm": "suburb",
+    "latitude": -22.0309111,
+    "longitude": -47.8911592
+  },
+  {
+    "osm_id": 10651975700,
+    "osm_type": "node",
+    "nome": "Vila Pelicano",
+    "tipo_osm": "suburb",
+    "latitude": -22.0239144,
+    "longitude": -47.8970665
+  },
+  {
+    "osm_id": 1144386712,
+    "osm_type": "way",
+    "nome": "Vila Pelicano",
+    "tipo_osm": "suburb",
+    "latitude": -22.0238884,
+    "longitude": -47.8971867
+  },
+  {
+    "osm_id": 569076445,
+    "osm_type": "node",
+    "nome": "Vila Prado",
+    "tipo_osm": "suburb",
+    "latitude": -22.0316231,
+    "longitude": -47.8968545
+  },
+  {
+    "osm_id": 5559893117,
+    "osm_type": "node",
+    "nome": "Vila Prado",
+    "tipo_osm": "suburb",
+    "latitude": -22.0284065,
+    "longitude": -47.8991745
+  },
+  {
+    "osm_id": 10608998992,
+    "osm_type": "node",
+    "nome": "Vila Rancho Velho",
+    "tipo_osm": "suburb",
+    "latitude": -22.0151582,
+    "longitude": -47.8710331
+  },
+  {
+    "osm_id": 1138142340,
+    "osm_type": "way",
+    "nome": "Vila Rancho Velho",
+    "tipo_osm": "suburb",
+    "latitude": -22.0148754,
+    "longitude": -47.8714828
+  },
+  {
+    "osm_id": 9673114228,
+    "osm_type": "node",
+    "nome": "Vila Santa Isabel",
+    "tipo_osm": "suburb",
+    "latitude": -22.034682,
+    "longitude": -47.8839886
+  },
+  {
+    "osm_id": 1050659565,
+    "osm_type": "way",
+    "nome": "Vila Santa Isabel",
+    "tipo_osm": "suburb",
+    "latitude": -22.0343308,
+    "longitude": -47.8840443
+  },
+  {
+    "osm_id": 996157129,
+    "osm_type": "way",
+    "nome": "Vila Santa Madre Cabrini",
+    "tipo_osm": "suburb",
+    "latitude": -22.0500494,
+    "longitude": -47.893861
+  },
+  {
+    "osm_id": 11263402324,
+    "osm_type": "node",
+    "nome": "Vila Santa Maria II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0004976,
+    "longitude": -47.8669764
+  },
+  {
+    "osm_id": 1215650763,
+    "osm_type": "way",
+    "nome": "Vila Santa Maria II",
+    "tipo_osm": "suburb",
+    "latitude": -22.0007965,
+    "longitude": -47.8668009
+  },
+  {
+    "osm_id": 996161287,
+    "osm_type": "way",
+    "nome": "Vila São Caetano",
+    "tipo_osm": "neighbourhood",
+    "latitude": -22.0074294,
+    "longitude": -47.8774253
+  },
+  {
+    "osm_id": 1111530990,
+    "osm_type": "node",
+    "nome": "Vila São Gabriel",
+    "tipo_osm": "suburb",
+    "latitude": -21.9988325,
+    "longitude": -47.8836394
+  },
+  {
+    "osm_id": 1029156769,
+    "osm_type": "way",
+    "nome": "Vila São Gabriel",
+    "tipo_osm": "suburb",
+    "latitude": -21.9986553,
+    "longitude": -47.883759
+  },
+  {
+    "osm_id": 1111531016,
+    "osm_type": "node",
+    "nome": "Vila São Gabriel Prolongamento",
+    "tipo_osm": "suburb",
+    "latitude": -21.9978073,
+    "longitude": -47.8827537
+  },
+  {
+    "osm_id": 1029160986,
+    "osm_type": "way",
+    "nome": "Vila São Gabriel Prolongamento",
+    "tipo_osm": "suburb",
+    "latitude": -21.9978221,
+    "longitude": -47.8827151
+  },
+  {
+    "osm_id": 9821253880,
+    "osm_type": "node",
+    "nome": "Vila São José",
+    "tipo_osm": "suburb",
+    "latitude": -22.0025604,
+    "longitude": -47.8747895
+  },
+  {
+    "osm_id": 1070091497,
+    "osm_type": "way",
+    "nome": "Vila São José",
+    "tipo_osm": "suburb",
+    "latitude": -22.0024254,
+    "longitude": -47.8752371
+  },
+  {
+    "osm_id": 5559926057,
+    "osm_type": "node",
+    "nome": "Vila Sônia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0365557,
+    "longitude": -47.8947948
+  },
+  {
+    "osm_id": 1136296177,
+    "osm_type": "way",
+    "nome": "Vila Sônia",
+    "tipo_osm": "suburb",
+    "latitude": -22.0365115,
+    "longitude": -47.8948594
+  },
+  {
+    "osm_id": 10293687369,
+    "osm_type": "node",
+    "nome": "Vila Verde Sabará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0158355,
+    "longitude": -47.8596302
+  },
+  {
+    "osm_id": 956193462,
+    "osm_type": "way",
+    "nome": "Vila Verde Sabará",
+    "tipo_osm": "suburb",
+    "latitude": -22.0158464,
+    "longitude": -47.859431
+  },
+  {
+    "osm_id": 10292045324,
+    "osm_type": "node",
+    "nome": "Vila Vista Alegre",
+    "tipo_osm": "suburb",
+    "latitude": -22.0091527,
+    "longitude": -47.8718391
+  },
+  {
+    "osm_id": 1125475838,
+    "osm_type": "way",
+    "nome": "Vila Vista Alegre",
+    "tipo_osm": "suburb",
+    "latitude": -22.0096713,
+    "longitude": -47.871713
+  },
+  {
+    "osm_id": 783221526,
+    "osm_type": "way",
+    "nome": "Área Residencial Astolpho Luiz do Prado",
+    "tipo_osm": "suburb",
+    "latitude": -21.9945655,
+    "longitude": -47.8596741
+  }
+]

@@ -25,14 +25,12 @@ func fetchVehicle(req api.VehicleAPIRequest, client *http.Client) ([]api.Vehicle
 
 	defer resp.Body.Close()
 
-	fmt.Printf("Searching trip %s and route %s\n", req.TripID, req.RouteID)
-
 	var data []api.VehicleAPIResponse
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
 		return nil, err
 	}
 
-	fmt.Println(data)
+	fmt.Printf("vehicle: trip %s route %s → %d veículos\n", req.TripID, req.RouteID, len(data))
 
 	return data, nil
 }
@@ -60,6 +58,10 @@ func (w *VehicleWorker) Run() {
 			defer wg.Done()
 			dados, err := fetchVehicle(param, w.client)
 			if err == nil {
+				for i := range dados {
+					dados[i].TripID = param.TripID
+					dados[i].RouteID = param.RouteID
+				}
 				ch <- dados
 			}
 		}(p)
