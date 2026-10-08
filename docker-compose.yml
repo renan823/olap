@@ -1,0 +1,6 @@
+include:
+    - infra/warehouse.yml
+
+networks:
+    app-net:
+        driver: bridge
