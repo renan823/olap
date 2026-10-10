@@ -1,5 +1,6 @@
 include:
     - infra/warehouse.yml
+    - infra/superset.yml
 
 networks:
     app-net:

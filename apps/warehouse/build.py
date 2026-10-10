@@ -17,32 +17,37 @@ Spatial join:
 
 Conexão: variável de ambiente DATABASE_URL (postgres://user:pass@host:5432/db)
 """
+
 import glob
 import os
 from pathlib import Path
 
 import pandas as pd
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 
-BASE              = Path(__file__).parent.parent
-PARQUET_GLOB      = str(BASE / "bus" / "data" / "2*.parquet")
+BASE = Path(__file__).parent.parent
+PARQUET_GLOB = str(BASE / "bus" / "data" / "2*.parquet")
 NEIGHBORHOODS_PKT = str(BASE / "adresses" / "data" / "neighborhoods_clean.parquet")
-STOPS_PKT         = str(BASE / "bus" / "data" / "stops.parquet")
-ROUTE_STOPS_PKT   = str(BASE / "bus" / "data" / "route_stops.parquet")
-ROUTES_PKT        = str(BASE / "bus" / "data" / "routes.parquet")
-SCHEDULES_PKT     = str(BASE / "bus" / "data" / "schedules.parquet")
-SHAPES_PKT        = str(BASE / "bus" / "data" / "shapes.parquet")
+STOPS_PKT = str(BASE / "bus" / "data" / "stops.parquet")
+ROUTE_STOPS_PKT = str(BASE / "bus" / "data" / "route_stops.parquet")
+ROUTES_PKT = str(BASE / "bus" / "data" / "routes.parquet")
+SCHEDULES_PKT = str(BASE / "bus" / "data" / "schedules.parquet")
+SHAPES_PKT = str(BASE / "bus" / "data" / "shapes.parquet")
 
 
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
 
+
 def build() -> None:
-    db_url = os.environ["DATABASE_URL"].replace(
-        "postgresql://", "postgresql+psycopg2://", 1
-    ).replace(
-        "postgres://", "postgresql+psycopg2://", 1
+    load_dotenv()
+
+    db_url = (
+        os.environ["DATABASE_URL"]
+        .replace("postgresql://", "postgresql+psycopg2://", 1)
+        .replace("postgres://", "postgresql+psycopg2://", 1)
     )
     engine = create_engine(db_url)
 
@@ -73,6 +78,7 @@ def build() -> None:
 # ---------------------------------------------------------------------------
 # Staging — carrega parquets em tabelas temporárias
 # ---------------------------------------------------------------------------
+
 
 def _load_staging(engine) -> None:
     parquet_files = sorted(glob.glob(PARQUET_GLOB))
@@ -117,6 +123,7 @@ def _load_staging(engine) -> None:
 # Dimensões
 # ---------------------------------------------------------------------------
 
+
 def _dim_tempo(con) -> None:
     """
     Dimensão temporal completa para o dia monitorado.
@@ -124,7 +131,8 @@ def _dim_tempo(con) -> None:
     Hierarquias: minuto → bucket_15min → hora → periodo_dia → dia → mês → ano
     """
     con.execute(text("DROP TABLE IF EXISTS dim_tempo"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_tempo AS
     SELECT
         (
@@ -164,24 +172,28 @@ def _dim_tempo(con) -> None:
     ) dates
     CROSS JOIN generate_series(0, 23) AS h_series(h)
     CROSS JOIN generate_series(0, 59) AS m_series(m)
-    """))
+    """)
+    )
     _log("dim_tempo", con)
 
 
 def _dim_veiculo(con) -> None:
     con.execute(text("DROP TABLE IF EXISTS dim_veiculo"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_veiculo AS
     SELECT ROW_NUMBER() OVER (ORDER BY vehicle_id) AS veiculo_sk, vehicle_id
     FROM (SELECT DISTINCT vehicle_id FROM stg_posicao) t
-    """))
+    """)
+    )
     _log("dim_veiculo", con)
 
 
 def _dim_rota(con) -> None:
     """Hierarquia: trip → rota → linha. Fonte: bus/data/routes.parquet (Mobilibus API)."""
     con.execute(text("DROP TABLE IF EXISTS dim_rota"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_rota AS
     SELECT
         ROW_NUMBER() OVER (ORDER BY route_id, direction_id, trip_id) AS rota_sk,
@@ -194,7 +206,8 @@ def _dim_rota(con) -> None:
         CASE direction_id WHEN 0 THEN 'Ida' ELSE 'Volta' END AS direction_desc,
         ac
     FROM stg_routes
-    """))
+    """)
+    )
     _log("dim_rota", con)
 
 
@@ -204,7 +217,8 @@ def _dim_bairro(con) -> None:
     Hierarquia: bairro → cidade → estado.
     """
     con.execute(text("DROP TABLE IF EXISTS dim_bairro"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_bairro AS
     SELECT
         bairro_sk,
@@ -218,7 +232,8 @@ def _dim_bairro(con) -> None:
     FROM stg_bairro
     WHERE latitude  IS NOT NULL
       AND longitude IS NOT NULL
-    """))
+    """)
+    )
     _log("dim_bairro", con)
 
 
@@ -228,7 +243,8 @@ def _dim_parada(con) -> None:
     Hierarquia: parada → rota → linha.
     """
     con.execute(text("DROP TABLE IF EXISTS dim_parada"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_parada AS
     SELECT
         stop_id,
@@ -237,11 +253,13 @@ def _dim_parada(con) -> None:
         lng     AS longitude
     FROM stg_stops
     ORDER BY stop_id
-    """))
+    """)
+    )
     _log("dim_parada", con)
 
     con.execute(text("DROP TABLE IF EXISTS dim_parada_rota"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_parada_rota AS
     SELECT
         route_id,
@@ -252,7 +270,8 @@ def _dim_parada(con) -> None:
         wait_seconds
     FROM stg_route_stops
     ORDER BY route_id, trip_id, position
-    """))
+    """)
+    )
     _log("dim_parada_rota", con)
 
 
@@ -263,7 +282,8 @@ def _dim_horario(con) -> None:
     Permite comparar horário previsto (dep_time) com start_time real de fact_posicao_veiculo.
     """
     con.execute(text("DROP TABLE IF EXISTS dim_horario"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_horario AS
     SELECT
         ROW_NUMBER() OVER (ORDER BY route_id, direction_id, service_id, dep_time) AS horario_sk,
@@ -278,18 +298,21 @@ def _dim_horario(con) -> None:
         arr_time,
         extra
     FROM stg_schedules
-    """))
+    """)
+    )
     _log("dim_horario", con)
 
 
 def _dim_shape(con) -> None:
     """Geometria codificada (Google Polyline) de cada trip. Fonte: trip-details API."""
     con.execute(text("DROP TABLE IF EXISTS dim_shape"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE dim_shape AS
     SELECT trip_id, shape_encoded
     FROM stg_shapes
-    """))
+    """)
+    )
     _log("dim_shape", con)
 
 
@@ -306,22 +329,25 @@ def _dim_flags_veiculo(con) -> None:
         for h in [True, False]
         for d in ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]
     ]
-    rows = [(sk, cat, cheg, card) for sk, (cat, cheg, card) in enumerate(combos, start=1)]
-    vals = ", ".join(
-        f"({r[0]}, '{r[1]}', {str(r[2]).upper()}, '{r[3]}')" for r in rows
-    )
+    rows = [
+        (sk, cat, cheg, card) for sk, (cat, cheg, card) in enumerate(combos, start=1)
+    ]
+    vals = ", ".join(f"({r[0]}, '{r[1]}', {str(r[2]).upper()}, '{r[3]}')" for r in rows)
     con.execute(text("DROP TABLE IF EXISTS dim_flags_veiculo"))
-    con.execute(text(f"""
+    con.execute(
+        text(f"""
     CREATE TABLE dim_flags_veiculo AS
     SELECT * FROM (VALUES {vals})
     AS t(flags_sk, categoria_atraso, eh_chegando, direcao_cardinal)
-    """))
+    """)
+    )
     _log("dim_flags_veiculo", con)
 
 
 # ---------------------------------------------------------------------------
 # Fatos
 # ---------------------------------------------------------------------------
+
 
 def _fact_posicao_veiculo(con) -> None:
     """
@@ -339,7 +365,8 @@ def _fact_posicao_veiculo(con) -> None:
       dist_bairro_km — semiaditivo
     """
     con.execute(text("DROP TABLE IF EXISTS fact_posicao_veiculo"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE fact_posicao_veiculo AS
     WITH raw AS (
         SELECT
@@ -423,18 +450,23 @@ def _fact_posicao_veiculo(con) -> None:
                               AND f.eh_chegando      = e.eh_chegando
                               AND f.direcao_cardinal  = e.direcao_cardinal
     JOIN nearest_bairro    nb ON nb.lat = e.lat AND nb.lng = e.lng
-    """))
+    """)
+    )
     _log("fact_posicao_veiculo", con)
 
-    top = con.execute(text("""
+    top = con.execute(
+        text("""
     SELECT b.nome, COUNT(*) AS capturas, ROUND(AVG(dist_bairro_km)::NUMERIC, 3) AS dist_media_km
     FROM fact_posicao_veiculo p
     JOIN dim_bairro b ON b.bairro_sk = p.bairro_sk
     GROUP BY b.nome ORDER BY capturas DESC LIMIT 8
-    """)).fetchall()
+    """)
+    ).fetchall()
     print("     Top bairros por capturas:")
     for r in top:
-        print(f"       {r[0]:<40} {int(r[1]):>4} capturas  dist_média={float(r[2]):.3f} km")
+        print(
+            f"       {r[0]:<40} {int(r[1]):>4} capturas  dist_média={float(r[2]):.3f} km"
+        )
 
 
 def _fact_viagem(con) -> None:
@@ -449,7 +481,8 @@ def _fact_viagem(con) -> None:
       delay_final_seg  — semiaditivo (último registro da viagem por snapshot_ts)
     """
     con.execute(text("DROP TABLE IF EXISTS fact_viagem"))
-    con.execute(text("""
+    con.execute(
+        text("""
     CREATE TABLE fact_viagem AS
     WITH last_delay AS (
         SELECT DISTINCT ON (veiculo_sk, start_time)
@@ -490,13 +523,15 @@ def _fact_viagem(con) -> None:
         tr.perc_fim
     FROM trips tr
     JOIN last_delay ld ON ld.veiculo_sk = tr.veiculo_sk AND ld.start_time = tr.start_time
-    """))
+    """)
+    )
     _log("fact_viagem", con)
 
 
 # ---------------------------------------------------------------------------
 # Utilitários
 # ---------------------------------------------------------------------------
+
 
 def _log(table: str, con) -> None:
     n = con.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
@@ -505,13 +540,20 @@ def _log(table: str, con) -> None:
 
 def _summary(con) -> None:
     tables = [
-        "dim_tempo", "dim_veiculo", "dim_rota", "dim_bairro",
-        "dim_parada", "dim_parada_rota", "dim_flags_veiculo",
-        "dim_horario", "dim_shape",
-        "fact_posicao_veiculo", "fact_viagem",
+        "dim_tempo",
+        "dim_veiculo",
+        "dim_rota",
+        "dim_bairro",
+        "dim_parada",
+        "dim_parada_rota",
+        "dim_flags_veiculo",
+        "dim_horario",
+        "dim_shape",
+        "fact_posicao_veiculo",
+        "fact_viagem",
     ]
     print(f"  {'Tabela':<30} {'Linhas':>8}")
-    print(f"  {'-'*30} {'-'*8}")
+    print(f"  {'-' * 30} {'-' * 8}")
     total = 0
     for t in tables:
         n = con.execute(text(f"SELECT COUNT(*) FROM {t}")).scalar()
