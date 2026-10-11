@@ -25,7 +25,7 @@ type WeatherScheduler struct {
 func NewWeatherScheduler(usecase *CollectWeatherDataUseCase) *WeatherScheduler {
 	return &WeatherScheduler{
 		usecase:  usecase,
-		interval: time.Minute,
+		interval: 15 * time.Minute,
 	}
 }
 
@@ -33,6 +33,10 @@ func NewWeatherScheduler(usecase *CollectWeatherDataUseCase) *WeatherScheduler {
 func (s *WeatherScheduler) Start(stopChan <-chan struct{}) {
 	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
+	// A API fornece condições atuais em janelas de 15 minutos.
+	if err := s.usecase.Execute(); err != nil {
+		log.Println("Failed to collect initial weather data:", err)
+	}
 
 	for {
 		select {

@@ -5,29 +5,17 @@ import (
 	"codelab/backend/pkg/config"
 	"codelab/backend/pkg/fetch"
 	"context"
+	"errors"
 	"fmt"
-	"log"
+	"net/url"
+	"strconv"
 	"sync"
 	"time"
 
 	"gorm.io/gorm"
 )
 
-/*
-Caso de Uso:
-Coletar as informações climáticas de todos os
-bairros cadastrados que estão ativos.
-
-Após criar a lista de bairros,
-o gerenciador do processamento divide a carga de
-trabalho criando uma "worker pool": conjunto de
-goroutines que irão processar os dados.
-
-Nesse modelo, definimos um número máximo de workers
-(goroutines), e a lista de jobs é dividida entre eles.
-
-Os resultados e erros são coletados via channels.
-*/
+const currentVariables = "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
 
 type CollectWeatherDataUseCase struct {
 	db      *gorm.DB
@@ -35,109 +23,119 @@ type CollectWeatherDataUseCase struct {
 	api     string
 }
 
-func NewCollectWeatherDataUseCase(
-	db *gorm.DB,
-	config *config.Config,
-) *CollectWeatherDataUseCase {
+func NewCollectWeatherDataUseCase(db *gorm.DB, config *config.Config) *CollectWeatherDataUseCase {
 	return &CollectWeatherDataUseCase{db, config.Workers, config.API}
 }
 
+func weatherURL(base string, latitude, longitude float32) (string, error) {
+	if base == "" {
+		base = "https://api.open-meteo.com/v1/forecast"
+	}
+	u, err := url.Parse(base)
+	if err != nil {
+		return "", err
+	}
+	if u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", fmt.Errorf("invalid weather API URL")
+	}
+	q := u.Query()
+	q.Set("latitude", strconv.FormatFloat(float64(latitude), 'f', -1, 32))
+	q.Set("longitude", strconv.FormatFloat(float64(longitude), 'f', -1, 32))
+	q.Set("current", currentVariables)
+	q.Set("timeformat", "unixtime")
+	q.Set("timezone", "America/Sao_Paulo")
+	q.Set("temperature_unit", "celsius")
+	q.Set("wind_speed_unit", "kmh")
+	q.Set("precipitation_unit", "mm")
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
 func (usecase *CollectWeatherDataUseCase) Execute() error {
-    ctx := context.Background()
-
-    // Buscar bairros ativos
-    neighborhoods, err := gorm.G[domain.Neighborhood](usecase.db).
-        Where("active = ?", true).
-        Find(ctx)
-
-    if err != nil {
-        return err
-    }
-
-    if len(neighborhoods) == 0 {
-        return fmt.Errorf("no neighborhoods to fetch")
-    }
-
-    // Criar canais
-    targets := make(chan domain.NeighborhoodInfoDTO, len(neighborhoods))
-    errors := make(chan error, len(neighborhoods))
-    data := make(chan domain.WeatherData, len(neighborhoods))
-
-    // Enviar todos os bairros para o canal
-    for _, neighborhood := range neighborhoods {
-            targets <- domain.NeighborhoodInfoDTO{
-                ID:  neighborhood.ID,
-                URL: fmt.Sprintf("%v&latitude=%v&longitude=%v",
-                    usecase.api, neighborhood.Latitude, neighborhood.Longitude),
-            }
-        }
-        close(targets)
-
-    // Workers
-    var wg sync.WaitGroup
-
-    for i := 0; i < usecase.workers; i++ {
+	if usecase.workers < 1 {
+		return fmt.Errorf("workers must be positive")
+	}
+	ctx := context.Background()
+	neighborhoods, err := gorm.G[domain.Neighborhood](usecase.db).
+		Where("active = ? AND deleted_at IS NULL", true).Find(ctx)
+	if err != nil {
+		return err
+	}
+	if len(neighborhoods) == 0 {
+		return fmt.Errorf("no neighborhoods to fetch")
+	}
+	targets := make(chan domain.NeighborhoodInfoDTO, len(neighborhoods))
+	failures := make(chan error, len(neighborhoods))
+	data := make(chan domain.WeatherData, len(neighborhoods))
+	for _, neighborhood := range neighborhoods {
+		endpoint, err := weatherURL(usecase.api, neighborhood.Latitude, neighborhood.Longitude)
+		if err != nil {
+			return err
+		}
+		targets <- domain.NeighborhoodInfoDTO{ID: neighborhood.ID, URL: endpoint}
+	}
+	close(targets)
+	var wg sync.WaitGroup
+	for i := 0; i < usecase.workers; i++ {
 		wg.Add(1)
-        go worker(targets, errors, data, &wg)
-    }
-
-    wg.Wait()
-    close(data)
-    close(errors)
-
-    // Consumir e salvar resultados
-    for weather := range data {
-        if err := usecase.db.WithContext(ctx).Create(&weather).Error; err != nil {
-            log.Printf("error saving weather data: %v", err)
-        }
-    }
-
-    return nil
+		go worker(targets, failures, data, &wg)
+	}
+	wg.Wait()
+	close(data)
+	close(failures)
+	var errs []error
+	for err := range failures {
+		errs = append(errs, err)
+	}
+	for weather := range data {
+		if err := usecase.db.WithContext(ctx).Create(&weather).Error; err != nil {
+			errs = append(errs, fmt.Errorf("save neighborhood %d: %w", weather.CollectedFrom, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
-/*
-Worker genérico para o processamento da API de clima.
-
-O worker é responsável por pegar um job da lista e
-fazer a chamada na API para a URL especificada.
-Cada worker cuida de algumas URLs e salva os
-resultados no channel de dados.
-*/
-func worker(targets chan domain.NeighborhoodInfoDTO, errors chan error, data chan domain.WeatherData, wg *sync.WaitGroup) {
+func worker(targets <-chan domain.NeighborhoodInfoDTO, failures chan<- error, data chan<- domain.WeatherData, wg *sync.WaitGroup) {
 	defer wg.Done()
-
 	for target := range targets {
-        log.Printf("Fetching weather data for neighborhood %v", target.ID)
-
-        result, err := fetch.Fetch(target.URL)
-        if err != nil {
-            errors <- fmt.Errorf("failed to fetch from %s: %w", target.URL, err)
-            continue
-        }
-
-       	weather, err := parse(result, target.ID)
-        if err != nil {
-            errors <- fmt.Errorf("failed to parse weather for neighborhood %d: %w", target.ID, err)
-            continue
-        }
-
-        data <- weather
-    }
+		result, err := fetch.Fetch(target.URL)
+		if err != nil {
+			failures <- fmt.Errorf("fetch neighborhood %d: %w", target.ID, err)
+			continue
+		}
+		weather, err := parse(result, target.ID)
+		if err != nil {
+			failures <- fmt.Errorf("parse neighborhood %d: %w", target.ID, err)
+			continue
+		}
+		data <- weather
+	}
 }
 
-/*
-Função responsável por converter os dados retornados
-da API para o modelo definido em WeatherData.
-*/
 func parse(data *domain.ApiResp, neighborhood uint) (domain.WeatherData, error) {
-    return domain.WeatherData{
-        Temperature:     data.Current.Temperature2m,
-        Humidity:        data.Current.RelativeHumidity2m,
-        RainProbability: data.Current.Rain,
-        Code:            domain.WeatherCode(data.Current.Code),
-        CollectedFrom:   neighborhood,
-        CollectedAt:     time.Now(),
-        CreatedAt:       time.Now(),
-        UpdatedAt:       time.Now(),
-    }, nil
+	if data == nil || data.Current == nil || data.Current.Time <= 0 || data.Current.Interval <= 0 {
+		return domain.WeatherData{}, fmt.Errorf("missing weather observation time/interval")
+	}
+	c := data.Current
+	var isDay *bool
+	if c.IsDay != nil {
+		if *c.IsDay != 0 && *c.IsDay != 1 {
+			return domain.WeatherData{}, fmt.Errorf("invalid is_day")
+		}
+		value := *c.IsDay == 1
+		isDay = &value
+	}
+	now := time.Now().UTC()
+	observed := time.Unix(c.Time, 0).UTC()
+	return domain.WeatherData{
+		Temperature: c.Temperature2m, Humidity: c.RelativeHumidity2m,
+		RainVolume: c.Rain, Code: c.Code, ObservedAt: &observed,
+		IntervalSeconds: c.Interval, ApparentTemperature: c.ApparentTemperature,
+		Precipitation: c.Precipitation, Showers: c.Showers, Snowfall: c.Snowfall,
+		CloudCover: c.CloudCover, PressureMSL: c.PressureMSL, SurfacePressure: c.SurfacePressure,
+		WindSpeed10m: c.WindSpeed10m, WindDirection10m: c.WindDirection10m,
+		WindGusts10m: c.WindGusts10m, IsDay: isDay,
+		GridLatitude: data.Latitude, GridLongitude: data.Longitude, Elevation: data.Elevation,
+		CollectedFrom: neighborhood, CollectedAt: now, CreatedAt: now, UpdatedAt: now,
+	}, nil
 }
