@@ -12,6 +12,7 @@ x-superset-common: &superset-common
         SUPERSET_DB_PORT: "5432"
         SUPERSET_DB_USER: ${WAREHOUSE_DB_USER}
         SUPERSET_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
+        MAPBOX_API_KEY: ${MAPBOX_API_KEY:-}
     volumes:
         - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
     networks:
