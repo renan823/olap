@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
 DW OLAP — Mobilidade Urbana em São Carlos SP
-ETL: Mobilibus API (Parquet) → PostgreSQL
+ETL: Mobilibus + OpenStreetMap + Open-Meteo (Parquet) → PostgreSQL
 
 Star schemas
   1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_bairro, dim_flags_veiculo
                              dimensão degenerada: start_time
   2. fact_viagem          → dim_tempo, dim_veiculo (derivado de fact_posicao_veiculo)
+  3. fact_clima_atual / fact_clima_horario / fact_clima_diario
+                         → dim_tempo, dim_bairro, dim_condicao_clima, dim_fonte_clima
 
 Constelação: dim_tempo e dim_bairro são compartilhados entre os fatos.
 
@@ -23,6 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 from sqlalchemy import create_engine, text
+from weather import load_staging as load_weather_staging, drop_dependents, build_weather
 
 BASE              = Path(__file__).parent.parent
 PARQUET_GLOB      = str(BASE / "bus" / "data" / "2*.parquet")
@@ -32,6 +35,7 @@ ROUTE_STOPS_PKT   = str(BASE / "bus" / "data" / "route_stops.parquet")
 ROUTES_PKT        = str(BASE / "bus" / "data" / "routes.parquet")
 SCHEDULES_PKT     = str(BASE / "bus" / "data" / "schedules.parquet")
 SHAPES_PKT        = str(BASE / "bus" / "data" / "shapes.parquet")
+WEATHER_DIR       = Path(os.environ.get("WEATHER_DATA_DIR", str(BASE / "weather" / "data")))
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +55,9 @@ def build() -> None:
 
     print("\n=== Dimensões ===")
     with engine.begin() as con:
+        # Os nomes dos snapshots de ônibus usam o horário local de São Carlos.
+        con.execute(text("SET LOCAL TIME ZONE 'America/Sao_Paulo'"))
+        drop_dependents(con)
         _dim_tempo(con)
         _dim_veiculo(con)
         _dim_rota(con)
@@ -63,6 +70,7 @@ def build() -> None:
         print("\n=== Fatos ===")
         _fact_posicao_veiculo(con)
         _fact_viagem(con)
+        build_weather(con)
 
         print("\n=== Resumo ===")
         _summary(con)
@@ -83,6 +91,9 @@ def _load_staging(engine) -> None:
             df["filename"] = os.path.basename(f)
             dfs.append(df)
         raw_df = pd.concat(dfs, ignore_index=True)
+        # Capturas legadas anteriores à descoberta de trips não têm trip_id.
+        if "trip_id" not in raw_df:
+            raw_df["trip_id"] = pd.Series(pd.NA, index=raw_df.index, dtype="string")
         raw_df.to_sql("stg_posicao", engine, if_exists="replace", index=False)
         print(f"  stg_posicao                    {len(raw_df):>6} linhas")
     else:
@@ -111,6 +122,7 @@ def _load_staging(engine) -> None:
     shapes_df = pd.read_parquet(SHAPES_PKT)
     shapes_df.to_sql("stg_shapes", engine, if_exists="replace", index=False)
     print(f"  stg_shapes                     {len(shapes_df):>6} linhas")
+    load_weather_staging(engine, WEATHER_DIR, nbhd_df)
 
 
 # ---------------------------------------------------------------------------
@@ -154,17 +166,20 @@ def _dim_tempo(con) -> None:
     FROM (
         SELECT generate_series(min_date, max_date, '1 day')::DATE AS d
         FROM (
-            SELECT
-                MIN(to_timestamp(substring(filename FROM '[0-9]{8}_[0-9]{6}'),
-                    'YYYYMMDD_HH24MISS')::DATE) AS min_date,
-                MAX(to_timestamp(substring(filename FROM '[0-9]{8}_[0-9]{6}'),
-                    'YYYYMMDD_HH24MISS')::DATE) AS max_date
-            FROM stg_posicao
+            SELECT MIN(day) AS min_date, MAX(day) AS max_date
+            FROM (
+                SELECT to_timestamp(substring(filename FROM '[0-9]{8}_[0-9]{6}'),
+                       'YYYYMMDD_HH24MISS')::DATE AS day FROM stg_posicao
+                UNION ALL SELECT valid_at::DATE FROM stg_clima_current
+                UNION ALL SELECT valid_at::DATE FROM stg_clima_hourly
+                UNION ALL SELECT valid_at::DATE FROM stg_clima_daily
+            ) all_dates
         ) t
     ) dates
     CROSS JOIN generate_series(0, 23) AS h_series(h)
     CROSS JOIN generate_series(0, 59) AS m_series(m)
     """))
+    con.execute(text("ALTER TABLE dim_tempo ADD PRIMARY KEY (tempo_sk)"))
     _log("dim_tempo", con)
 
 
@@ -219,6 +234,7 @@ def _dim_bairro(con) -> None:
     WHERE latitude  IS NOT NULL
       AND longitude IS NOT NULL
     """))
+    con.execute(text("ALTER TABLE dim_bairro ADD PRIMARY KEY (bairro_sk)"))
     _log("dim_bairro", con)
 
 
@@ -509,6 +525,8 @@ def _summary(con) -> None:
         "dim_parada", "dim_parada_rota", "dim_flags_veiculo",
         "dim_horario", "dim_shape",
         "fact_posicao_veiculo", "fact_viagem",
+        "dim_condicao_clima", "dim_fonte_clima",
+        "fact_clima_atual", "fact_clima_horario", "fact_clima_diario",
     ]
     print(f"  {'Tabela':<30} {'Linhas':>8}")
     print(f"  {'-'*30} {'-'*8}")

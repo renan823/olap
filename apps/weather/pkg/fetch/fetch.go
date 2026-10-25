@@ -3,34 +3,33 @@ package fetch
 import (
 	"codelab/backend/internal/domain"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
-/*
-Função de fetch genérica.
-Essa função só funciona utilizando GET.
+var client = &http.Client{Timeout: 30 * time.Second}
 
-Os dados são buscados na url e retornados
-no formato de um map.
-*/
 func Fetch(url string) (*domain.ApiResp, error) {
-	response, err := http.Get(url)
+	response, err := client.Get(url)
 	if err != nil {
 		return nil, err
 	}
 	defer response.Body.Close()
 
-	bytes, err := io.ReadAll(response.Body)
-	if err != nil {
-		return nil, err
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("weather API HTTP %d", response.StatusCode)
 	}
-
 	var data domain.ApiResp
-
-	if err := json.Unmarshal(bytes, &data); err != nil {
+	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&data); err != nil {
 		return nil, err
 	}
-
+	if data.Error {
+		return nil, fmt.Errorf("weather API: %s", data.Reason)
+	}
+	if data.Current == nil || data.Current.Time <= 0 || data.Current.Interval <= 0 {
+		return nil, fmt.Errorf("weather API returned no valid current data")
+	}
 	return &data, nil
 }
