@@ -14,7 +14,7 @@ Recebe as variáveis da conexão via struct config.
 */
 func NewDatabaseConnection(config *config.Config) (*gorm.DB, error) {
 	dsn := fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s connect_timeout=10 statement_timeout=30",
 		config.Postgres.Host,
 		config.Postgres.Port,
 		config.Postgres.User,

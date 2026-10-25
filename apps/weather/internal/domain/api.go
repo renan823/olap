@@ -17,9 +17,8 @@ type ApiCurrent struct {
 	Temperature2m      float32 `json:"temperature_2m"`
 	RelativeHumidity2m float32 `json:"relative_humidity_2m"`
 	Rain               float32 `json:"rain"`
-	WeatherCode        int     `json:"code"`
-	Time               string  `json:"time"`
 	Code               int     `json:"weather_code"`
+	Time               string  `json:"time"`
 }
 
 type ApiResp struct {

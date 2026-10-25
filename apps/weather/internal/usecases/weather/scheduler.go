@@ -2,6 +2,7 @@ package weather
 
 import (
 	"log"
+	"math/rand"
 	"time"
 )
 
@@ -49,10 +50,14 @@ func (s *WeatherScheduler) Start(stopChan <-chan struct{}) {
 }
 
 // Função para iniciar um scheduler e colocá-lo para executar.
+// Adiciona jitter aleatório de 0-5 segundos para evitar thundering herd na API externa.
 func InitWeatherScheduler(scheduler *WeatherScheduler) chan struct{} {
 	stopChan := make(chan struct{})
 
+	jitter := time.Duration(rand.Intn(5)) * time.Second
 	go func() {
+		log.Printf("Scheduler starting with %v jitter", jitter)
+		time.Sleep(jitter)
 		log.Println("Scheduler started")
 		scheduler.Start(stopChan)
 		log.Println("Scheduler stopped")

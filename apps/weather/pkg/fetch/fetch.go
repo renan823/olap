@@ -19,17 +19,18 @@ func Fetch(url string) (*domain.ApiResp, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer response.Body.Close()
 
 	bytes, err := io.ReadAll(response.Body)
 	if err != nil {
 		return nil, err
 	}
 
-	var data domain.ApiResp 
+	var data domain.ApiResp
 
 	if err := json.Unmarshal(bytes, &data); err != nil {
 		return nil, err
 	}
-	
+
 	return &data, nil
 }
