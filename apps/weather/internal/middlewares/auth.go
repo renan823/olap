@@ -4,7 +4,6 @@ import (
 	"codelab/backend/pkg/exception"
 	"codelab/backend/pkg/token"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -55,7 +54,6 @@ e, caso o token seja válido, retorná-lo como um map de atributos.
 */
 func (mid *AuthMiddleware) verify(c *gin.Context) (map[string]any, error) {
 	header := c.GetHeader("Authorization")
-	fmt.Println(header)
 	if header == "" || !strings.HasPrefix(header, "Bearer ") {
 		return nil, errors.New("token not found")
 	}

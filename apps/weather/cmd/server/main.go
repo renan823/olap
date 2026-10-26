@@ -11,24 +11,22 @@ import (
 	"codelab/backend/pkg/migrations"
 	"codelab/backend/pkg/server"
 	"codelab/backend/pkg/token"
+	"context"
+	"log"
 	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
 /*
 Função principal.
 
-Executa um aplicativo usando Fx para realizar a
-injeção de dependências.
-Desse modo, struct e ponteiros que são
-necessários como parâmetros de função serão
-fornecidos automaticamente.
-
-Claro, o Fx deve conhecer os métodos de inicialização
-para esses tipos de dados.
-
-Por exemplo, Fx fará a injeção de um *gorm.DB se
-alguma função registrada produza como resultado
-*gorm.DB.
+Inicializa manualmente as dependências da aplicação:
+configuração, banco de dados, migrações, casos de uso,
+handlers e servidor HTTP.
 */
 
 // @title Weather API
@@ -115,5 +113,25 @@ func main() {
 		panic(err)
 	}
 
-	srv.Serve(ln)
+	// Graceful shutdown
+	go func() {
+		log.Println("Server started on", srv.Addr)
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			log.Fatal("Server error:", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	log.Println("Shutting down server...")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Fatal("Server forced to shutdown:", err)
+	}
+
+	log.Println("Server exited")
 }

@@ -52,7 +52,10 @@ func NewConfig() (*Config, error) {
 
 	cfg.API = viper.GetString("API_URL")
 
-	cfg.Workers = 10
+	cfg.Workers = viper.GetInt("WORKERS")
+	if cfg.Workers == 0 {
+		cfg.Workers = 10
+	}
 
 	cfg.JWT = viper.GetString("TOKEN_SECRET")
 

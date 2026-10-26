@@ -114,15 +114,31 @@ basta buscar todos os bairros com CollectedFrom = IdBairro.
 Veja "neighborhood.go" para mais informações.
 */
 type WeatherData struct {
-	ID              uint        `json:"id" gorm:"primaryKey"`
-	CreatedAt       time.Time   `json:"created_at"`
-	UpdatedAt       time.Time   `json:"updated_at"`
-	DeletedAt       *time.Time  `json:"deleted_at,omitempty"`
-	Temperature     float32     `json:"temperature"`
-	Humidity        float32     `json:"humidity"`
-	RainProbability float32     `json:"rainProbability"`
-	RainVolume      float32     `json:"rainVolume"`
-	Code            WeatherCode `json:"code"`
-	CollectedAt     time.Time   `json:"collectedAt"`
-	CollectedFrom   uint        `json:"collectedFrom"` //Neighborhood
+	ID                  uint         `json:"id" gorm:"primaryKey"`
+	CreatedAt           time.Time    `json:"created_at"`
+	UpdatedAt           time.Time    `json:"updated_at"`
+	DeletedAt           *time.Time   `json:"deleted_at,omitempty"`
+	Temperature         *float32     `json:"temperature"`
+	Humidity            *float32     `json:"humidity"`
+	RainProbability     *float32     `json:"rainProbability"` // Não disponível na coleta atual.
+	RainVolume          *float32     `json:"rainVolume"`      // mm; nunca probabilidade.
+	Code                *WeatherCode `json:"code"`
+	ObservedAt          *time.Time   `json:"observedAt"` // nil nos registros legados.
+	IntervalSeconds     int          `json:"intervalSeconds"`
+	ApparentTemperature *float32     `json:"apparentTemperature"`
+	Precipitation       *float32     `json:"precipitation"`
+	Showers             *float32     `json:"showers"`
+	Snowfall            *float32     `json:"snowfall"`
+	CloudCover          *float32     `json:"cloudCover"`
+	PressureMSL         *float32     `json:"pressureMsl"`
+	SurfacePressure     *float32     `json:"surfacePressure"`
+	WindSpeed10m        *float32     `json:"windSpeed10m"`
+	WindDirection10m    *float32     `json:"windDirection10m"`
+	WindGusts10m        *float32     `json:"windGusts10m"`
+	IsDay               *bool        `json:"isDay"`
+	GridLatitude        float64      `json:"gridLatitude"`
+	GridLongitude       float64      `json:"gridLongitude"`
+	Elevation           float64      `json:"elevation"`
+	CollectedAt         time.Time    `json:"collectedAt"`
+	CollectedFrom       uint         `json:"collectedFrom"` //Neighborhood
 }
