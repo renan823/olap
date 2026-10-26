@@ -52,7 +52,7 @@ def build() -> None:
     engine = create_engine(db_url)
 
     print("=== Staging ===")
-    _load_staging(engine)
+    _load_staging(db_url)
 
     print("\n=== Dimensões ===")
     with engine.begin() as con:
@@ -80,44 +80,43 @@ def build() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _load_staging(engine) -> None:
-    with engine.connect() as con:
-        parquet_files = sorted(glob.glob(PARQUET_GLOB))
-        if parquet_files:
-            dfs = []
-            for f in parquet_files:
-                df = pd.read_parquet(f)
-                df["filename"] = os.path.basename(f)
-                dfs.append(df)
-            raw_df = pd.concat(dfs, ignore_index=True)
-            raw_df.to_sql("stg_posicao", con, if_exists="replace", index=False)
-            print(f"  stg_posicao                    {len(raw_df):>6} linhas")
-        else:
-            print("  stg_posicao: nenhum arquivo encontrado")
+def _load_staging(db_url: str) -> None:
+    parquet_files = sorted(glob.glob(PARQUET_GLOB))
+    if parquet_files:
+        dfs = []
+        for f in parquet_files:
+            df = pd.read_parquet(f)
+            df["filename"] = os.path.basename(f)
+            dfs.append(df)
+        raw_df = pd.concat(dfs, ignore_index=True)
+        raw_df.to_sql("stg_posicao", db_url, if_exists="replace", index=False)
+        print(f"  stg_posicao                    {len(raw_df):>6} linhas")
+    else:
+        print("  stg_posicao: nenhum arquivo encontrado")
 
-        nbhd_df = pd.read_parquet(NEIGHBORHOODS_PKT)
-        nbhd_df.to_sql("stg_bairro", con, if_exists="replace", index=False)
-        print(f"  stg_bairro                     {len(nbhd_df):>6} linhas")
+    nbhd_df = pd.read_parquet(NEIGHBORHOODS_PKT)
+    nbhd_df.to_sql("stg_bairro", db_url, if_exists="replace", index=False)
+    print(f"  stg_bairro                     {len(nbhd_df):>6} linhas")
 
-        stops_df = pd.read_parquet(STOPS_PKT)
-        stops_df.to_sql("stg_stops", con, if_exists="replace", index=False)
-        print(f"  stg_stops                      {len(stops_df):>6} linhas")
+    stops_df = pd.read_parquet(STOPS_PKT)
+    stops_df.to_sql("stg_stops", db_url, if_exists="replace", index=False)
+    print(f"  stg_stops                      {len(stops_df):>6} linhas")
 
-        route_stops_df = pd.read_parquet(ROUTE_STOPS_PKT)
-        route_stops_df.to_sql("stg_route_stops", con, if_exists="replace", index=False)
-        print(f"  stg_route_stops                {len(route_stops_df):>6} linhas")
+    route_stops_df = pd.read_parquet(ROUTE_STOPS_PKT)
+    route_stops_df.to_sql("stg_route_stops", db_url, if_exists="replace", index=False)
+    print(f"  stg_route_stops                {len(route_stops_df):>6} linhas")
 
-        routes_df = pd.read_parquet(ROUTES_PKT)
-        routes_df.to_sql("stg_routes", con, if_exists="replace", index=False)
-        print(f"  stg_routes                     {len(routes_df):>6} linhas")
+    routes_df = pd.read_parquet(ROUTES_PKT)
+    routes_df.to_sql("stg_routes", db_url, if_exists="replace", index=False)
+    print(f"  stg_routes                     {len(routes_df):>6} linhas")
 
-        schedules_df = pd.read_parquet(SCHEDULES_PKT)
-        schedules_df.to_sql("stg_schedules", con, if_exists="replace", index=False)
-        print(f"  stg_schedules                  {len(schedules_df):>6} linhas")
+    schedules_df = pd.read_parquet(SCHEDULES_PKT)
+    schedules_df.to_sql("stg_schedules", db_url, if_exists="replace", index=False)
+    print(f"  stg_schedules                  {len(schedules_df):>6} linhas")
 
-        shapes_df = pd.read_parquet(SHAPES_PKT)
-        shapes_df.to_sql("stg_shapes", con, if_exists="replace", index=False)
-        print(f"  stg_shapes                     {len(shapes_df):>6} linhas")
+    shapes_df = pd.read_parquet(SHAPES_PKT)
+    shapes_df.to_sql("stg_shapes", db_url, if_exists="replace", index=False)
+    print(f"  stg_shapes                     {len(shapes_df):>6} linhas")
 
 
 # ---------------------------------------------------------------------------
