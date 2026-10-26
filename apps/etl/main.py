@@ -5,6 +5,9 @@ from pathlib import Path
 import duckdb
 from dims import (
     DimDateProcessor,
+    DimDelayTypeProcessor,
+    DimHeadingProcessor,
+    DimStopProcessor,
     DimTimeProcessor,
     DimVehicleProcessor,
 )
@@ -45,9 +48,21 @@ def main():
     DimTimeProcessor(conn).execute([])
     conn.execute("COPY dim_time TO 'results/dim_time.parquet' (FORMAT parquet);")
 
+    # Valor default de atrasos
+    DimDelayTypeProcessor(conn).execute()
+    conn.execute("COPY dim_delay_type TO 'results/dim_delay_type.parquet' (FORMAT parquet);")
+
+    # Valor default do heading do onibus
+    DimHeadingProcessor(conn).execute()
+    conn.execute("COPY dim_heading TO 'results/dim_heading.parquet' (FORMAT parquet);")
+
     # Veiculo
     DimVehicleProcessor(conn).execute(PARQUET_GLOB)
     conn.execute("COPY dim_vehicle TO 'results/dim_vehicle.parquet' (FORMAT parquet);")
+
+    # Paradas
+    DimStopProcessor(conn).execute(STOPS_PKT)
+    conn.execute("COPY dim_stop TO 'results/dim_stop.parquet' (FORMAT parquet);")
 
     conn.close()
 

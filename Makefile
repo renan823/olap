@@ -1,2 +1,2 @@
 etl:
-	uv run app/etl/main.py
+	uv run apps/etl/main.py
