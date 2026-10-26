@@ -595,6 +595,12 @@ const docTemplate = `{
         "domain.WeatherData": {
             "type": "object",
             "properties": {
+                "apparentTemperature": {
+                    "type": "number"
+                },
+                "cloudCover": {
+                    "type": "number"
+                },
                 "code": {
                     "$ref": "#/definitions/domain.WeatherCode"
                 },
@@ -611,16 +617,52 @@ const docTemplate = `{
                 "deleted_at": {
                     "type": "string"
                 },
+                "elevation": {
+                    "type": "number"
+                },
+                "gridLatitude": {
+                    "type": "number"
+                },
+                "gridLongitude": {
+                    "type": "number"
+                },
                 "humidity": {
                     "type": "number"
                 },
                 "id": {
                     "type": "integer"
                 },
+                "intervalSeconds": {
+                    "type": "integer"
+                },
+                "isDay": {
+                    "type": "boolean"
+                },
+                "observedAt": {
+                    "description": "nil nos registros legados.",
+                    "type": "string"
+                },
+                "precipitation": {
+                    "type": "number"
+                },
+                "pressureMsl": {
+                    "type": "number"
+                },
                 "rainProbability": {
+                    "description": "Não disponível na coleta atual.",
                     "type": "number"
                 },
                 "rainVolume": {
+                    "description": "mm; nunca probabilidade.",
+                    "type": "number"
+                },
+                "showers": {
+                    "type": "number"
+                },
+                "snowfall": {
+                    "type": "number"
+                },
+                "surfacePressure": {
                     "type": "number"
                 },
                 "temperature": {
@@ -628,6 +670,15 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                },
+                "windDirection10m": {
+                    "type": "number"
+                },
+                "windGusts10m": {
+                    "type": "number"
+                },
+                "windSpeed10m": {
+                    "type": "number"
                 }
             }
         },

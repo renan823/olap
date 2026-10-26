@@ -1,7 +1,11 @@
 # OLAP — Mobilidade Urbana em São Carlos SP
 
 Data warehouse OLAP sobre transporte público de São Carlos, SP.
-Coleta posições de ônibus em tempo real via API Mobilibus, enriquece com dados geográficos do OpenStreetMap e materializa um star schema no PostgreSQL.
+Coleta posições de ônibus em tempo real via API Mobilibus, enriquece com dados geográficos do OpenStreetMap e clima da Open-Meteo e materializa uma constelação de fatos no PostgreSQL.
+
+Os módulos ficam em `apps/`. Os comandos legados abaixo, escritos como `bus/`,
+`adresses/`, `warehouse/` e `viz/`, devem ser executados de dentro de `apps/`.
+Os comandos da seção de clima usam caminhos a partir da raiz do repositório.
 
 ---
 
@@ -10,6 +14,7 @@ Coleta posições de ônibus em tempo real via API Mobilibus, enriquece com dado
 ```
 Mobilibus API  ──►  bus/          (Go collector)   ──► bus/data/*.parquet
 OpenStreetMap  ──►  adresses/     (Python scraper)  ──► adresses/data/*.parquet
+Open-Meteo     ──►  weather/      (Python collector) ─► weather/data/{current,hourly,daily}/*.parquet
                                                               │
                                                     warehouse/build.py
                                                               │
@@ -76,9 +81,34 @@ python adresses/clean.py     # deduplica e filtra bounding box → neighborhoods
 
 ---
 
+### `weather/` — Clima integrado ao OLAP
+
+```bash
+python -m pip install -r apps/weather/requirements.txt
+python apps/weather/collect.py
+```
+
+Coleta condições atuais, séries horárias e resumos diários com medidas em colunas
+separadas, timestamps UTC, IDs determinísticos e os mesmos bairros OSM usados
+pelos ônibus. Preserva JSON original, unidades e valores nulos. Chuva em mm e
+probabilidade em % são atributos distintos.
+
+O ETL gera `fact_clima_atual`, `fact_clima_horario`, `fact_clima_diario`,
+`dim_condicao_clima`, `dim_fonte_clima` e `vw_mobilidade_clima`. Os fatos compartilham
+`dim_bairro` e `dim_tempo` com a mobilidade, com PKs/FKs verificadas. O calendário
+também inclui as datas retornadas pelo clima. Sem Parquets de clima, os fatos ficam
+vazios e o fluxo de ônibus continua funcionando.
+
+A API Go operacional em `apps/weather` permanece disponível; o coletor Python é o
+fluxo analítico Parquet e não depende do cadastro local da API Go. Modelagem,
+atributos, granularidades, agregação, comandos e exemplos de cruzamento estão no
+[README de clima](apps/weather/README.md).
+
+---
+
 ### `warehouse/` — ETL OLAP
 
-ETL Python que carrega os Parquets em tabelas staging no PostgreSQL e materializa um star schema com duas constelações de fatos.
+ETL Python que carrega os Parquets em tabelas staging no PostgreSQL e materializa uma constelação com fatos de mobilidade e clima.
 
 ```bash
 DATABASE_URL=postgresql://user@/olap python warehouse/build.py
@@ -318,10 +348,13 @@ python adresses/clean.py
 # 2. Coletar posições de ônibus (roda continuamente, Ctrl+C para parar)
 cd bus && go run ./cmd/main.go
 
-# 3. Construir o warehouse
+# 3. Coletar clima (em outro terminal; a partir de apps/)
+python weather/collect.py
+
+# 4. Construir o warehouse
 DATABASE_URL=... python warehouse/build.py
 
-# 4. Visualizar
+# 5. Visualizar
 python viz/map.py
 python viz/route.py [vehicle_id]
 python viz/route-all.py
