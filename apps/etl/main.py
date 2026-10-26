@@ -1,14 +1,14 @@
 import datetime as dt
+import os
 from pathlib import Path
 
 import duckdb
-
-from apps.etl.dims import (
+from dims import (
     DimDateProcessor,
     DimTimeProcessor,
     DimVehicleProcessor,
 )
-from apps.etl.utils import EasterDateProcessor, HolidayDateProcessor
+from utils import EasterDateProcessor, HolidayDateProcessor
 
 BASE = Path(__file__).parent.parent
 PARQUET_GLOB = str(BASE / "bus" / "data" / "2*.parquet")
@@ -28,21 +28,26 @@ def main():
     start = dt.date.today().year
     end = start + 1
 
-    #Setup de feriados
+    try: 
+        os.mkdir("results")
+    except:
+        print("Diretorio já existe...")
+
+    # Setup de feriados
     EasterDateProcessor(conn).execute(start, end)
     HolidayDateProcessor(conn).execute()
 
     # Data
     DimDateProcessor(conn).execute(start, end)
-    conn.execute("COPY dim_date TO 'dim_date.parquet' (FORMAT parquet);")
+    conn.execute("COPY dim_date TO 'results/dim_date.parquet' (FORMAT parquet);")
 
     # Hora
     DimTimeProcessor(conn).execute([])
-    conn.execute("COPY dim_time TO 'dim_time.parquet' (FORMAT parquet);")
+    conn.execute("COPY dim_time TO 'results/dim_time.parquet' (FORMAT parquet);")
 
     # Veiculo
     DimVehicleProcessor(conn).execute(PARQUET_GLOB)
-    conn.execute("COPY dim_vehicle TO 'dim_vehicle.parquet' (FORMAT parquet);")
+    conn.execute("COPY dim_vehicle TO 'results/dim_vehicle.parquet' (FORMAT parquet);")
 
     conn.close()
 

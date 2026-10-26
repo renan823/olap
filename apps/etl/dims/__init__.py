@@ -1,6 +1,6 @@
-from etl.dims.dim_date import DimDateProcessor
-from etl.dims.dim_time import DimTimeProcessor
-from etl.dims.dim_vehicle import DimVehicleProcessor
+from .dim_date import DimDateProcessor
+from .dim_time import DimTimeProcessor
+from .dim_vehicle import DimVehicleProcessor
 
 __all__ = [
     "DimDateProcessor",

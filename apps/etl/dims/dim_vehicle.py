@@ -13,7 +13,7 @@ class DimVehicleProcessor:
             SELECT 
                 ROW_NUMBER() OVER (ORDER BY vehicle_id) AS vehicle_sk, 
                 vehicle_id
-            FROM read_parquet('{path}/*.parquet')
+            FROM read_parquet('{path}')
         """
 
     def execute(self, path: str):
