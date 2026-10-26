@@ -1,0 +1,51 @@
+import datetime as dt
+from pathlib import Path
+
+import duckdb
+
+from apps.etl.dims import (
+    DimDateProcessor,
+    DimTimeProcessor,
+    DimVehicleProcessor,
+)
+from apps.etl.utils import EasterDateProcessor, HolidayDateProcessor
+
+BASE = Path(__file__).parent.parent
+PARQUET_GLOB = str(BASE / "bus" / "data" / "2*.parquet")
+NEIGHBORHOODS_PKT = str(BASE / "adresses" / "data" / "neighborhoods_clean.parquet")
+STOPS_PKT = str(BASE / "bus" / "data" / "stops.parquet")
+ROUTE_STOPS_PKT = str(BASE / "bus" / "data" / "route_stops.parquet")
+ROUTES_PKT = str(BASE / "bus" / "data" / "routes.parquet")
+SCHEDULES_PKT = str(BASE / "bus" / "data" / "schedules.parquet")
+SHAPES_PKT = str(BASE / "bus" / "data" / "shapes.parquet")
+WEATHER_DIR = str(BASE / "weather" / "data")
+
+
+def main():
+    conn = duckdb.connect(":memory:")
+
+    # Range de anos para calcular
+    start = dt.date.today().year
+    end = start + 1
+
+    #Setup de feriados
+    EasterDateProcessor(conn).execute(start, end)
+    HolidayDateProcessor(conn).execute()
+
+    # Data
+    DimDateProcessor(conn).execute(start, end)
+    conn.execute("COPY dim_date TO 'dim_date.parquet' (FORMAT parquet);")
+
+    # Hora
+    DimTimeProcessor(conn).execute([])
+    conn.execute("COPY dim_time TO 'dim_time.parquet' (FORMAT parquet);")
+
+    # Veiculo
+    DimVehicleProcessor(conn).execute(PARQUET_GLOB)
+    conn.execute("COPY dim_vehicle TO 'dim_vehicle.parquet' (FORMAT parquet);")
+
+    conn.close()
+
+
+if __name__ == "__main__":
+    main()

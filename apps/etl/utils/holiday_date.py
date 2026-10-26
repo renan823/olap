@@ -75,7 +75,7 @@ HOLIDAYS = [
 ]
 
 
-class DimHolidayProcessor:
+class HolidayDateProcessor:
     _conn: DuckDBPyConnection
 
     def __init__(self, conn: DuckDBPyConnection):
@@ -84,13 +84,13 @@ class DimHolidayProcessor:
     @property
     def sequence_query(self):
         # Gerar ids
-        return "CREATE SEQUENCE seq_dim_holiday_sk START 1"
+        return "CREATE SEQUENCE seq_holiday_ref_sk START 1"
 
     @property
     def query(self):
         return """
-            CREATE TABLE dim_holiday (
-                holiday_sk INTEGER PRIMARY KEY DEFAULT nextval('seq_dim_holiday_sk'),
+            CREATE TABLE holiday_ref (
+                holiday_sk INTEGER PRIMARY KEY DEFAULT nextval('seq_holiday_ref_sk'),
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 rule TEXT NOT NULL
@@ -122,7 +122,7 @@ class DimHolidayProcessor:
     @property
     def insert_query(self):
         return """
-            INSERT INTO dim_holiday (
+            INSERT INTO holiday_ref (
                 code, name, rule, month, day, easter_offset,
                 scope, holiday_type, is_partial_day, precedence,
                 valid_from_year, valid_to_year
@@ -145,8 +145,8 @@ class DimHolidayProcessor:
         self._conn.begin()
         try:
             # drop se já existe
-            self._conn.execute("DROP TABLE IF EXISTS dim_holiday")
-            self._conn.execute("DROP SEQUENCE IF EXISTS seq_dim_holiday_sk")
+            self._conn.execute("DROP TABLE IF EXISTS holiday_ref")
+            self._conn.execute("DROP SEQUENCE IF EXISTS seq_holiday_ref_sk")
 
             # Criar sequence e tabela
             self._conn.execute(self.sequence_query)
