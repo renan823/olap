@@ -11,6 +11,7 @@ from dims import (
     DimTimeProcessor,
     DimVehicleProcessor,
 )
+from facts import FactBusPositionProcessor
 from utils import EasterDateProcessor, HolidayDateProcessor
 
 BASE = Path(__file__).parent.parent
@@ -31,7 +32,7 @@ def main():
     start = dt.date.today().year
     end = start + 1
 
-    try: 
+    try:
         os.mkdir("results")
     except:
         print("Diretorio já existe...")
@@ -50,7 +51,9 @@ def main():
 
     # Valor default de atrasos
     DimDelayTypeProcessor(conn).execute()
-    conn.execute("COPY dim_delay_type TO 'results/dim_delay_type.parquet' (FORMAT parquet);")
+    conn.execute(
+        "COPY dim_delay_type TO 'results/dim_delay_type.parquet' (FORMAT parquet);"
+    )
 
     # Valor default do heading do onibus
     DimHeadingProcessor(conn).execute()
@@ -63,6 +66,12 @@ def main():
     # Paradas
     DimStopProcessor(conn).execute(STOPS_PKT)
     conn.execute("COPY dim_stop TO 'results/dim_stop.parquet' (FORMAT parquet);")
+
+    # Fato posição veiculo
+    FactBusPositionProcessor(conn).execute(PARQUET_GLOB)
+    conn.execute(
+        "COPY fact_bus_position TO 'results/fact_bus_position.parquet' (FORMAT parquet);"
+    )
 
     conn.close()
 

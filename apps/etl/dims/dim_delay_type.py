@@ -8,10 +8,10 @@ class DimDelayTypeProcessor:
     Os limites podem ser NULL.
 
     Query pra juntar com o delay conhecido (filtro de -1 pra remover o desconhecido):
-    SELECT p.*, COALESCE(b.delay_band_sk, -1) AS delay_band_sk
+    SELECT p.*, COALESCE(b.delay_type_sk, -1) AS delay_type_sk
         FROM positions p
-        LEFT JOIN dim_delay_band b
-        ON b.delay_band_sk <> -1
+        LEFT JOIN dim_delay_type b
+        ON b.delay_type_sk <> -1
         AND p.delay_seconds >= COALESCE(b.lower_seconds, -2147483648)
         AND p.delay_seconds <  COALESCE(b.upper_seconds,  2147483647);
     """
@@ -25,7 +25,7 @@ class DimDelayTypeProcessor:
     def query(self):
         return """
             CREATE TABLE dim_delay_type (
-                delay_band_sk INTEGER PRIMARY KEY,
+                delay_type_sk INTEGER PRIMARY KEY,
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 lower_seconds INTEGER,
