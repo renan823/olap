@@ -5,3 +5,4 @@ __pycache__/
 Microsoft/
 .tmp/
 apps/weather/data/
+__marimo__/
