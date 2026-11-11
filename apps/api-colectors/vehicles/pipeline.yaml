@@ -1,0 +1,135 @@
+input:
+    generate:
+        interval: "${COLLECT_INTERVAL:30s}"
+        # Lê a lista de alvos gerada pelo StopsWorker no caminho montado do container
+        mapping: 'root = file("/app/data/targets.json").parse_json()'
+
+rate_limit_resources:
+    - label: mobilibus
+      local:
+          count: 5
+          interval: 1s
+
+pipeline:
+    processors:
+        # 1. Separa a lista [ {RouteID, TripID}, ... ] em mensagens individuais
+        - unarchive:
+              format: json_array
+
+        # 2. Guarda IDs e instante da coleta em metadados antes do HTTP
+        #    (.string() garante UTF8 no Parquet mesmo que a API/JSON use números)
+        - mutation: |
+              meta target_trip_id = this.TripID.string()
+              meta target_route_id = this.RouteID.string()
+              meta collected_at = now()
+
+        # 2b. O processor http envia o conteúdo da mensagem como body; um GET com
+        #     body JSON é recusado pelo CloudFront (403). IDs já estão nos metadados.
+        - mapping: 'root = ""'
+
+        # 3. GET na API para cada (TripID, RouteID)
+        #    parallel: true => de fato concorrente (por padrão o lote é enviado em série)
+        - http:
+              url: 'https://mobilibus.com/api/vehicles?origin=web&trip_id=${! meta("target_trip_id") }&route_id=${! meta("target_route_id") }'
+              verb: GET
+              # CloudFront costuma barrar o User-Agent padrão do Go; imite o que o site web envia
+              headers:
+                  User-Agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+                  Accept: "application/json, text/plain, */*"
+                  Accept-Language: "pt-BR,pt;q=0.9"
+                  Referer: "https://mobilibus.com/"
+                  Origin: "https://mobilibus.com"
+              timeout: 10s
+              retries: 3
+              retry_period: 1s
+              backoff_on: [429, 503]
+              rate_limit: mobilibus
+              parallel: true
+              # 404 = viagem sem veículo em operação agora: não é erro, sem retry
+              successful_on: [404]
+
+        # Descarta (sem log) as viagens sem veículos ativos
+        - mapping: |
+              root = if meta("http_status_code").string() == "404" { deleted() }
+
+        # Falha de uma viagem não pode contaminar o lote inteiro: loga e descarta
+        - catch:
+              - log:
+                    level: WARN
+                    message: 'Falha ao coletar trip=${! meta("target_trip_id") } route=${! meta("target_route_id") }: ${! error() }'
+              - mapping: root = deleted()
+
+        # 4. Injeta trip_id, route_id e collected_at em cada veículo retornado
+        - mapping: |
+              root = this.map_each(item -> item.assign({
+                "trip_id": meta("target_trip_id"),
+                "route_id": meta("target_route_id"),
+                "collected_at": meta("collected_at")
+              }))
+
+        - catch:
+              - log:
+                    level: WARN
+                    message: 'Resposta inesperada para trip=${! meta("target_trip_id") }: ${! error() }'
+              - mapping: root = deleted()
+
+        # 5. Achata a lista de veículos em mensagens individuais
+        #    (a conversão para Parquet acontece no batch da saída, ver abaixo)
+        - unarchive:
+              format: json_array
+
+output:
+    aws_s3:
+        endpoint: "${S3_ENDPOINT}"
+        bucket: "${S3_BUCKET}"
+        region: "${S3_REGION}"
+        force_path_style_urls: true
+        credentials:
+            id: "${AWS_ACCESS_KEY_ID}"
+            secret: "${AWS_SECRET_ACCESS_KEY}"
+        content_type: application/vnd.apache.parquet
+
+        # Layout Hive no Data Lake (nanos evitam colisão de nomes)
+        path: 'raw/vehicles/year=${! now().format_timestamp("2006") }/month=${! now().format_timestamp("01") }/day=${! now().format_timestamp("02") }/vehicles_${! timestamp_unix_nano() }.parquet'
+
+        # O aws_s3 grava UMA mensagem = UM objeto. Para gerar 1 Parquet consolidado,
+        # o parquet_encode precisa rodar dentro do batch da saída, não no pipeline.
+        batching:
+            period: "${FLUSH_PERIOD:1h}"
+            processors:
+                - parquet_encode:
+                      schema:
+                          - name: vehicleId
+                            type: UTF8
+                            optional: true
+                          - name: positionTime
+                            type: UTF8
+                            optional: true
+                          - name: lat
+                            type: DOUBLE
+                            optional: true
+                          - name: lng
+                            type: DOUBLE
+                            optional: true
+                          - name: percTravelled
+                            type: INT64
+                            optional: true
+                          - name: heading
+                            type: INT64
+                            optional: true
+                          - name: startTime
+                            type: UTF8
+                            optional: true
+                          - name: delay
+                            type: INT64
+                            optional: true
+                          - name: seq
+                            type: INT64
+                            optional: true
+                          - name: trip_id
+                            type: UTF8
+                          - name: route_id
+                            type: UTF8
+                          - name: collected_at
+                            type: UTF8
+                      default_compression: zstd
