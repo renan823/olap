@@ -1,6 +1,6 @@
 input:
     generate:
-        interval: "${COLLECT_INTERVAL:30s}"
+        interval: "${COLLECT_INTERVAL:1m}"
         # Lê a lista de alvos gerada pelo StopsWorker no caminho montado do container
         mapping: 'root = file("/app/data/targets.json").parse_json()'
 

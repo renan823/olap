@@ -1,7 +1,7 @@
 input:
     generate:
-        # Executa a coleta a cada 1 hora
-        interval: "${WEATHER_COLLECT_INTERVAL:1h}"
+        # Executa a coleta a cada 15 minutos
+        interval: "${WEATHER_COLLECT_INTERVAL:15m}"
         mapping: 'root = file("/app/data/bairros.json").parse_json()'
 
 rate_limit_resources:
@@ -24,9 +24,9 @@ pipeline:
               meta lng = this.longitude
               meta collected_at = now()
 
-        # 3. Requisição das métricas horárias à Open-Meteo
+        # 3. Requisição das métricas em janelas de 15 min à Open-Meteo
         - http:
-              url: 'https://api.open-meteo.com/v1/forecast?latitude=${! meta("lat") }&longitude=${! meta("lng") }&timezone=America%2FSao_Paulo&timeformat=unixtime&forecast_days=7&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m'
+              url: 'https://api.open-meteo.com/v1/forecast?latitude=${! meta("lat") }&longitude=${! meta("lng") }&timezone=America%2FSao_Paulo&timeformat=unixtime&forecast_days=7&minutely_15=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m'
               verb: GET
               timeout: 15s
               retries: 3
@@ -42,28 +42,26 @@ pipeline:
               - mapping: root = deleted()
 
         # 4. Arrays paralelos da API -> lista de objetos.
-        #    - variáveis do `let` são lidas com $hourly (não `hourly`)
+        #    - variáveis do `let` são lidas com $m15 (não `minutely_15`)
         #    - map_each aceita um único parâmetro; o índice vem de enumerated()
         - mapping: |
-              let hourly = this.hourly
+              let m15 = this.minutely_15
 
-              root = $hourly.time.enumerated().map_each(e -> {
+              root = $m15.time.enumerated().map_each(e -> {
                 "bairro_sk": meta("bairro_sk").number(),
                 "osm_id": meta("osm_id").number(),
                 "valid_at": e.value.number(),
                 "collected_at": meta("collected_at"),
                 "requested_latitude": meta("lat").number(),
                 "requested_longitude": meta("lng").number(),
-                "temperature_2m": $hourly.temperature_2m.index(e.index),
-                "relative_humidity_2m": $hourly.relative_humidity_2m.index(e.index),
-                "apparent_temperature": $hourly.apparent_temperature.index(e.index),
-                "precipitation": $hourly.precipitation.index(e.index),
-                "rain": $hourly.rain.index(e.index),
-                "weather_code": $hourly.weather_code.index(e.index),
-                "cloud_cover": $hourly.cloud_cover.index(e.index),
-                "pressure_msl": $hourly.pressure_msl.index(e.index),
-                "wind_speed_10m": $hourly.wind_speed_10m.index(e.index),
-                "wind_direction_10m": $hourly.wind_direction_10m.index(e.index)
+                "temperature_2m": $m15.temperature_2m.index(e.index),
+                "relative_humidity_2m": $m15.relative_humidity_2m.index(e.index),
+                "apparent_temperature": $m15.apparent_temperature.index(e.index),
+                "precipitation": $m15.precipitation.index(e.index),
+                "rain": $m15.rain.index(e.index),
+                "weather_code": $m15.weather_code.index(e.index),
+                "wind_speed_10m": $m15.wind_speed_10m.index(e.index),
+                "wind_direction_10m": $m15.wind_direction_10m.index(e.index)
               })
 
         - catch:
@@ -89,7 +87,7 @@ output:
         content_type: application/vnd.apache.parquet
 
         # Camada Raw particionada por ano/mês/dia
-        path: 'raw/clima_horario/year=${! now().format_timestamp("2006") }/month=${! now().format_timestamp("01") }/day=${! now().format_timestamp("02") }/clima_${! timestamp_unix_nano() }.parquet'
+        path: 'raw/clima_15min/year=${! now().format_timestamp("2006") }/month=${! now().format_timestamp("01") }/day=${! now().format_timestamp("02") }/clima_${! timestamp_unix_nano() }.parquet'
 
         # Acumula os registros e grava 1 único Parquet por janela
         # (parquet_encode dentro do batch => 1 mensagem => 1 objeto)
@@ -127,12 +125,6 @@ output:
                             optional: true
                           - name: weather_code
                             type: INT64
-                            optional: true
-                          - name: cloud_cover
-                            type: DOUBLE
-                            optional: true
-                          - name: pressure_msl
-                            type: DOUBLE
                             optional: true
                           - name: wind_speed_10m
                             type: DOUBLE
