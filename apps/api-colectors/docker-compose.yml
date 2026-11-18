@@ -46,20 +46,16 @@ services:
         stop_grace_period: 60s
         restart: unless-stopped
 
-    redpanda-weather:
-        image: redpandadata/connect:latest
-        container_name: redpanda_weather_worker
+    weather-collector:
+        build: ./weather
+        container_name: weather_collector
         networks:
             - datalake-net
         depends_on:
             - s3-storage
         volumes:
-            - ./weather/pipeline.yaml:/connect.yaml:ro
             - ./weather/config:/app/data:ro
         environment:
             <<: *connect-env
-            WEATHER_COLLECT_INTERVAL: "${WEATHER_COLLECT_INTERVAL:-15m}"
-            WEATHER_FLUSH_PERIOD: "${WEATHER_FLUSH_PERIOD:-24h}"
-        command: run /connect.yaml
-        stop_grace_period: 60s
+            WEATHER_LOOKBACK_DAYS: "${WEATHER_LOOKBACK_DAYS:-7}"
         restart: unless-stopped
