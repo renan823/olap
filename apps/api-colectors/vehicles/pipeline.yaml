@@ -90,7 +90,7 @@ output:
         content_type: application/vnd.apache.parquet
 
         # Layout Hive no Data Lake (nanos evitam colisão de nomes)
-        path: 'raw/vehicles/year=${! now().format_timestamp("2006") }/month=${! now().format_timestamp("01") }/day=${! now().format_timestamp("02") }/vehicles_${! timestamp_unix_nano() }.parquet'
+        path: 'raw/vehicles/year=${! now().format_timestamp("2006", "America/Sao_Paulo") }/month=${! now().format_timestamp("01", "America/Sao_Paulo") }/day=${! now().format_timestamp("02", "America/Sao_Paulo") }/vehicles_${! timestamp_unix_nano() }.parquet'
 
         # O aws_s3 grava UMA mensagem = UM objeto. Para gerar 1 Parquet consolidado,
         # o parquet_encode precisa rodar dentro do batch da saída, não no pipeline.

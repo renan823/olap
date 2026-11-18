@@ -87,7 +87,7 @@ output:
         content_type: application/vnd.apache.parquet
 
         # Camada Raw particionada por ano/mês/dia
-        path: 'raw/clima_15min/year=${! now().format_timestamp("2006") }/month=${! now().format_timestamp("01") }/day=${! now().format_timestamp("02") }/clima_${! timestamp_unix_nano() }.parquet'
+        path: 'raw/clima_15min/year=${! now().format_timestamp("2006", "America/Sao_Paulo") }/month=${! now().format_timestamp("01", "America/Sao_Paulo") }/day=${! now().format_timestamp("02", "America/Sao_Paulo") }/clima_${! timestamp_unix_nano() }.parquet'
 
         # Acumula os registros e grava 1 único Parquet por janela
         # (parquet_encode dentro do batch => 1 mensagem => 1 objeto)
