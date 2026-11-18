@@ -1,0 +1,13 @@
+{
+  "files.exclude": {
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+    "**/warehouse.aux": true,
+    "**/warehouse.log": true,
+    "**/warehouse.gz": true,
+    "**/warehouse.out": true
+  }
+}
