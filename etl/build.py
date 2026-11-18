@@ -1,43 +1,57 @@
 #!/usr/bin/env python3
 """
 DW OLAP — Mobilidade Urbana em São Carlos SP
-ETL: Mobilibus + OpenStreetMap + Open-Meteo (Parquet) → PostgreSQL
+ETL: S3 (Parquet) + geo/ (OSM) → PostgreSQL
 
-Star schemas
+Star schemas:
   1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_bairro, dim_flags_veiculo
-                             dimensão degenerada: start_time
-  2. fact_viagem          → dim_tempo, dim_veiculo (derivado de fact_posicao_veiculo)
-  3. fact_clima_atual / fact_clima_horario / fact_clima_diario
-                         → dim_tempo, dim_bairro, dim_condicao_clima, dim_fonte_clima
+  2. fact_viagem          → dim_tempo, dim_veiculo  (agregação de fact_posicao_veiculo)
+  3. fact_clima_horario   → dim_tempo, dim_bairro, dim_condicao_clima
 
-Constelação: dim_tempo e dim_bairro são compartilhados entre os fatos.
+Constelação: dim_tempo e dim_bairro compartilhados — habilita drill-across.
+Spatial join: posições de ônibus associadas ao bairro pelo centroide mais próximo (Haversine).
 
-Spatial join:
-  dim_bairro carregado de geo/data/neighborhoods_clean.parquet (OSM real).
-  Cada posição de ônibus recebe o bairro mais próximo via distância Haversine
-  calculada sobre os centroides dos bairros.
-
-Conexão: variável de ambiente DATABASE_URL (postgres://user:pass@host:5432/db)
+Variáveis de ambiente (ou .env / collectors/.env):
+  DATABASE_URL          postgresql://user:pass@host:5432/db
+  S3_ENDPOINT_EXTERNAL  http://localhost:9000
+  S3_ROOT_USER          chave de acesso S3
+  S3_ROOT_PASSWORD      segredo S3
+  S3_BUCKET             nome do bucket
+  S3_REGION             região (padrão: us-east-1)
 """
 
-import glob
 import os
 from pathlib import Path
 
+import duckdb
 import pandas as pd
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
-from weather import load_staging as load_weather_staging, drop_dependents, build_weather
 
 BASE = Path(__file__).parent.parent
-PARQUET_GLOB = str(BASE / "bus" / "data" / "2*.parquet")
 NEIGHBORHOODS_PKT = str(BASE / "geo" / "data" / "neighborhoods_clean.parquet")
-STOPS_PKT = str(BASE / "bus" / "data" / "stops.parquet")
-ROUTE_STOPS_PKT = str(BASE / "bus" / "data" / "route_stops.parquet")
-ROUTES_PKT = str(BASE / "bus" / "data" / "routes.parquet")
-SCHEDULES_PKT = str(BASE / "bus" / "data" / "schedules.parquet")
-SHAPES_PKT = str(BASE / "bus" / "data" / "shapes.parquet")
-WEATHER_DIR = Path(os.environ.get("WEATHER_DATA_DIR", str(BASE / "weather" / "data")))
+
+# Dados estáticos de rotas/paradas — opcionais, gerar com tools/bus
+_BUS_DATA = BASE / "tools" / "bus" / "data"
+_BUS_PARQUETS: dict[str, Path] = {
+    "stg_routes":      _BUS_DATA / "routes.parquet",
+    "stg_stops":       _BUS_DATA / "stops.parquet",
+    "stg_route_stops": _BUS_DATA / "route_stops.parquet",
+    "stg_schedules":   _BUS_DATA / "schedules.parquet",
+    "stg_shapes":      _BUS_DATA / "shapes.parquet",
+}
+
+# Descrições dos códigos WMO (World Meteorological Organization)
+_WMO: dict[int, str] = {
+    0: "Céu limpo", 1: "Principalmente limpo", 2: "Parcialmente nublado", 3: "Nublado",
+    45: "Neblina", 48: "Neblina com geada",
+    51: "Garoa leve", 53: "Garoa moderada", 55: "Garoa densa",
+    61: "Chuva leve", 63: "Chuva moderada", 65: "Chuva forte",
+    71: "Neve leve", 73: "Neve moderada", 75: "Neve forte", 77: "Grãos de neve",
+    80: "Chuva passageira leve", 81: "Chuva passageira moderada", 82: "Chuva passageira forte",
+    85: "Neve passageira leve", 86: "Neve passageira forte",
+    95: "Trovoada", 96: "Trovoada com granizo leve", 99: "Trovoada com granizo forte",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -47,6 +61,7 @@ WEATHER_DIR = Path(os.environ.get("WEATHER_DATA_DIR", str(BASE / "weather" / "da
 
 def build() -> None:
     load_dotenv()
+    load_dotenv(BASE / "collectors" / ".env", override=False)
 
     db_url = (
         os.environ["DATABASE_URL"]
@@ -55,27 +70,33 @@ def build() -> None:
     )
     engine = create_engine(db_url)
 
+    s3_endpoint = os.environ.get("S3_ENDPOINT_EXTERNAL", "http://localhost:9000").split("://")[-1]
+    s3_key    = os.environ.get("S3_ROOT_USER",     "admin_access_key")
+    s3_secret = os.environ.get("S3_ROOT_PASSWORD", "admin_secret_key")
+    s3_bucket = os.environ.get("S3_BUCKET",        "olap")
+    s3_region = os.environ.get("S3_REGION",        "us-east-1")
+
+    duck = _duckdb_s3(s3_endpoint, s3_key, s3_secret, s3_region)
+
     print("=== Staging ===")
-    _load_staging(db_url, engine)
+    _load_staging(duck, engine, s3_bucket)
+    _load_staging_bus(engine)
 
     print("\n=== Dimensões ===")
     with engine.begin() as con:
-        # Os nomes dos snapshots de ônibus usam o horário local de São Carlos.
-        con.execute(text("SET LOCAL TIME ZONE 'America/Sao_Paulo'"))
-        drop_dependents(con)
+        _drop_all(con)
         _dim_tempo(con)
         _dim_veiculo(con)
-        _dim_rota(con)
         _dim_bairro(con)
-        _dim_parada(con)
         _dim_flags_veiculo(con)
-        _dim_horario(con)
-        _dim_shape(con)
+        _dim_condicao_clima(con)
+        _dim_rota_opcional(con)
+        _dim_parada_opcional(con)
 
         print("\n=== Fatos ===")
         _fact_posicao_veiculo(con)
         _fact_viagem(con)
-        build_weather(con)
+        _fact_clima_horario(con)
 
         print("\n=== Resumo ===")
         _summary(con)
@@ -84,51 +105,138 @@ def build() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Staging — carrega parquets em tabelas temporárias
+# DuckDB — conexão S3
 # ---------------------------------------------------------------------------
 
 
-def _load_staging(db_url: str, engine) -> None:
-    parquet_files = sorted(glob.glob(PARQUET_GLOB))
-    if parquet_files:
-        dfs = []
-        for f in parquet_files:
-            df = pd.read_parquet(f)
-            df["filename"] = os.path.basename(f)
-            dfs.append(df)
-        raw_df = pd.concat(dfs, ignore_index=True)
-        # Capturas legadas anteriores à descoberta de trips não têm trip_id.
-        if "trip_id" not in raw_df:
-            raw_df["trip_id"] = pd.Series(pd.NA, index=raw_df.index, dtype="string")
-        raw_df.to_sql("stg_posicao", db_url, if_exists="replace", index=False)
-        print(f"  stg_posicao                    {len(raw_df):>6} linhas")
-    else:
-        print("  stg_posicao: nenhum arquivo encontrado")
+def _duckdb_s3(endpoint: str, key: str, secret: str, region: str) -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs")
+    con.execute("LOAD httpfs")
+    con.execute(f"SET s3_endpoint='{endpoint}'")
+    con.execute("SET s3_use_ssl=false")
+    con.execute("SET s3_url_style='path'")
+    con.execute(f"SET s3_access_key_id='{key}'")
+    con.execute(f"SET s3_secret_access_key='{secret}'")
+    con.execute(f"SET s3_region='{region}'")
+    return con
 
-    nbhd_df = pd.read_parquet(NEIGHBORHOODS_PKT)
-    nbhd_df.to_sql("stg_bairro", db_url, if_exists="replace", index=False)
-    print(f"  stg_bairro                     {len(nbhd_df):>6} linhas")
 
-    stops_df = pd.read_parquet(STOPS_PKT)
-    stops_df.to_sql("stg_stops", db_url, if_exists="replace", index=False)
-    print(f"  stg_stops                      {len(stops_df):>6} linhas")
+# ---------------------------------------------------------------------------
+# Staging — carrega Parquets em tabelas temporárias no PostgreSQL
+# ---------------------------------------------------------------------------
 
-    route_stops_df = pd.read_parquet(ROUTE_STOPS_PKT)
-    route_stops_df.to_sql("stg_route_stops", db_url, if_exists="replace", index=False)
-    print(f"  stg_route_stops                {len(route_stops_df):>6} linhas")
 
-    routes_df = pd.read_parquet(ROUTES_PKT)
-    routes_df.to_sql("stg_routes", db_url, if_exists="replace", index=False)
-    print(f"  stg_routes                     {len(routes_df):>6} linhas")
+def _load_staging(duck: duckdb.DuckDBPyConnection, engine, s3_bucket: str) -> None:
+    posicao_df = duck.execute(f"""
+        SELECT
+            vehicleId        AS id_veiculo,
+            positionTime     AS horario_posicao,
+            lat              AS latitude,
+            lng              AS longitude,
+            percTravelled    AS perc_percorrido,
+            heading          AS direcao_graus,
+            startTime        AS horario_inicio,
+            delay            AS atraso_seg,
+            seq              AS sequencia,
+            trip_id          AS id_viagem,
+            route_id         AS id_rota,
+            collected_at     AS coletado_em
+        FROM read_parquet('s3://{s3_bucket}/raw/vehicles/**/*.parquet', hive_partitioning=true)
+    """).df()
+    posicao_df.to_sql("stg_posicao", engine, if_exists="replace", index=False, chunksize=10_000)
+    print(f"  stg_posicao                    {len(posicao_df):>6} linhas")
 
-    schedules_df = pd.read_parquet(SCHEDULES_PKT)
-    schedules_df.to_sql("stg_schedules", db_url, if_exists="replace", index=False)
-    print(f"  stg_schedules                  {len(schedules_df):>6} linhas")
+    try:
+        clima_df = duck.execute(f"""
+            SELECT
+                bairro_sk,
+                osm_id,
+                valid_at             AS valido_em,
+                collected_at         AS coletado_em,
+                requested_latitude   AS latitude_consultada,
+                requested_longitude  AS longitude_consultada,
+                temperature_2m       AS temperatura_2m,
+                relative_humidity_2m AS umidade_relativa_pct,
+                apparent_temperature AS temperatura_aparente,
+                precipitation        AS precipitacao_mm,
+                rain                 AS chuva_mm,
+                weather_code         AS codigo_wmo,
+                wind_speed_10m       AS velocidade_vento_kmh,
+                wind_direction_10m   AS direcao_vento_graus
+            FROM read_parquet('s3://{s3_bucket}/raw/clima_horaria/**/*.parquet', hive_partitioning=true)
+        """).df()
+    except Exception as exc:
+        if "No files found" not in str(exc):
+            raise
+        clima_df = pd.DataFrame({
+            "bairro_sk": pd.array([], dtype="int64"),
+            "osm_id": pd.array([], dtype="int64"),
+            "valido_em": pd.array([], dtype="int64"),
+            "coletado_em": pd.array([], dtype="str"),
+            "latitude_consultada": pd.array([], dtype="float64"),
+            "longitude_consultada": pd.array([], dtype="float64"),
+            "temperatura_2m": pd.array([], dtype="float64"),
+            "umidade_relativa_pct": pd.array([], dtype="float64"),
+            "temperatura_aparente": pd.array([], dtype="float64"),
+            "precipitacao_mm": pd.array([], dtype="float64"),
+            "chuva_mm": pd.array([], dtype="float64"),
+            "codigo_wmo": pd.array([], dtype="int64"),
+            "velocidade_vento_kmh": pd.array([], dtype="float64"),
+            "direcao_vento_graus": pd.array([], dtype="float64"),
+        })
+    clima_df.to_sql("stg_clima_horaria", engine, if_exists="replace", index=False, chunksize=10_000)
+    print(f"  stg_clima_horaria              {len(clima_df):>6} linhas")
 
-    shapes_df = pd.read_parquet(SHAPES_PKT)
-    shapes_df.to_sql("stg_shapes", db_url, if_exists="replace", index=False)
-    print(f"  stg_shapes                     {len(shapes_df):>6} linhas")
-    load_weather_staging(engine, WEATHER_DIR, nbhd_df)
+    bairro_df = pd.read_parquet(NEIGHBORHOODS_PKT)
+    bairro_df.to_sql("stg_bairro", engine, if_exists="replace", index=False)
+    print(f"  stg_bairro                     {len(bairro_df):>6} linhas")
+
+
+def _load_staging_bus(engine) -> None:
+    for table, path in _BUS_PARQUETS.items():
+        if path.exists():
+            df = pd.read_parquet(path)
+            df.to_sql(table, engine, if_exists="replace", index=False)
+            print(f"  {table:<30} {len(df):>6} linhas")
+        else:
+            print(f"  {table:<30}        — (gerar com tools/bus)")
+
+
+# ---------------------------------------------------------------------------
+# Utilitários internos
+# ---------------------------------------------------------------------------
+
+
+def _log(table: str, con) -> None:
+    n = con.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
+    print(f"  {table:<30} {n:>6} linhas")
+
+
+def _tabela_existe(con, table: str) -> bool:
+    return con.execute(text(
+        "SELECT COUNT(*) FROM information_schema.tables"
+        " WHERE table_schema = 'public' AND table_name = :t"
+    ), {"t": table}).scalar() > 0
+
+
+# ---------------------------------------------------------------------------
+# Drop (ordem inversa às FKs)
+# ---------------------------------------------------------------------------
+
+
+def _drop_all(con) -> None:
+    for view in ["vw_mobilidade_clima"]:
+        con.execute(text(f"DROP VIEW IF EXISTS {view}"))
+    for table in [
+        "fact_clima_horario", "fact_viagem", "fact_posicao_veiculo",
+        "dim_flags_veiculo", "dim_condicao_clima",
+        "dim_horario", "dim_shape", "dim_parada_rota", "dim_parada", "dim_rota",
+        "dim_veiculo", "dim_bairro", "dim_tempo",
+        # legado de execuções anteriores
+        "fact_clima_atual", "fact_clima_diario", "fact_clima_horario", "dim_fonte_clima",
+    ]:
+        con.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
 
 
 # ---------------------------------------------------------------------------
@@ -137,14 +245,8 @@ def _load_staging(db_url: str, engine) -> None:
 
 
 def _dim_tempo(con) -> None:
-    """
-    Dimensão temporal completa para o dia monitorado.
-    Granularidade: 1 minuto.
-    Hierarquias: minuto → bucket_15min → hora → periodo_dia → dia → mês → ano
-    """
-    con.execute(text("DROP TABLE IF EXISTS dim_tempo"))
-    con.execute(
-        text("""
+    """Granularidade: 1 minuto. Hierarquias: minuto → 15 min → hora → período → dia → mês → ano."""
+    con.execute(text("""
     CREATE TABLE dim_tempo AS
     SELECT
         (
@@ -153,87 +255,66 @@ def _dim_tempo(con) -> None:
             + EXTRACT(DAY   FROM d)::BIGINT * 10000
             + h::BIGINT * 100 + m::BIGINT
         ) AS tempo_sk,
-        d                                           AS data_completa,
-        EXTRACT(YEAR  FROM d)::INT                  AS ano,
-        EXTRACT(MONTH FROM d)::INT                  AS mes,
-        EXTRACT(DAY   FROM d)::INT                  AS dia,
-        EXTRACT(DOW   FROM d)::INT                  AS dia_semana_num,
-        to_char(d, 'FMDay')                         AS dia_semana_nome,
-        EXTRACT(DOW   FROM d)::INT IN (0, 6)        AS eh_fim_semana,
-        h                                           AS hora,
-        m                                           AS minuto,
-        h * 4 + m / 15                              AS bucket_15min_id,
-        lpad(h::text, 2, '0') || ':'
-            || lpad(((m / 15) * 15)::text, 2, '0') AS bucket_15min_label,
+        d                                                AS data_completa,
+        EXTRACT(YEAR  FROM d)::INT                       AS ano,
+        EXTRACT(MONTH FROM d)::INT                       AS mes,
+        EXTRACT(DAY   FROM d)::INT                       AS dia,
+        EXTRACT(DOW   FROM d)::INT                       AS dia_semana_num,
+        CASE EXTRACT(DOW FROM d)::INT
+            WHEN 0 THEN 'Domingo'
+            WHEN 1 THEN 'Segunda-feira'
+            WHEN 2 THEN 'Terça-feira'
+            WHEN 3 THEN 'Quarta-feira'
+            WHEN 4 THEN 'Quinta-feira'
+            WHEN 5 THEN 'Sexta-feira'
+            WHEN 6 THEN 'Sábado'
+        END                                              AS dia_semana_nome,
+        EXTRACT(DOW FROM d)::INT IN (0, 6)              AS eh_fim_semana,
+        h                                                AS hora,
+        m                                                AS minuto,
+        h * 4 + m / 15                                   AS bucket_15min_id,
+        lpad(h::text, 2, '0') || ':' || lpad(((m/15)*15)::text, 2, '0') AS bucket_15min_label,
         CASE
             WHEN h < 6  THEN 'Madrugada'
             WHEN h < 12 THEN 'Manhã'
             WHEN h < 18 THEN 'Tarde'
-            ELSE 'Noite'
+            ELSE             'Noite'
         END AS periodo_dia
     FROM (
-        SELECT generate_series(min_date, max_date, '1 day')::DATE AS d
+        SELECT generate_series(min_data, max_data, '1 day')::DATE AS d
         FROM (
-            SELECT MIN(day) AS min_date, MAX(day) AS max_date
+            SELECT
+                COALESCE(MIN(d), CURRENT_DATE) AS min_data,
+                COALESCE(MAX(d), CURRENT_DATE) AS max_data
             FROM (
-                SELECT to_timestamp(substring(filename FROM '[0-9]{8}_[0-9]{6}'),
-                       'YYYYMMDD_HH24MISS')::DATE AS day FROM stg_posicao
-                UNION ALL SELECT valid_at::DATE FROM stg_clima_current
-                UNION ALL SELECT valid_at::DATE FROM stg_clima_hourly
-                UNION ALL SELECT valid_at::DATE FROM stg_clima_daily
-            ) all_dates
-        ) t
-    ) dates
-    CROSS JOIN generate_series(0, 23) AS h_series(h)
-    CROSS JOIN generate_series(0, 59) AS m_series(m)
-    """)
-    )
+                SELECT (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo')::DATE AS d
+                FROM stg_posicao
+                UNION ALL
+                SELECT (to_timestamp(valido_em) AT TIME ZONE 'America/Sao_Paulo')::DATE AS d
+                FROM stg_clima_horaria
+            ) todas_datas
+        ) intervalo
+    ) datas
+    CROSS JOIN generate_series(0, 23) AS s_hora(h)
+    CROSS JOIN generate_series(0, 59) AS s_minuto(m)
+    """))
     con.execute(text("ALTER TABLE dim_tempo ADD PRIMARY KEY (tempo_sk)"))
     _log("dim_tempo", con)
 
 
 def _dim_veiculo(con) -> None:
-    con.execute(text("DROP TABLE IF EXISTS dim_veiculo"))
-    con.execute(
-        text("""
+    con.execute(text("""
     CREATE TABLE dim_veiculo AS
-    SELECT ROW_NUMBER() OVER (ORDER BY vehicle_id) AS veiculo_sk, vehicle_id
-    FROM (SELECT DISTINCT vehicle_id FROM stg_posicao) t
-    """)
-    )
+    SELECT ROW_NUMBER() OVER (ORDER BY id_veiculo) AS veiculo_sk, id_veiculo
+    FROM (SELECT DISTINCT id_veiculo FROM stg_posicao) t
+    """))
+    con.execute(text("ALTER TABLE dim_veiculo ADD PRIMARY KEY (veiculo_sk)"))
     _log("dim_veiculo", con)
 
 
-def _dim_rota(con) -> None:
-    """Hierarquia: trip → rota → linha. Fonte: bus/data/routes.parquet (Mobilibus API)."""
-    con.execute(text("DROP TABLE IF EXISTS dim_rota"))
-    con.execute(
-        text("""
-    CREATE TABLE dim_rota AS
-    SELECT
-        ROW_NUMBER() OVER (ORDER BY route_id, direction_id, trip_id) AS rota_sk,
-        route_id,
-        short_name,
-        long_name  AS route_name,
-        trip_id,
-        trip_desc,
-        direction_id,
-        CASE direction_id WHEN 0 THEN 'Ida' ELSE 'Volta' END AS direction_desc,
-        ac
-    FROM stg_routes
-    """)
-    )
-    _log("dim_rota", con)
-
-
 def _dim_bairro(con) -> None:
-    """
-    Dimensão bairro. Fonte: adresses/data/neighborhoods_clean.parquet (OSM).
-    Hierarquia: bairro → cidade → estado.
-    """
-    con.execute(text("DROP TABLE IF EXISTS dim_bairro"))
-    con.execute(
-        text("""
+    """197 bairros de São Carlos. Fonte: OpenStreetMap via Overpass API."""
+    con.execute(text("""
     CREATE TABLE dim_bairro AS
     SELECT
         bairro_sk,
@@ -247,117 +328,131 @@ def _dim_bairro(con) -> None:
     FROM stg_bairro
     WHERE latitude  IS NOT NULL
       AND longitude IS NOT NULL
-    """)
-    )
+    """))
     con.execute(text("ALTER TABLE dim_bairro ADD PRIMARY KEY (bairro_sk)"))
     _log("dim_bairro", con)
 
 
-def _dim_parada(con) -> None:
-    """
-    Dimensão parada. Fonte: bus/data/stops.parquet + route_stops.parquet.
-    Hierarquia: parada → rota → linha.
-    """
-    con.execute(text("DROP TABLE IF EXISTS dim_parada"))
-    con.execute(
-        text("""
-    CREATE TABLE dim_parada AS
-    SELECT
-        stop_id,
-        name    AS nome,
-        lat     AS latitude,
-        lng     AS longitude
-    FROM stg_stops
-    ORDER BY stop_id
-    """)
-    )
-    _log("dim_parada", con)
-
-    con.execute(text("DROP TABLE IF EXISTS dim_parada_rota"))
-    con.execute(
-        text("""
-    CREATE TABLE dim_parada_rota AS
-    SELECT
-        route_id,
-        trip_id,
-        stop_id,
-        position,
-        int_seconds,
-        wait_seconds
-    FROM stg_route_stops
-    ORDER BY route_id, trip_id, position
-    """)
-    )
-    _log("dim_parada_rota", con)
-
-
-def _dim_horario(con) -> None:
-    """
-    Horários programados de todas as rotas.
-    Fonte: bus/data/schedules.parquet (Mobilibus timetable API).
-    Permite comparar horário previsto (dep_time) com start_time real de fact_posicao_veiculo.
-    """
-    con.execute(text("DROP TABLE IF EXISTS dim_horario"))
-    con.execute(
-        text("""
-    CREATE TABLE dim_horario AS
-    SELECT
-        ROW_NUMBER() OVER (ORDER BY route_id, direction_id, service_id, dep_time) AS horario_sk,
-        route_id,
-        direction_id,
-        service_id,
-        service_desc,
-        valid_from::DATE AS valid_from,
-        valid_to::DATE   AS valid_to,
-        sun, mon, tue, wed, thu, fri, sat,
-        dep_time,
-        arr_time,
-        extra
-    FROM stg_schedules
-    """)
-    )
-    _log("dim_horario", con)
-
-
-def _dim_shape(con) -> None:
-    """Geometria codificada (Google Polyline) de cada trip. Fonte: trip-details API."""
-    con.execute(text("DROP TABLE IF EXISTS dim_shape"))
-    con.execute(
-        text("""
-    CREATE TABLE dim_shape AS
-    SELECT trip_id, shape_encoded
-    FROM stg_shapes
-    """)
-    )
-    _log("dim_shape", con)
-
-
 def _dim_flags_veiculo(con) -> None:
-    """
-    Tabela bugiganga: combina 3 flags categóricos (4 × 2 × 8 = 64 combinações).
-      - categoria_atraso : No horário | Atraso leve | Atraso moderado | Atraso severo
-      - eh_chegando      : perc_travelled >= 90%
-      - direcao_cardinal : N / NE / L / SE / S / SO / O / NO
-    """
+    """Dimensão bugiganga: 4 × 2 × 8 = 64 combinações de categoria/chegando/direção."""
     combos = [
         (c, h, d)
         for c in ["No horário", "Atraso leve", "Atraso moderado", "Atraso severo"]
         for h in [True, False]
         for d in ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]
     ]
-    rows = [
-        (sk, cat, cheg, card) for sk, (cat, cheg, card) in enumerate(combos, start=1)
-    ]
-    vals = ", ".join(f"({r[0]}, '{r[1]}', {str(r[2]).upper()}, '{r[3]}')" for r in rows)
-    con.execute(text("DROP TABLE IF EXISTS dim_flags_veiculo"))
-    con.execute(
-        text(f"""
+    vals = ", ".join(
+        f"({sk}, '{cat}', {str(cheg).upper()}, '{card}')"
+        for sk, (cat, cheg, card) in enumerate(combos, start=1)
+    )
+    con.execute(text(f"""
     CREATE TABLE dim_flags_veiculo AS
     SELECT * FROM (VALUES {vals})
     AS t(flags_sk, categoria_atraso, eh_chegando, direcao_cardinal)
-    """)
-    )
+    """))
+    con.execute(text("ALTER TABLE dim_flags_veiculo ADD PRIMARY KEY (flags_sk)"))
+    con.execute(text("CREATE INDEX ON dim_flags_veiculo (categoria_atraso, eh_chegando, direcao_cardinal)"))
     _log("dim_flags_veiculo", con)
+
+
+def _dim_condicao_clima(con) -> None:
+    """Descrições textuais dos códigos WMO (World Meteorological Organization)."""
+    con.execute(text("""
+    CREATE TABLE dim_condicao_clima (
+        condicao_sk BIGINT  PRIMARY KEY,
+        codigo_wmo  INTEGER UNIQUE,
+        descricao   TEXT    NOT NULL
+    )
+    """))
+    rows = [{"sk": 0, "code": None, "desc": "Não informado"}]
+    rows.extend({"sk": code + 1, "code": code, "desc": desc} for code, desc in _WMO.items())
+    con.execute(text("INSERT INTO dim_condicao_clima VALUES (:sk, :code, :desc)"), rows)
+    _log("dim_condicao_clima", con)
+
+
+def _dim_rota_opcional(con) -> None:
+    """Rota/horário/shape — requerem tools/bus/data/. Pulados se ausentes."""
+    if not _tabela_existe(con, "stg_routes"):
+        print("  dim_rota / dim_horario / dim_shape: stg_routes ausente, pulando")
+        return
+
+    con.execute(text("""
+    CREATE TABLE dim_rota AS
+    SELECT
+        ROW_NUMBER() OVER (ORDER BY route_id, direction_id, trip_id) AS rota_sk,
+        route_id     AS id_rota,
+        short_name   AS nome_curto,
+        long_name    AS nome_rota,
+        trip_id      AS id_viagem,
+        trip_desc    AS descricao_viagem,
+        direction_id AS id_direcao,
+        CASE direction_id WHEN 0 THEN 'Ida' ELSE 'Volta' END AS descricao_direcao,
+        ac           AS ar_condicionado
+    FROM stg_routes
+    """))
+    _log("dim_rota", con)
+
+    if _tabela_existe(con, "stg_schedules"):
+        con.execute(text("""
+        CREATE TABLE dim_horario AS
+        SELECT
+            ROW_NUMBER() OVER (ORDER BY route_id, direction_id, service_id, dep_time) AS horario_sk,
+            route_id     AS id_rota,
+            direction_id AS id_direcao,
+            service_id   AS id_servico,
+            service_desc AS descricao_servico,
+            valid_from::DATE AS vigente_de,
+            valid_to::DATE   AS vigente_ate,
+            sun AS domingo, mon AS segunda, tue AS terca,
+            wed AS quarta,  thu AS quinta,  fri AS sexta, sat AS sabado,
+            dep_time AS horario_partida,
+            arr_time AS horario_chegada,
+            extra    AS extra
+        FROM stg_schedules
+        """))
+        _log("dim_horario", con)
+
+    if _tabela_existe(con, "stg_shapes"):
+        con.execute(text("""
+        CREATE TABLE dim_shape AS
+        SELECT trip_id AS id_viagem, shape_encoded AS geometria_encoded
+        FROM stg_shapes
+        """))
+        _log("dim_shape", con)
+
+
+def _dim_parada_opcional(con) -> None:
+    """Paradas e sequência por rota — requerem tools/bus/data/. Pulados se ausentes."""
+    if not _tabela_existe(con, "stg_stops"):
+        print("  dim_parada / dim_parada_rota: stg_stops ausente, pulando")
+        return
+
+    con.execute(text("""
+    CREATE TABLE dim_parada AS
+    SELECT
+        stop_id  AS id_parada,
+        name     AS nome,
+        lat      AS latitude,
+        lng      AS longitude
+    FROM stg_stops
+    ORDER BY stop_id
+    """))
+    _log("dim_parada", con)
+
+    if _tabela_existe(con, "stg_route_stops"):
+        con.execute(text("""
+        CREATE TABLE dim_parada_rota AS
+        SELECT
+            route_id     AS id_rota,
+            trip_id      AS id_viagem,
+            stop_id      AS id_parada,
+            position     AS posicao,
+            int_seconds  AS segundos_intervalo,
+            wait_seconds AS segundos_espera
+        FROM stg_route_stops
+        ORDER BY route_id, trip_id, position
+        """))
+        _log("dim_parada_rota", con)
 
 
 # ---------------------------------------------------------------------------
@@ -367,216 +462,204 @@ def _dim_flags_veiculo(con) -> None:
 
 def _fact_posicao_veiculo(con) -> None:
     """
-    Grão: captura de posição de um veículo em um instante.
-    Dimensão degenerada: start_time.
-
-    Spatial join (Haversine nearest centroid):
-      Para cada posição (lat, lng), encontra o bairro em dim_bairro
-      com menor distância ao centróide.
-
-    Fatos:
-      delay_seg      — aditivo
-      delay_min      — aditivo, derivado (delay_seg / 60)
-      perc_travelled — semiaditivo
-      dist_bairro_km — semiaditivo
+    Grão: captura de posição de um veículo num instante.
+    Spatial join Haversine: cada posição recebe o bairro cujo centroide é mais próximo.
+    Dimensão degenerada: horario_inicio.
     """
-    con.execute(text("DROP TABLE IF EXISTS fact_posicao_veiculo"))
-    con.execute(
-        text("""
+    con.execute(text("""
     CREATE TABLE fact_posicao_veiculo AS
-    WITH raw AS (
+    WITH enriquecido AS (
         SELECT
             *,
-            to_timestamp(
-                substring(filename FROM '[0-9]{8}_[0-9]{6}'),
-                'YYYYMMDD_HH24MISS'
-            ) AS snapshot_ts
-        FROM stg_posicao
-    ),
-    enriched AS (
-        SELECT
-            r.*,
+            (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo') AS capturado_em,
             (
-                EXTRACT(YEAR   FROM r.snapshot_ts::DATE)::BIGINT * 100000000
-                + EXTRACT(MONTH  FROM r.snapshot_ts::DATE)::BIGINT * 1000000
-                + EXTRACT(DAY    FROM r.snapshot_ts::DATE)::BIGINT * 10000
-                + EXTRACT(HOUR   FROM r.snapshot_ts)::BIGINT * 100
-                + EXTRACT(MINUTE FROM r.snapshot_ts)::BIGINT
+                EXTRACT(YEAR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100000000
+                + EXTRACT(MONTH  FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 1000000
+                + EXTRACT(DAY    FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 10000
+                + EXTRACT(HOUR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100
+                + EXTRACT(MINUTE FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT
             ) AS tempo_sk,
             CASE
-                WHEN r.delay <= 60  THEN 'No horário'
-                WHEN r.delay <= 180 THEN 'Atraso leve'
-                WHEN r.delay <= 300 THEN 'Atraso moderado'
+                WHEN atraso_seg <= 60  THEN 'No horário'
+                WHEN atraso_seg <= 180 THEN 'Atraso leve'
+                WHEN atraso_seg <= 300 THEN 'Atraso moderado'
                 ELSE 'Atraso severo'
             END AS categoria_atraso,
-            r.perc_travelled >= 90 AS eh_chegando,
+            perc_percorrido >= 90 AS eh_chegando,
             CASE
-                WHEN r.heading < 23  OR r.heading >= 338 THEN 'N'
-                WHEN r.heading < 68  THEN 'NE'
-                WHEN r.heading < 113 THEN 'L'
-                WHEN r.heading < 158 THEN 'SE'
-                WHEN r.heading < 203 THEN 'S'
-                WHEN r.heading < 248 THEN 'SO'
-                WHEN r.heading < 293 THEN 'O'
+                WHEN direcao_graus < 23  OR direcao_graus >= 338 THEN 'N'
+                WHEN direcao_graus < 68  THEN 'NE'
+                WHEN direcao_graus < 113 THEN 'L'
+                WHEN direcao_graus < 158 THEN 'SE'
+                WHEN direcao_graus < 203 THEN 'S'
+                WHEN direcao_graus < 248 THEN 'SO'
+                WHEN direcao_graus < 293 THEN 'O'
                 ELSE 'NO'
             END AS direcao_cardinal
-        FROM raw r
+        FROM stg_posicao
     ),
-    unique_positions AS (
-        SELECT DISTINCT lat, lng FROM enriched
+    posicoes_unicas AS (
+        SELECT DISTINCT latitude, longitude FROM enriquecido
     ),
-    pos_bairro_dist AS (
+    dist_bairro AS (
         SELECT
-            p.lat,
-            p.lng,
+            p.latitude, p.longitude,
             b.bairro_sk,
             2.0 * 6371.0 * asin(sqrt(
-                power(sin(radians((b.latitude - p.lat) / 2.0)), 2)
-                + cos(radians(p.lat)) * cos(radians(b.latitude))
-                  * power(sin(radians((b.longitude - p.lng) / 2.0)), 2)
+                power(sin(radians((b.latitude  - p.latitude)  / 2.0)), 2)
+                + cos(radians(p.latitude)) * cos(radians(b.latitude))
+                  * power(sin(radians((b.longitude - p.longitude) / 2.0)), 2)
             )) AS dist_km
-        FROM unique_positions p
+        FROM posicoes_unicas p
         CROSS JOIN dim_bairro b
     ),
-    nearest_bairro AS (
-        SELECT DISTINCT ON (lat, lng)
-            lat, lng, bairro_sk, dist_km AS dist_bairro_km
-        FROM pos_bairro_dist
-        ORDER BY lat, lng, dist_km ASC
+    bairro_mais_proximo AS (
+        SELECT DISTINCT ON (latitude, longitude)
+            latitude, longitude, bairro_sk, dist_km AS dist_bairro_km
+        FROM dist_bairro
+        ORDER BY latitude, longitude, dist_km ASC
     )
     SELECT
         e.tempo_sk,
         v.veiculo_sk,
         f.flags_sk,
         nb.bairro_sk,
-        e.start_time,
-        e.snapshot_ts,
-        e.lat,
-        e.lng,
-        e.heading,
-        e.trip_id,
-        e.perc_travelled,
-        e.delay        AS delay_seg,
-        e.delay / 60.0 AS delay_min,
+        e.horario_inicio,
+        e.capturado_em,
+        e.latitude,
+        e.longitude,
+        e.direcao_graus,
+        e.id_viagem,
+        e.perc_percorrido,
+        e.atraso_seg,
+        ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
         nb.dist_bairro_km,
-        e.seq
-    FROM enriched e
-    JOIN dim_veiculo       v  ON v.vehicle_id       = e.vehicle_id
-    JOIN dim_flags_veiculo f  ON f.categoria_atraso = e.categoria_atraso
-                              AND f.eh_chegando      = e.eh_chegando
-                              AND f.direcao_cardinal  = e.direcao_cardinal
-    JOIN nearest_bairro    nb ON nb.lat = e.lat AND nb.lng = e.lng
-    """)
-    )
+        e.sequencia
+    FROM enriquecido e
+    JOIN dim_veiculo         v  ON v.id_veiculo       = e.id_veiculo
+    JOIN dim_flags_veiculo   f  ON f.categoria_atraso = e.categoria_atraso
+                               AND f.eh_chegando      = e.eh_chegando
+                               AND f.direcao_cardinal = e.direcao_cardinal
+    JOIN bairro_mais_proximo nb ON nb.latitude  = e.latitude
+                               AND nb.longitude = e.longitude
+    """))
     _log("fact_posicao_veiculo", con)
-
-    top = con.execute(
-        text("""
+    top = con.execute(text("""
     SELECT b.nome, COUNT(*) AS capturas, ROUND(AVG(dist_bairro_km)::NUMERIC, 3) AS dist_media_km
     FROM fact_posicao_veiculo p
     JOIN dim_bairro b ON b.bairro_sk = p.bairro_sk
     GROUP BY b.nome ORDER BY capturas DESC LIMIT 8
-    """)
-    ).fetchall()
-    print("     Top bairros por capturas:")
+    """)).fetchall()
+    print("     Top bairros:")
     for r in top:
-        print(
-            f"       {r[0]:<40} {int(r[1]):>4} capturas  dist_média={float(r[2]):.3f} km"
-        )
+        print(f"       {r[0]:<40} {int(r[1]):>4} capturas  dist_média={float(r[2]):.3f} km")
 
 
 def _fact_viagem(con) -> None:
     """
-    Grão: viagem completa de um veículo (veiculo_sk + start_time + data).
-    Derivado por agregação de fact_posicao_veiculo.
-    Dimensão degenerada: start_time.
-
-    Fatos:
-      delay_medio_seg  — semiaditivo
-      delay_maximo_seg — aditivo
-      delay_final_seg  — semiaditivo (último registro da viagem por snapshot_ts)
+    Grão: viagem completa de um veículo (veiculo + horario_inicio + data).
+    Derivado por agregação de fact_posicao_veiculo. Dimensão degenerada: horario_inicio.
     """
-    con.execute(text("DROP TABLE IF EXISTS fact_viagem"))
-    con.execute(
-        text("""
+    con.execute(text("""
     CREATE TABLE fact_viagem AS
-    WITH last_delay AS (
-        SELECT DISTINCT ON (veiculo_sk, start_time)
-            veiculo_sk, start_time, delay_seg AS delay_final_seg
+    WITH ultimo_atraso AS (
+        SELECT DISTINCT ON (veiculo_sk, horario_inicio)
+            veiculo_sk, horario_inicio, atraso_seg AS atraso_final_seg
         FROM fact_posicao_veiculo
-        ORDER BY veiculo_sk, start_time, snapshot_ts DESC
+        ORDER BY veiculo_sk, horario_inicio, capturado_em DESC
     ),
-    trips AS (
+    viagens AS (
         SELECT
             p.veiculo_sk,
             t.data_completa,
-            p.start_time,
-            MIN(p.tempo_sk)                     AS tempo_sk,
-            COUNT(*)                             AS num_capturas,
-            ROUND(AVG(p.delay_seg)::NUMERIC, 1) AS delay_medio_seg,
-            MIN(p.delay_seg)                     AS delay_minimo_seg,
-            MAX(p.delay_seg)                     AS delay_maximo_seg,
-            MIN(p.perc_travelled)                AS perc_inicio,
-            MAX(p.perc_travelled)                AS perc_fim
+            p.horario_inicio,
+            MIN(p.tempo_sk)                              AS tempo_sk,
+            COUNT(*)                                     AS num_capturas,
+            ROUND(AVG(p.atraso_seg)::NUMERIC, 1)        AS atraso_medio_seg,
+            MIN(p.atraso_seg)                            AS atraso_minimo_seg,
+            MAX(p.atraso_seg)                            AS atraso_maximo_seg,
+            MIN(p.perc_percorrido)                       AS perc_inicio,
+            MAX(p.perc_percorrido)                       AS perc_fim
         FROM fact_posicao_veiculo p
         JOIN dim_tempo t ON t.tempo_sk = p.tempo_sk
-        GROUP BY p.veiculo_sk, t.data_completa, p.start_time
+        GROUP BY p.veiculo_sk, t.data_completa, p.horario_inicio
     )
     SELECT
-        ROW_NUMBER() OVER (ORDER BY tr.veiculo_sk, tr.data_completa, tr.start_time) AS viagem_sk,
-        tr.veiculo_sk,
-        tr.tempo_sk,
-        tr.start_time,
-        tr.data_completa,
-        tr.num_capturas,
-        tr.delay_medio_seg,
-        tr.delay_minimo_seg,
-        tr.delay_maximo_seg,
-        ld.delay_final_seg,
-        ROUND((tr.delay_medio_seg  / 60.0)::NUMERIC, 2) AS delay_medio_min,
-        ROUND((tr.delay_maximo_seg / 60.0)::NUMERIC, 2) AS delay_maximo_min,
-        tr.perc_inicio,
-        tr.perc_fim
-    FROM trips tr
-    JOIN last_delay ld ON ld.veiculo_sk = tr.veiculo_sk AND ld.start_time = tr.start_time
-    """)
-    )
+        ROW_NUMBER() OVER (ORDER BY v.veiculo_sk, v.data_completa, v.horario_inicio) AS viagem_sk,
+        v.veiculo_sk,
+        v.tempo_sk,
+        v.horario_inicio,
+        v.data_completa,
+        v.num_capturas,
+        v.atraso_medio_seg,
+        v.atraso_minimo_seg,
+        v.atraso_maximo_seg,
+        u.atraso_final_seg,
+        ROUND((v.atraso_medio_seg  / 60.0)::NUMERIC, 2) AS atraso_medio_min,
+        ROUND((v.atraso_maximo_seg / 60.0)::NUMERIC, 2) AS atraso_maximo_min,
+        v.perc_inicio,
+        v.perc_fim
+    FROM viagens v
+    JOIN ultimo_atraso u ON u.veiculo_sk = v.veiculo_sk AND u.horario_inicio = v.horario_inicio
+    """))
     _log("fact_viagem", con)
 
 
-# ---------------------------------------------------------------------------
-# Utilitários
-# ---------------------------------------------------------------------------
+def _fact_clima_horario(con) -> None:
+    """
+    Grão: leitura climática ERA5 por bairro por hora.
+    valido_em é unix timestamp (INT64); tempo_sk alinhado na hora exata (minuto = 00).
+    """
+    con.execute(text("""
+    CREATE TABLE fact_clima_horario AS
+    SELECT
+        ROW_NUMBER() OVER (ORDER BY c.bairro_sk, c.valido_em) AS clima_sk,
+        (
+            EXTRACT(YEAR  FROM (to_timestamp(c.valido_em) AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100000000
+            + EXTRACT(MONTH FROM (to_timestamp(c.valido_em) AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 1000000
+            + EXTRACT(DAY   FROM (to_timestamp(c.valido_em) AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 10000
+            + EXTRACT(HOUR  FROM (to_timestamp(c.valido_em) AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100
+        ) AS tempo_sk,
+        c.bairro_sk,
+        COALESCE(cond.condicao_sk, 0)             AS condicao_sk,
+        to_timestamp(c.valido_em)                 AS valido_em_ts,
+        c.coletado_em,
+        c.temperatura_2m,
+        c.umidade_relativa_pct,
+        c.temperatura_aparente,
+        c.precipitacao_mm,
+        c.chuva_mm,
+        c.codigo_wmo,
+        c.velocidade_vento_kmh,
+        c.direcao_vento_graus
+    FROM stg_clima_horaria c
+    LEFT JOIN dim_condicao_clima cond ON cond.codigo_wmo = c.codigo_wmo
+    """))
+    con.execute(text("ALTER TABLE fact_clima_horario ADD PRIMARY KEY (clima_sk)"))
+    con.execute(text("ALTER TABLE fact_clima_horario ADD FOREIGN KEY (bairro_sk)   REFERENCES dim_bairro(bairro_sk)"))
+    con.execute(text("ALTER TABLE fact_clima_horario ADD FOREIGN KEY (condicao_sk) REFERENCES dim_condicao_clima(condicao_sk)"))
+    con.execute(text("ALTER TABLE fact_clima_horario ADD FOREIGN KEY (tempo_sk)    REFERENCES dim_tempo(tempo_sk)"))
+    con.execute(text("CREATE INDEX ON fact_clima_horario (bairro_sk, valido_em_ts)"))
+    _log("fact_clima_horario", con)
 
 
-def _log(table: str, con) -> None:
-    n = con.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
-    print(f"  {table:<30} {n:>6} linhas")
+# ---------------------------------------------------------------------------
+# Resumo
+# ---------------------------------------------------------------------------
 
 
 def _summary(con) -> None:
     tables = [
-        "dim_tempo",
-        "dim_veiculo",
-        "dim_rota",
-        "dim_bairro",
-        "dim_parada",
-        "dim_parada_rota",
-        "dim_flags_veiculo",
-        "dim_horario",
-        "dim_shape",
-        "fact_posicao_veiculo",
-        "fact_viagem",
-        "dim_condicao_clima",
-        "dim_fonte_clima",
-        "fact_clima_atual",
-        "fact_clima_horario",
-        "fact_clima_diario",
+        "dim_tempo", "dim_veiculo", "dim_bairro", "dim_flags_veiculo", "dim_condicao_clima",
+        "dim_rota", "dim_parada", "dim_parada_rota", "dim_horario", "dim_shape",
+        "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
     ]
-    print(f"  {'Tabela':<30} {'Linhas':>8}")
-    print(f"  {'-' * 30} {'-' * 8}")
+    print(f"\n  {'Tabela':<30} {'Linhas':>8}")
+    print(f"  {'-'*30} {'-'*8}")
     total = 0
     for t in tables:
+        if not _tabela_existe(con, t):
+            continue
         n = con.execute(text(f"SELECT COUNT(*) FROM {t}")).scalar()
         total += n
         print(f"  {t:<30} {n:>8}")
