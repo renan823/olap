@@ -1,5 +1,5 @@
 etl:
-	uv run apps/etl/main.py
+	uv run etl/build.py
 
 notebook:
-	uv run marimo edit apps/notebook.py
+	uv run marimo edit tools/notebook.py

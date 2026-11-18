@@ -13,7 +13,7 @@ Star schemas
 Constelação: dim_tempo e dim_bairro são compartilhados entre os fatos.
 
 Spatial join:
-  dim_bairro carregado de adresses/data/neighborhoods_clean.parquet (OSM real).
+  dim_bairro carregado de geo/data/neighborhoods_clean.parquet (OSM real).
   Cada posição de ônibus recebe o bairro mais próximo via distância Haversine
   calculada sobre os centroides dos bairros.
 
@@ -31,7 +31,7 @@ from weather import load_staging as load_weather_staging, drop_dependents, build
 
 BASE = Path(__file__).parent.parent
 PARQUET_GLOB = str(BASE / "bus" / "data" / "2*.parquet")
-NEIGHBORHOODS_PKT = str(BASE / "adresses" / "data" / "neighborhoods_clean.parquet")
+NEIGHBORHOODS_PKT = str(BASE / "geo" / "data" / "neighborhoods_clean.parquet")
 STOPS_PKT = str(BASE / "bus" / "data" / "stops.parquet")
 ROUTE_STOPS_PKT = str(BASE / "bus" / "data" / "route_stops.parquet")
 ROUTES_PKT = str(BASE / "bus" / "data" / "routes.parquet")
