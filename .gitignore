@@ -4,5 +4,6 @@ __pycache__/
 *.pyc
 Microsoft/
 .tmp/
+.tools/
 apps/weather/data/
 __marimo__/
