@@ -7,7 +7,7 @@ services:
             POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
             POSTGRES_DB: ${WAREHOUSE_DB}
         ports:
-            - "5432:5432"
+            - "5433:5432"
         volumes:
             - warehouse_db_data:/var/lib/postgresql/data
         healthcheck:

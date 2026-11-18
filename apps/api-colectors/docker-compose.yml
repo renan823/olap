@@ -23,7 +23,8 @@ services:
             - "${S3_API_PORT:-9000}:9090"
         environment:
             INITIAL_BUCKETS: "${S3_BUCKET:-olap}"
-            root: /s3-data
+            ROOT: /s3-data
+            RETAIN_FILES_ON_EXIT: "true"
         volumes:
             - s3mock_data:/s3-data
         restart: unless-stopped
