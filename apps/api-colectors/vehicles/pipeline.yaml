@@ -32,13 +32,8 @@ pipeline:
         - http:
               url: 'https://mobilibus.com/api/vehicles?origin=web&trip_id=${! meta("target_trip_id") }&route_id=${! meta("target_route_id") }'
               verb: GET
-              # CloudFront costuma barrar o User-Agent padrão do Go; imite o que o site web envia
               headers:
-                  User-Agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-                  Accept: "application/json, text/plain, */*"
-                  Accept-Language: "pt-BR,pt;q=0.9"
-                  Referer: "https://mobilibus.com/"
-                  Origin: "https://mobilibus.com"
+                  Accept: "application/json"
               timeout: 10s
               retries: 3
               retry_period: 1s
@@ -49,8 +44,9 @@ pipeline:
               successful_on: [404]
 
         # Descarta (sem log) as viagens sem veículos ativos
+        # Sem o else { this }, Bloblang avalia root = nothing e deleta a mensagem
         - mapping: |
-              root = if meta("http_status_code").string() == "404" { deleted() }
+              root = if meta("http_status_code").string() == "404" { deleted() } else { this }
 
         # Falha de uma viagem não pode contaminar o lote inteiro: loga e descarta
         - catch:
