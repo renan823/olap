@@ -3,31 +3,142 @@
 Data warehouse OLAP sobre transporte público de São Carlos, SP.
 Coleta posições de ônibus em tempo real via API Mobilibus, enriquece com dados geográficos do OpenStreetMap e clima da Open-Meteo e materializa uma constelação de fatos no PostgreSQL.
 
-Os módulos ficam em `apps/`. Os comandos legados abaixo, escritos como `bus/`,
-`adresses/`, `warehouse/` e `viz/`, devem ser executados de dentro de `apps/`.
-Os comandos da seção de clima usam caminhos a partir da raiz do repositório.
+Os módulos ficam em `apps/`. Código legado está em `antigo/`.
 
 ---
 
-## Arquitetura
+## Arquitetura atual (Data Lake)
 
 ```
-Mobilibus API  ──►  bus/          (Go collector)   ──► bus/data/*.parquet
-OpenStreetMap  ──►  adresses/     (Python scraper)  ──► adresses/data/*.parquet
-Open-Meteo     ──►  weather/      (Python collector) ─► weather/data/{current,hourly,daily}/*.parquet
-                                                              │
-                                                    warehouse/build.py
-                                                              │
-                                                         PostgreSQL
-                                                              │
-                                          viz/map.py · viz/route.py · viz/route-all.py
+Mobilibus API  ──►  api-colectors/vehicles/  (Redpanda Connect) ──► S3 raw/vehicles/**/*.parquet
+Open-Meteo     ──►  api-colectors/weather/   (Redpanda Connect) ──► S3 raw/clima_15min/**/*.parquet
+                                                                              │
+                                                                    warehouse/build.py  (a implementar)
+                                                                              │
+                                                                         PostgreSQL
 ```
+
+Dados brutos ficam em um object store S3-compatível particionado por Hive
+(`year=/month=/day=/`). Em desenvolvimento local, o `docker-compose.yml` sobe o
+`adobe/s3mock` automaticamente na porta 9000.
 
 ---
 
 ## Módulos
 
-### `bus/` — Coletor Go
+### `api-colectors/` — Coletores Redpanda Connect
+
+Dois workers declarativos em YAML ([Redpanda Connect](https://docs.redpanda.com/redpanda-connect/)) que coletam dados em background e gravam Parquet diretamente no S3.
+
+#### Dependências
+
+- [Docker](https://docs.docker.com/engine/install/) ≥ 24
+- [Docker Compose](https://docs.docker.com/compose/install/) ≥ 2 (plugin `docker compose`, não o legado `docker-compose`)
+
+Nenhum outro runtime é necessário — Redpanda Connect e o storage S3 rodam inteiramente em containers.
+
+#### Setup
+
+Para desenvolvimento local, o `docker compose up` funciona sem nenhuma configuração adicional — os containers usam defaults que já funcionam juntos:
+
+```bash
+cd apps/api-colectors
+docker compose up -d
+```
+
+Para personalizar bucket, credenciais ou intervalos de coleta, copie o `.env.example`:
+
+```bash
+cp .env.example .env
+# edite .env conforme necessário
+docker compose up -d
+```
+
+O compose sobe três containers:
+- **`local_s3`** (`adobe/s3mock`) — S3-compatível na porta 9000, cria o bucket automaticamente
+- **`redpanda_vehicles_worker`** — coleta posições de ônibus
+- **`redpanda_weather_worker`** — coleta dados climáticos
+
+Para inspecionar os arquivos gerados:
+
+```bash
+# instale o mc (MinIO Client) — exemplo Linux amd64:
+curl -L https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z -o /usr/local/bin/mc
+chmod +x /usr/local/bin/mc
+
+mc alias set local http://localhost:9000 SEU_USER SEU_PASSWORD --api s3v4
+mc ls local/SEU_BUCKET/raw/ --recursive
+```
+
+---
+
+#### `vehicles/pipeline.yaml` — Posições de ônibus
+
+| Parâmetro | Valor padrão | Env var |
+|---|---|---|
+| Intervalo de coleta | 1 min | `COLLECT_INTERVAL` |
+| Janela de flush | 1 h | `FLUSH_PERIOD` |
+| Fonte | Mobilibus API | — |
+| Destino | `raw/vehicles/year=/month=/day=/` | — |
+
+Lê a lista de alvos em `vehicles/config/targets.json` (331 pares `RouteID`/`TripID`).
+Faz GET paralelo em `mobilibus.com/api/vehicles?trip_id=X&route_id=Y`, descarta 404
+(viagem sem veículo ativo) e acumula os registros até o fim da janela de flush.
+
+**Schema Parquet — `raw/vehicles/`:**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `vehicleId` | UTF8 | Identificador do veículo |
+| `positionTime` | UTF8 | Horário da posição (HH:MM:SS) |
+| `lat` / `lng` | DOUBLE | Coordenadas GPS |
+| `percTravelled` | INT64 | % da viagem concluída (0–100) |
+| `heading` | INT64 | Direção em graus (0–359) |
+| `startTime` | UTF8 | Horário de início da viagem |
+| `delay` | INT64 | Atraso em segundos |
+| `seq` | INT64 | Número de sequência da captura |
+| `trip_id` | UTF8 | ID da viagem |
+| `route_id` | UTF8 | ID da rota |
+| `collected_at` | UTF8 | Timestamp UTC da coleta |
+
+---
+
+#### `weather/pipeline.yaml` — Clima (granularidade 15 min)
+
+| Parâmetro | Valor padrão | Env var |
+|---|---|---|
+| Intervalo de coleta | 15 min | `WEATHER_COLLECT_INTERVAL` |
+| Janela de flush | 1 h | `WEATHER_FLUSH_PERIOD` |
+| Fonte | Open-Meteo API (`minutely_15`) | — |
+| Destino | `raw/clima_15min/year=/month=/day=/` | — |
+
+Lê os 197 bairros de `weather/config/bairros.json` e consulta a Open-Meteo com
+`minutely_15=...` retornando 7 dias de previsão (~96 timestamps por bairro).
+Os timestamps `valid_at` são múltiplos de 900 s, alinhando diretamente com o
+`bucket_15min_id` da dimensão `dim_horaminuto` do warehouse.
+
+**Schema Parquet — `raw/clima_15min/`:**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `bairro_sk` | INT64 | FK para `dim_bairro` |
+| `osm_id` | INT64 | ID do bairro no OpenStreetMap |
+| `valid_at` | INT64 | Unix timestamp (múltiplo de 900 s) |
+| `collected_at` | UTF8 | Timestamp UTC da coleta |
+| `requested_latitude` | DOUBLE | Latitude consultada |
+| `requested_longitude` | DOUBLE | Longitude consultada |
+| `temperature_2m` | DOUBLE | Temperatura a 2 m (°C) |
+| `relative_humidity_2m` | DOUBLE | Umidade relativa (%) |
+| `apparent_temperature` | DOUBLE | Sensação térmica (°C) |
+| `precipitation` | DOUBLE | Precipitação acumulada (mm) |
+| `rain` | DOUBLE | Chuva (mm) |
+| `weather_code` | INT64 | Código WMO da condição |
+| `wind_speed_10m` | DOUBLE | Velocidade do vento a 10 m (km/h) |
+| `wind_direction_10m` | DOUBLE | Direção do vento (graus) |
+
+---
+
+### `bus/` — Coletor Go (legado)
 
 Serviço Go que interroga a API Mobilibus a cada 30 segundos e persiste cada snapshot como Parquet em `bus/data/YYYYMMDD_HHMMSS.parquet`.
 
@@ -68,7 +179,7 @@ cd bus && go run ./cmd/main.go
 
 ---
 
-### `adresses/` — Dados Geográficos
+### `adresses/` — Dados Geográficos (legado)
 
 Scripts Python que coletam bairros e ruas de São Carlos via Overpass API (OpenStreetMap) e salvam em Parquet.
 
@@ -81,7 +192,7 @@ python adresses/clean.py     # deduplica e filtra bounding box → neighborhoods
 
 ---
 
-### `weather/` — Clima integrado ao OLAP
+### `weather/` — Clima integrado ao OLAP (legado)
 
 ```bash
 python -m pip install -r apps/weather/requirements.txt
@@ -106,7 +217,7 @@ atributos, granularidades, agregação, comandos e exemplos de cruzamento estão
 
 ---
 
-### `warehouse/` — ETL OLAP
+### `warehouse/` — ETL OLAP (legado, a reescrever)
 
 ETL Python que carrega os Parquets em tabelas staging no PostgreSQL e materializa uma constelação com fatos de mobilidade e clima.
 
@@ -296,7 +407,7 @@ Spatial join: cada posição GPS é associada ao bairro com centroide mais próx
 
 ---
 
-### `viz/` — Visualizações
+### `viz/` — Visualizações (legado)
 
 Todos os scripts leem exclusivamente do warehouse PostgreSQL (tabelas `dim_*` e `fact_*`). Utilitários compartilhados em `viz/utils.py` (`decode_polyline`, `make_engine`).
 
@@ -323,13 +434,36 @@ python viz/route-all.py
 
 ## Configuração
 
-### Dependências Python
+### Coletores (fluxo atual)
+
+```bash
+cd apps/api-colectors
+cp .env.example .env
+# edite .env com S3_ROOT_USER, S3_ROOT_PASSWORD, S3_BUCKET
+docker compose up -d
+
+# acompanhar logs
+docker compose logs -f
+
+# listar arquivos coletados (mc disponível em /usr/local/bin/mc após instalação)
+mc alias set local http://localhost:9000 SEU_USER SEU_PASSWORD --api s3v4
+mc ls local/SEU_BUCKET/raw/ --recursive
+```
+
+Os workers escrevem Parquet com compressão zstd, particionado por `year/month/day`.
+Veículos são coletados a cada 1 minuto; clima a cada 15 minutos (granularidade `minutely_15`).
+
+---
+
+### ETL e Visualização (legado)
+
+#### Dependências Python
 
 ```bash
 pip install sqlalchemy psycopg2-binary pandas pyarrow folium scipy shapely requests
 ```
 
-### Banco de dados
+#### Banco de dados
 
 ```bash
 createdb olap
@@ -338,7 +472,7 @@ export DATABASE_URL=postgresql+psycopg2://user@/olap?host=/var/run/postgresql
 
 Se `DATABASE_URL` não for definida, os scripts usam o fallback `postgresql+psycopg2://biel@/olap?host=/var/run/postgresql`.
 
-### Fluxo completo
+#### Fluxo legado completo
 
 ```bash
 # 1. Coletar dados geográficos (uma vez)
