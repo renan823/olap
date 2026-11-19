@@ -194,17 +194,17 @@ docker compose -f infra/warehouse.yml up -d   # PostgreSQL na porta 5433
 ### Constelação de fatos
 
 ```
-                    dim_tempo
-                        │
-dim_bairro ──► fact_posicao_veiculo ◄── dim_veiculo
-                        │
-              dim_flags_veiculo (junk)
-
-                   fact_viagem ◄── dim_veiculo
-                        │
-                    dim_tempo
-
-dim_parada ──► dim_parada_rota ◄── dim_rota ◄── dim_shape
+                          dim_tempo
+                              │
+dim_setor_censitario ──► fact_posicao_veiculo ◄── dim_veiculo
+       │                      │
+   dim_bairro       dim_flags_veiculo (junk)
+       │
+       │                 fact_viagem ◄── dim_veiculo
+       │                      │
+       │                  dim_tempo
+       │
+dim_parada ──► dim_parada_rota ◄── dim_rota ◄── dim_forma
                                        │
                                    dim_horario
 
@@ -213,6 +213,8 @@ dim_bairro ──► fact_clima_horario ◄── dim_tempo
 
 Os fatos `fact_posicao_veiculo` e `fact_clima_horario` compartilham `dim_bairro`
 e `dim_tempo`, habilitando consultas **drill-across** entre mobilidade e clima.
+O fato `fact_posicao_veiculo` conecta-se a `dim_setor_censitario` (IBGE Censo 2022),
+que por sua vez se agrega hierarquicamente em `dim_bairro`.
 
 ---
 
@@ -222,54 +224,69 @@ e `dim_tempo`, habilitando consultas **drill-across** entre mobilidade e clima.
 
 | Coluna | Descrição |
 |---|---|
-| `tempo_sk` | Surrogate key (`YYYYMMDDHHmm`) |
-| `data_completa` | Date |
+| `tempo_sk` | Chave substituta (`YYYYMMDDHHmm`) |
+| `data_completa` | Data |
 | `ano`, `mes`, `dia` | Hierarquia de data |
 | `dia_semana_num` / `dia_semana_nome` | 0=Dom … 6=Sáb |
-| `eh_fim_semana` | Boolean |
+| `eh_fim_semana` | Booleano |
 | `hora`, `minuto` | Hierarquia de hora |
-| `bucket_15min_id` / `bucket_15min_label` | Janelas de 15 min |
+| `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
 
 **`dim_veiculo`**
 
 | Coluna | Descrição |
 |---|---|
-| `veiculo_sk` | Surrogate key |
-| `vehicle_id` | Identificador original do veículo |
+| `veiculo_sk` | Chave substituta |
+| `id_veiculo` | Identificador original do veículo |
+
+**`dim_setor_censitario`** (fonte: IBGE Censo 2022)
+
+| Coluna | Descrição |
+|---|---|
+| `setor_sk` | Chave substituta |
+| `cd_setor` | Código do setor censitário IBGE (15 dígitos) |
+| `cd_mun` / `nome_municipio` | Código e nome do município (São Carlos) |
+| `cd_dist` / `nome_distrito` | Código e nome do distrito |
+| `cd_subdist` / `nome_subdist` | Código e nome do subdistrito |
+| `bairro_sk` / `nome_bairro` | FK e nome do bairro de referência |
+| `latitude_centroide` / `longitude_centroide` | Coordenadas do centroide do setor |
+| `geometria_wkt` | Geometria do polígono em formato WKT |
 
 **`dim_bairro`** — 197 linhas (fonte: OpenStreetMap)
 
 | Coluna | Descrição |
 |---|---|
-| `bairro_sk` | Surrogate key |
+| `bairro_sk` | Chave substituta |
 | `nome` | Nome do bairro |
 | `tipo_osm` | `neighbourhood` ou `suburb` |
 | `latitude` / `longitude` | Centroide OSM |
 | `osm_id` | ID original no OpenStreetMap |
 | `cidade` / `estado` | São Carlos / SP |
 
-**`dim_rota`** — uma linha por trip (rota × variante × sentido)
+**`dim_rota`** — uma linha por viagem (rota × variante × sentido)
 
 | Coluna | Descrição |
 |---|---|
-| `rota_sk` | Surrogate key |
-| `route_id` | ID da rota na API |
-| `short_name` | Número da linha (01, 04 …) |
-| `route_name` | Nome completo |
-| `trip_id` | ID da viagem |
-| `direction_id` | 0 = Ida, 1 = Volta |
-| `ac` | Ar-condicionado disponível |
+| `rota_sk` | Chave substituta |
+| `id_rota` | ID da rota na API |
+| `nome_curto` | Número da linha (01, 04 …) |
+| `nome_rota` | Nome completo |
+| `id_viagem` | ID da viagem |
+| `descricao_viagem` | Descrição da viagem |
+| `id_direcao` | 0 = Ida, 1 = Volta |
+| `descricao_direcao` | Ida / Volta |
+| `ar_condicionado` | Ar-condicionado disponível |
 
 **`dim_flags_veiculo`** — junk dimension (64 combinações)
 
 | Coluna | Valores |
 |---|---|
-| `categoria_atraso` | No horário / Leve / Moderado / Severo |
-| `eh_chegando` | TRUE se `perc_travelled ≥ 90%` |
+| `categoria_atraso` | No horário / Atraso leve / Atraso moderado / Atraso severo |
+| `eh_chegando` | TRUE se `perc_percorrido ≥ 90%` |
 | `direcao_cardinal` | N / NE / L / SE / S / SO / O / NO |
 
-**`dim_parada`**, **`dim_parada_rota`**, **`dim_horario`**, **`dim_shape`** —
+**`dim_parada`**, **`dim_parada_rota`**, **`dim_horario`**, **`dim_forma`** —
 dados estáticos de paradas, sequência e geometria de rotas, horários programados.
 
 ---
@@ -282,36 +299,49 @@ dados estáticos de paradas, sequência e geometria de rotas, horários programa
 |---|---|---|
 | `tempo_sk` | FK | Minuto da captura |
 | `veiculo_sk` | FK | Veículo |
-| `bairro_sk` | FK | Bairro (spatial join Haversine) |
+| `setor_sk` | FK | Setor Censitário do IBGE |
+| `bairro_sk` | FK | Bairro |
 | `flags_sk` | FK | Junk dimension |
-| `start_time` | string | Dimensão degenerada: início da viagem |
-| `snapshot_ts` | timestamp | Timestamp exato da captura |
-| `lat` / `lng` | float | Posição GPS |
-| `trip_id` | string | Liga a `dim_rota` e `dim_shape` |
-| `perc_travelled` | int | Semiaditivo |
-| `delay_seg` / `delay_min` | int/float | Aditivo: atraso |
-| `dist_bairro_km` | float | Semiaditivo: distância ao centroide |
+| `horario_inicio` | string | Dimensão degenerada: início da viagem |
+| `capturado_em` | timestamp | Timestamp exato da captura |
+| `latitude` / `longitude` | float | Posição GPS |
+| `id_viagem` | string | Liga a `dim_rota` e `dim_forma` |
+| `perc_percorrido` | int | Semiaditivo (0–100) |
+| `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso em segundos e minutos |
+| `dist_setor_km` | float | Semiaditivo: distância ao centroide |
+| `sequencia` | int | Número de sequência da leitura |
 
 **`fact_viagem`** — grão: viagem completa (agregação de `fact_posicao_veiculo`)
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
+| `viagem_sk` | PK | Chave substituta |
 | `veiculo_sk` | FK | Veículo |
 | `tempo_sk` | FK | Primeiro minuto da viagem |
-| `delay_medio_seg` | float | Semiaditivo |
-| `delay_minimo_seg` / `delay_maximo_seg` | int | Aditivo |
+| `horario_inicio` | string | Horário de início |
+| `data_completa` | date | Data da viagem |
+| `num_capturas` | int | Quantidade de posições registradas |
+| `atraso_medio_seg` / `atraso_medio_min` | float | Semiaditivo: atraso médio |
+| `atraso_minimo_seg` / `atraso_maximo_seg` | int | Aditivo: atrasos extremos |
+| `atraso_final_seg` | int | Atraso no último ponto registrado |
 | `perc_inicio` / `perc_fim` | int | % início e fim monitorados |
 
 **`fact_clima_horario`** — grão: leitura climática por bairro por hora
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
+| `clima_sk` | PK | Chave substituta |
 | `tempo_sk` | FK | Hora da medição |
 | `bairro_sk` | FK | Bairro |
-| `temperature_2m` | float | Temperatura (°C) |
-| `precipitation` | float | Precipitação (mm) |
-| `weather_code` | int | Código WMO |
-| `wind_speed_10m` | float | Velocidade do vento (km/h) |
+| `condicao_sk` | FK | Descrição WMO |
+| `temperatura_2m` | float | Temperatura (°C) |
+| `umidade_relativa_pct` | float | Umidade relativa (%) |
+| `temperatura_aparente` | float | Sensação térmica (°C) |
+| `precipitacao_mm` | float | Precipitação acumulada (mm) |
+| `chuva_mm` | float | Chuva (mm) |
+| `codigo_wmo` | int | Código WMO |
+| `velocidade_vento_kmh` | float | Velocidade do vento (km/h) |
+| `direcao_vento_graus` | float | Direção do vento (graus) |
 
 ---
 

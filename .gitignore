@@ -7,3 +7,6 @@ Microsoft/
 .tools/
 apps/weather/data/
 __marimo__/
+
+# Arquivos brutos do IBGE para todo o Estado de SP (>100MB)
+SP_setores_CD2022*
