@@ -1,3 +1,4 @@
+
 include .env
 export
 
@@ -46,4 +47,4 @@ peek-vehicles: $(DUCKDB)  ## Preview das últimas posições coletadas
 
 peek-weather: $(DUCKDB)   ## Preview das últimas leituras de clima
 	@$(DUCKDB) -no-agent $(_CMD) -c \
-	  "SELECT valid_ts, bairro_sk, temperature_2m, rain, weather_code FROM weather ORDER BY valid_at DESC LIMIT 20;"
+	  "SELECT valid_ts, regiao_sk, temperature_2m, rain, weather_code FROM weather ORDER BY valid_at DESC LIMIT 20;"

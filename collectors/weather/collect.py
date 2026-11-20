@@ -38,8 +38,7 @@ VARIAVEIS_HORARIAS = (
 )
 
 SCHEMA = pa.schema([
-    pa.field("bairro_sk",            pa.int64()),  # Chave da região (1..5)
-    pa.field("osm_id",               pa.int64()),
+    pa.field("regiao_sk",            pa.int64()),
     pa.field("valid_at",             pa.int64()),
     pa.field("collected_at",         pa.string()),
     pa.field("requested_latitude",   pa.float64()),
@@ -117,19 +116,17 @@ def coletar():
     colunas: dict[str, list] = {f.name: [] for f in SCHEMA}
 
     for regiao in regioes:
-        nome_regiao = regiao.get("nome", f"Região {regiao.get('bairro_sk')}")
+        nome_regiao = regiao.get("nome", f"Região {regiao.get('regiao_sk')}")
         log.info("  Coletando região: %s (lat=%s, lon=%s)", nome_regiao, regiao["latitude"], regiao["longitude"])
         time.sleep(0.5)
 
         try:
             dados = consultar_regiao(regiao, data_inicio, data_fim)
             h = dados["hourly"]
-            regiao_id = int(regiao.get("regiao_sk", regiao.get("bairro_sk", 1)))
-            osm_id = int(regiao.get("osm_id", regiao_id))
+            regiao_id = int(regiao["regiao_sk"])
 
             for j, t in enumerate(h["time"]):
-                colunas["bairro_sk"].append(regiao_id)
-                colunas["osm_id"].append(osm_id)
+                colunas["regiao_sk"].append(regiao_id)
                 colunas["valid_at"].append(int(t))
                 colunas["collected_at"].append(coletado_em)
                 colunas["requested_latitude"].append(float(regiao["latitude"]))

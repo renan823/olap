@@ -164,8 +164,7 @@ def _carregar_staging(duck: duckdb.DuckDBPyConnection, motor, bucket_s3: str) ->
     try:
         clima_df = duck.execute(f"""
             SELECT
-                bairro_sk            AS regiao_sk,
-                osm_id,
+                regiao_sk,
                 valid_at             AS valido_em,
                 collected_at         AS coletado_em,
                 requested_latitude   AS latitude_consultada,
@@ -184,9 +183,8 @@ def _carregar_staging(duck: duckdb.DuckDBPyConnection, motor, bucket_s3: str) ->
         if "No files found" not in str(exc):
             raise
         clima_df = pd.DataFrame({
-            "regiao_sk": pd.array([], dtype="int64"),
-            "osm_id": pd.array([], dtype="int64"),
-            "valido_em": pd.array([], dtype="int64"),
+            "regiao_sk":  pd.array([], dtype="int64"),
+            "valido_em":  pd.array([], dtype="int64"),
             "coletado_em": pd.array([], dtype="str"),
             "latitude_consultada": pd.array([], dtype="float64"),
             "longitude_consultada": pd.array([], dtype="float64"),

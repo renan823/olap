@@ -1,47 +1,7 @@
 [
-  {
-    "bairro_sk": 1,
-    "regiao_sk": 1,
-    "nome": "Centro",
-    "osm_id": 1,
-    "latitude": -22.0175,
-    "longitude": -47.8908,
-    "descricao": "Região Central (Catedral / Centro Comercial)"
-  },
-  {
-    "bairro_sk": 2,
-    "regiao_sk": 2,
-    "nome": "Norte",
-    "osm_id": 2,
-    "latitude": -21.9840,
-    "longitude": -47.8810,
-    "descricao": "Região Norte (UFSCar / Jardim Santa Felícia)"
-  },
-  {
-    "bairro_sk": 3,
-    "regiao_sk": 3,
-    "nome": "Sul",
-    "osm_id": 3,
-    "latitude": -22.0620,
-    "longitude": -47.9150,
-    "descricao": "Região Sul (Cidade Aracy / CDHU)"
-  },
-  {
-    "bairro_sk": 4,
-    "regiao_sk": 4,
-    "nome": "Leste",
-    "osm_id": 4,
-    "latitude": -22.0080,
-    "longitude": -47.8650,
-    "descricao": "Região Leste (Vila Nery / Jockey Club)"
-  },
-  {
-    "bairro_sk": 5,
-    "regiao_sk": 5,
-    "nome": "Oeste",
-    "osm_id": 5,
-    "latitude": -22.0284,
-    "longitude": -47.9150,
-    "descricao": "Região Oeste (Vila Prado / Redenção / Boa Vista)"
-  }
+  { "regiao_sk": 1, "nome": "Centro", "latitude": -22.0175, "longitude": -47.8908 },
+  { "regiao_sk": 2, "nome": "Norte",  "latitude": -21.9840, "longitude": -47.8810 },
+  { "regiao_sk": 3, "nome": "Sul",    "latitude": -22.0620, "longitude": -47.9150 },
+  { "regiao_sk": 4, "nome": "Leste",  "latitude": -22.0080, "longitude": -47.8650 },
+  { "regiao_sk": 5, "nome": "Oeste",  "latitude": -22.0284, "longitude": -47.9150 }
 ]
