@@ -106,16 +106,17 @@ até o flush.
 | Fonte | Open-Meteo Archive API (ERA5 real) | — |
 | Destino S3 | `raw/clima_horaria/year=/month=/day=/` | — |
 
-Lê os 197 bairros de `weather/config/bairros.json` e consulta o endpoint
-`/v1/archive` da Open-Meteo (dados ERA5 reais, granularidade horária, lag de
-~5 dias). Produz ~9 400 linhas por execução (197 bairros × 24 h × N dias).
+Consulta 5 macrorregiões estratégicas de São Carlos (**Centro, Norte, Sul, Leste, Oeste**)
+no endpoint `/v1/archive` da Open-Meteo (dados ERA5 reais, granularidade horária, lag de
+~5 dias). Otimiza a coleta reduzindo 197 chamadas redundantes para apenas 5 requisições diárias,
+evitando bloqueios de API (*rate limits*) e redundâncias.
 
 **Schema Parquet — `raw/clima_horaria/`:**
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `bairro_sk` | INT64 | FK para `dim_bairro` |
-| `osm_id` | INT64 | ID do bairro no OpenStreetMap |
+| `bairro_sk` | INT64 | Chave da Macrorregião (1..5) |
+| `osm_id` | INT64 | Identificador de referência |
 | `valid_at` | INT64 | Unix timestamp da hora medida |
 | `collected_at` | UTF8 | Timestamp UTC da coleta |
 | `requested_latitude` | DOUBLE | Latitude consultada |
@@ -194,27 +195,41 @@ docker compose -f infra/warehouse.yml up -d   # PostgreSQL na porta 5433
 ### Constelação de fatos
 
 ```
-                          dim_tempo
-                              │
-dim_setor_censitario ──► fact_posicao_veiculo ◄── dim_veiculo
-       │                      │
-   dim_bairro       dim_flags_veiculo (junk)
+                              dim_tempo
+                                  │
+dim_setor_censitario ──────► fact_posicao_veiculo ◄── dim_veiculo
+       │                          │
+   dim_bairro           dim_flags_veiculo (junk)
        │
-       │                 fact_viagem ◄── dim_veiculo
-       │                      │
-       │                  dim_tempo
+dim_regiao_clima ──────────► fact_posicao_veiculo
+       │
+       │                     fact_viagem ◄── dim_veiculo
+       │                          │
+       │                      dim_tempo
        │
 dim_parada ──► dim_parada_rota ◄── dim_rota ◄── dim_forma
                                        │
                                    dim_horario
 
-dim_bairro ──► fact_clima_horario ◄── dim_tempo
+dim_regiao_clima ──► fact_clima_horario ◄── dim_tempo
 ```
 
-Os fatos `fact_posicao_veiculo` e `fact_clima_horario` compartilham `dim_bairro`
-e `dim_tempo`, habilitando consultas **drill-across** entre mobilidade e clima.
-O fato `fact_posicao_veiculo` conecta-se a `dim_setor_censitario` (IBGE Censo 2022),
-que por sua vez se agrega hierarquicamente em `dim_bairro`.
+Os fatos `fact_posicao_veiculo` e `fact_clima_horario` compartilham `dim_regiao_clima` (5 macrorregiões: Centro, Norte, Sul, Leste, Oeste)
+e `dim_tempo`, habilitando consultas **drill-across** instantâneas entre mobilidade e clima.
+O fato `fact_posicao_veiculo` conecta-se também a `dim_setor_censitario` (IBGE Censo 2022) e `dim_bairro`.
+
+---
+
+### Dimensões
+
+**`dim_regiao_clima`** — 5 Macrorregiões de São Carlos
+
+| Coluna | Descrição |
+|---|---|
+| `regiao_sk` | Chave substituta (1=Centro, 2=Norte, 3=Sul, 4=Leste, 5=Oeste) |
+| `nome_regiao` | Centro / Norte / Sul / Leste / Oeste |
+| `descricao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
+| `latitude` / `longitude` | Coordenadas centrais da região de medição |
 
 ---
 
