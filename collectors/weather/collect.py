@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Coletor de Clima Histórico Real (Open-Meteo ERA5) para São Carlos, SP.
-Coleta dados para 5 macrorregiões estratégicas: Centro, Norte, Sul, Leste, Oeste.
+Coletor de Clima Atual (Open-Meteo) para São Carlos, SP.
+Coleta condições em tempo real a cada 15 minutos para 5 macrorregiões estratégicas.
 """
 
 import datetime
@@ -26,13 +26,12 @@ S3_BUCKET = os.environ.get("S3_BUCKET", "olap")
 S3_REGION = os.environ.get("S3_REGION", "us-east-1")
 AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "admin_access_key")
 AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "admin_secret_key")
-LOOKBACK_DAYS = int(os.environ.get("WEATHER_LOOKBACK_DAYS", "7"))
 
 CAMINHO_CONFIG = Path("/app/data/bairros.json")
 if not CAMINHO_CONFIG.exists():
     CAMINHO_CONFIG = Path(__file__).parent / "config" / "bairros.json"
 
-VARIAVEIS_HORARIAS = (
+VARIAVEIS_ATUAIS = (
     "temperature_2m,relative_humidity_2m,apparent_temperature,"
     "precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m"
 )
@@ -65,20 +64,18 @@ def obter_cliente_s3():
     )
 
 
-def consultar_regiao(regiao: dict, data_inicio: str, data_fim: str) -> dict:
+def consultar_regiao(regiao: dict) -> dict:
     parametros = {
         "latitude":   regiao["latitude"],
         "longitude":  regiao["longitude"],
-        "start_date": data_inicio,
-        "end_date":   data_fim,
         "timezone":   "America/Sao_Paulo",
         "timeformat": "unixtime",
-        "hourly":     VARIAVEIS_HORARIAS,
+        "current":    VARIAVEIS_ATUAIS,
     }
     for tentativa in range(3):
         try:
             resp = requests.get(
-                "https://archive-api.open-meteo.com/v1/archive",
+                "https://api.open-meteo.com/v1/forecast",
                 params=parametros,
                 timeout=30,
             )
@@ -88,8 +85,8 @@ def consultar_regiao(regiao: dict, data_inicio: str, data_fim: str) -> dict:
                 continue
             resp.raise_for_status()
             dados = resp.json()
-            if "hourly" not in dados:
-                raise ValueError(f"Sem campo 'hourly' na resposta da API: {dados}")
+            if "current" not in dados:
+                raise ValueError(f"Sem campo 'current' na resposta da API: {dados}")
             return dados
         except Exception as exc:
             if tentativa == 2:
@@ -101,46 +98,36 @@ def coletar():
     with open(CAMINHO_CONFIG, encoding="utf-8") as f:
         regioes = json.load(f)
 
-    hoje = datetime.date.today()
-    data_fim = (hoje - datetime.timedelta(days=1)).isoformat()
-    data_inicio = (hoje - datetime.timedelta(days=LOOKBACK_DAYS)).isoformat()
     coletado_em = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-    log.info(
-        "Iniciando coleta de clima (%s -> %s) para %d regiões estratégicas de São Carlos",
-        data_inicio,
-        data_fim,
-        len(regioes),
-    )
+    log.info("Coletando clima atual para %d regiões estratégicas de São Carlos", len(regioes))
 
     colunas: dict[str, list] = {f.name: [] for f in SCHEMA}
 
     for regiao in regioes:
         nome_regiao = regiao.get("nome", f"Região {regiao.get('regiao_sk')}")
-        log.info("  Coletando região: %s (lat=%s, lon=%s)", nome_regiao, regiao["latitude"], regiao["longitude"])
         time.sleep(0.5)
 
         try:
-            dados = consultar_regiao(regiao, data_inicio, data_fim)
-            h = dados["hourly"]
+            dados = consultar_regiao(regiao)
+            c = dados["current"]
             regiao_id = int(regiao["regiao_sk"])
 
-            for j, t in enumerate(h["time"]):
-                colunas["regiao_sk"].append(regiao_id)
-                colunas["valid_at"].append(int(t))
-                colunas["collected_at"].append(coletado_em)
-                colunas["requested_latitude"].append(float(regiao["latitude"]))
-                colunas["requested_longitude"].append(float(regiao["longitude"]))
-                colunas["temperature_2m"].append(h["temperature_2m"][j])
-                colunas["relative_humidity_2m"].append(h["relative_humidity_2m"][j])
-                colunas["apparent_temperature"].append(h["apparent_temperature"][j])
-                colunas["precipitation"].append(h["precipitation"][j])
-                colunas["rain"].append(h["rain"][j])
-                colunas["weather_code"].append(
-                    int(h["weather_code"][j]) if h["weather_code"][j] is not None else None
-                )
-                colunas["wind_speed_10m"].append(h["wind_speed_10m"][j])
-                colunas["wind_direction_10m"].append(h["wind_direction_10m"][j])
+            colunas["regiao_sk"].append(regiao_id)
+            colunas["valid_at"].append(int(c["time"]))
+            colunas["collected_at"].append(coletado_em)
+            colunas["requested_latitude"].append(float(regiao["latitude"]))
+            colunas["requested_longitude"].append(float(regiao["longitude"]))
+            colunas["temperature_2m"].append(c["temperature_2m"])
+            colunas["relative_humidity_2m"].append(float(c["relative_humidity_2m"]))
+            colunas["apparent_temperature"].append(c["apparent_temperature"])
+            colunas["precipitation"].append(c["precipitation"])
+            colunas["rain"].append(c["rain"])
+            colunas["weather_code"].append(int(c["weather_code"]) if c["weather_code"] is not None else None)
+            colunas["wind_speed_10m"].append(c["wind_speed_10m"])
+            colunas["wind_direction_10m"].append(float(c["wind_direction_10m"]))
+
+            log.info("  %s: %.1f°C, chuva=%.1fmm, wmo=%s", nome_regiao, c["temperature_2m"], c["rain"], c["weather_code"])
         except Exception as exc:
             log.warning("Falha ao coletar região %s: %s", nome_regiao, exc)
 
@@ -173,7 +160,7 @@ def coletar():
         Body=buffer.getvalue(),
         ContentType="application/vnd.apache.parquet",
     )
-    log.info("Sucesso! %s registros gravados -> s3://%s/%s", f"{total:,}", S3_BUCKET, chave_s3)
+    log.info("Sucesso! %d registros gravados -> s3://%s/%s", total, S3_BUCKET, chave_s3)
 
 
 if __name__ == "__main__":
@@ -182,5 +169,5 @@ if __name__ == "__main__":
             coletar()
         except Exception as exc:
             log.error("Erro na coleta de clima: %s", exc)
-        log.info("Próxima coleta agendada em 24h")
-        time.sleep(86400)
+        log.info("Próxima coleta em 15 minutos")
+        time.sleep(900)
