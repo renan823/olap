@@ -29,6 +29,17 @@ services:
             - s3mock_data:/s3-data
         restart: unless-stopped
 
+    discovery:
+        build: ./discovery
+        container_name: trip_discovery
+        networks:
+            - datalake-net
+        volumes:
+            - ./vehicles/config:/app/data
+        environment:
+            TIMETABLE_INTERVAL: "${TIMETABLE_INTERVAL:-3600}"
+        restart: unless-stopped
+
     redpanda-vehicles:
         image: redpandadata/connect:latest
         container_name: redpanda_vehicles_worker
@@ -36,6 +47,7 @@ services:
             - datalake-net
         depends_on:
             - s3-storage
+            - discovery
         volumes:
             - ./vehicles/pipeline.yaml:/connect.yaml:ro
             - ./vehicles/config:/app/data:ro

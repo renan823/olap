@@ -1,13 +1,12 @@
 input:
     generate:
         interval: "${COLLECT_INTERVAL:1m}"
-        # Lê a lista de alvos gerada pelo StopsWorker no caminho montado do container
         mapping: 'root = file("/app/data/targets.json").parse_json()'
 
 rate_limit_resources:
     - label: mobilibus
       local:
-          count: 5
+          count: 10
           interval: 1s
 
 pipeline:
