@@ -1,0 +1,763 @@
+import marimo
+
+__generated_with = "0.25.2"
+app = marimo.App(width="full", app_title="OLAP — Mobilidade Urbana em São Carlos")
+
+
+@app.cell
+def _():
+    import sys
+    from pathlib import Path
+
+    import altair as alt
+    import marimo as mo
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import dw
+
+    _ = alt.data_transformers.disable_max_rows()
+    return alt, dw, mo
+
+
+@app.cell
+def _(dw, mo):
+    with mo.status.spinner("Conectando ao data warehouse..."):
+        con, fonte = dw.conectar()
+        disponiveis = dw.tabelas_disponiveis(con)
+
+    def consulta(sql: str):
+        return con.execute(sql).df()
+
+    tem_rotas = "dim_rota" in disponiveis
+    tem_setores = "dim_setor_censitario" in disponiveis
+    return consulta, disponiveis, fonte, tem_rotas, tem_setores
+
+
+@app.cell(hide_code=True)
+def _(dw, disponiveis, fonte, mo):
+    _tipo = "warn" if fonte.startswith("Dados de exemplo") else "success"
+    _opc = [t for t in dw.OPCIONAIS if t not in disponiveis]
+    _aviso = f" Dimensões opcionais ausentes (gerar com `tools/bus` + `make etl`): {', '.join(_opc)}." if _opc else ""
+    mo.vstack([
+        mo.md(
+            "# Mobilidade Urbana em São Carlos — Dashboard OLAP\n"
+            "Constelação de fatos do `etl/build.py`: **fact_posicao_veiculo**, **fact_viagem** e "
+            "**fact_clima_horario**. Hierarquia geográfica: setor censitário → bairro → região climática."
+        ),
+        mo.callout(mo.md(f"**Fonte dos dados:** {fonte}.{_aviso}"), kind=_tipo),
+    ])
+    return
+
+
+@app.cell
+def _(consulta, tem_rotas):
+    datas_disponiveis = consulta(
+        "SELECT DISTINCT data_completa::DATE AS data, eh_fim_semana FROM dim_tempo "
+        "WHERE tempo_sk // 10000 IN (SELECT DISTINCT tempo_sk // 10000 FROM fact_posicao_veiculo "
+        "UNION SELECT DISTINCT tempo_sk // 10000 FROM fact_clima_horario) ORDER BY 1"
+    )
+    datas_disponiveis["data"] = datas_disponiveis["data"].dt.date
+    opcoes_regioes = consulta("SELECT regiao_sk, nome_regiao FROM dim_regiao_clima ORDER BY regiao_sk")
+    opcoes_rotas = consulta(
+        "SELECT id_rota, ANY_VALUE(rota || ' — ' || COALESCE(nome_rota, '')) AS rotulo "
+        "FROM vw_rota_viagem GROUP BY 1 ORDER BY 2"
+    ) if tem_rotas else None
+    return datas_disponiveis, opcoes_regioes, opcoes_rotas
+
+
+@app.cell
+def _(datas_disponiveis, mo, opcoes_regioes, opcoes_rotas):
+    _ini, _fim = datas_disponiveis["data"].min(), datas_disponiveis["data"].max()
+    filtro_datas = mo.ui.date_range(start=_ini, stop=_fim, value=(_ini, _fim), label="Período")
+    filtro_tipo_dia = mo.ui.dropdown(
+        options=["Todos", "Dias úteis", "Fins de semana"], value="Todos", label="Tipo de dia"
+    )
+    filtro_regioes = mo.ui.multiselect(
+        options=dict(zip(opcoes_regioes["nome_regiao"], opcoes_regioes["regiao_sk"].astype(int))),
+        label="Regiões climáticas (vazio = todas)",
+    )
+    filtro_rotas = mo.ui.multiselect(
+        options=dict(zip(opcoes_rotas["rotulo"], opcoes_rotas["id_rota"])) if opcoes_rotas is not None else {},
+        label="Rotas (vazio = todas)",
+    )
+    mo.hstack(
+        [filtro_datas, filtro_tipo_dia, filtro_regioes] + ([filtro_rotas] if opcoes_rotas is not None else []),
+        justify="start", gap=2,
+    )
+    return filtro_datas, filtro_regioes, filtro_rotas, filtro_tipo_dia
+
+
+@app.cell
+def _(datas_disponiveis, filtro_datas, filtro_regioes, filtro_rotas, filtro_tipo_dia):
+    _ini, _fim = filtro_datas.value
+    _d = datas_disponiveis[(datas_disponiveis["data"] >= _ini) & (datas_disponiveis["data"] <= _fim)]
+    if filtro_tipo_dia.value != "Todos":
+        _d = _d[_d["eh_fim_semana"] == (filtro_tipo_dia.value == "Fins de semana")]
+    dias_filtro = ", ".join(_d["data"].map(lambda d: d.strftime("%Y%m%d")))
+    _tempo = f"f.tempo_sk // 10000 IN ({dias_filtro})" if dias_filtro else "FALSE"
+    _regioes = ", ".join(str(r) for r in filtro_regioes.value)
+    _rotas = ", ".join(f"'{r}'" for r in filtro_rotas.value)
+    filtro_rota_id = f"CAST(id_rota AS VARCHAR) IN ({_rotas})" if _rotas else "TRUE"
+
+    def _cond(prefixo: str) -> tuple[str, str]:
+        regiao = f"{prefixo}regiao_sk IN ({_regioes})" if _regioes else "TRUE"
+        rota = (
+            f"CAST({prefixo}id_viagem AS VARCHAR) IN (SELECT id_viagem FROM vw_rota_viagem WHERE id_rota IN ({_rotas}))"
+            if _rotas else "TRUE"
+        )
+        return regiao, rota
+
+    _regiao_f, _rota_f = _cond("f.")
+    _regiao_c, _rota_c = _cond("")
+    # posição: tempo + região + rota | clima: tempo + região | viagem: tempo + região/rota da 1ª captura
+    filtro_posicao = f"{_tempo} AND {_regiao_f} AND {_rota_f}"
+    filtro_clima = f"{_tempo} AND {_regiao_f}"
+    filtro_viagem = (
+        f"{_tempo} AND f.viagem_sk IN (SELECT viagem_sk FROM vw_viagem_contexto WHERE {_regiao_c} AND {_rota_c})"
+    )
+    return dias_filtro, filtro_clima, filtro_posicao, filtro_rota_id, filtro_viagem
+
+
+@app.cell
+def _(alt):
+    ordem_categorias = ["No horário", "Atraso leve", "Atraso moderado", "Atraso severo"]
+    escala_categorias = alt.Scale(domain=ordem_categorias, range=["#2a9d8f", "#e9c46a", "#f4a261", "#e76f51"])
+    ordem_semana = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"]
+    ordem_cardinal = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]
+    escala_regioes = alt.Scale(
+        domain=["Centro", "Norte", "Sul", "Leste", "Oeste"],
+        range=["#e63946", "#457b9d", "#2a9d8f", "#f4a261", "#8d5fd3"],
+    )
+    return escala_categorias, escala_regioes, ordem_cardinal, ordem_categorias, ordem_semana
+
+
+@app.cell(hide_code=True)
+def _(consulta, filtro_clima, filtro_posicao, filtro_viagem, mo):
+    _pos = consulta(f"""
+        SELECT COUNT(*) AS capturas, COUNT(DISTINCT f.veiculo_sk) AS veiculos,
+               COUNT(DISTINCT f.id_viagem) AS itinerarios,
+               AVG(f.atraso_seg) / 60.0 AS atraso_medio,
+               AVG(CASE WHEN fl.categoria_atraso = 'No horário' THEN 1 ELSE 0 END) AS pct_horario
+        FROM fact_posicao_veiculo f JOIN dim_flags_veiculo fl USING (flags_sk)
+        WHERE {filtro_posicao}
+    """)
+    _via = consulta(f"""
+        SELECT COUNT(*) AS viagens, AVG(atraso_final_seg) / 60.0 AS atraso_final
+        FROM fact_viagem f WHERE {filtro_viagem}
+    """)
+    _clima = consulta(f"""
+        SELECT AVG(temperatura_2m) AS temp, SUM(precipitacao_mm) / NULLIF(COUNT(DISTINCT regiao_sk), 0) AS chuva
+        FROM vw_clima_hora f WHERE {filtro_clima}
+    """)
+
+    def _num(v, fmt="{:,.0f}"):
+        return "—" if v is None or v != v else fmt.format(v).replace(",", ".")
+
+    mo.hstack([
+        mo.stat(_num(_pos["capturas"][0]), label="Capturas de posição", bordered=True),
+        mo.stat(_num(_pos["veiculos"][0]), label="Veículos", caption=f"{_num(_pos['itinerarios'][0])} itinerários (trip_id)", bordered=True),
+        mo.stat(_num(_via["viagens"][0]), label="Viagens", caption=f"atraso final médio {_num(_via['atraso_final'][0], '{:.1f}')} min", bordered=True),
+        mo.stat(_num(_pos["atraso_medio"][0], "{:.2f} min"), label="Atraso médio", bordered=True),
+        mo.stat(_num(100 * _pos["pct_horario"][0], "{:.1f}%"), label="Capturas no horário", caption="atraso ≤ 1 min", bordered=True),
+        mo.stat(_num(_clima["temp"][0], "{:.1f} °C"), label="Temperatura média", caption=f"{_num(_clima['chuva'][0], '{:.1f}')} mm de chuva/região", bordered=True),
+    ], widths="equal", gap=1)
+    return
+
+
+@app.cell
+def _(alt, consulta, filtro_posicao, mo, ordem_semana):
+    _df = consulta(f"""
+        SELECT t.dia_semana_nome, t.hora, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f JOIN dim_tempo t USING (tempo_sk)
+        WHERE {filtro_posicao} GROUP BY ALL
+    """)
+    graf_atraso_heatmap = mo.md("Sem dados") if _df.empty else alt.Chart(
+        _df, title="Atraso médio (min) por hora × dia da semana"
+    ).mark_rect().encode(
+        x=alt.X("hora:O", title="Hora"),
+        y=alt.Y("dia_semana_nome:N", sort=ordem_semana, title=None),
+        color=alt.Color("atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), title="min"),
+        tooltip=["dia_semana_nome", "hora", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+    ).properties(width="container", height=260)
+    return (graf_atraso_heatmap,)
+
+
+@app.cell
+def _(alt, consulta, filtro_posicao, mo):
+    _df = consulta(f"""
+        SELECT t.bucket_15min_id, t.bucket_15min_rotulo,
+               CASE WHEN t.eh_fim_semana THEN 'Fim de semana' ELSE 'Dia útil' END AS tipo_dia,
+               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f JOIN dim_tempo t USING (tempo_sk)
+        WHERE {filtro_posicao} GROUP BY ALL ORDER BY 1
+    """)
+    graf_atraso_15min = mo.md("Sem dados") if _df.empty else alt.Chart(
+        _df, title="Atraso médio a cada 15 minutos"
+    ).mark_line().encode(
+        x=alt.X("bucket_15min_rotulo:O", title="Horário", sort=alt.SortField("bucket_15min_id"),
+                axis=alt.Axis(labelExpr="slice(datum.value, 3) == '00' ? datum.value : ''", labelAngle=0)),
+        y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
+        color=alt.Color("tipo_dia:N", title=None),
+        tooltip=["bucket_15min_rotulo", "tipo_dia", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+    ).properties(width="container", height=260)
+    return (graf_atraso_15min,)
+
+
+@app.cell
+def _(alt, consulta, escala_categorias, filtro_posicao, mo, ordem_cardinal, ordem_categorias):
+    _df = consulta(f"""
+        SELECT fl.categoria_atraso, fl.direcao_cardinal,
+               CASE WHEN fl.eh_chegando THEN 'Chegando (≥ 90%)' ELSE 'Em percurso' END AS situacao,
+               COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f JOIN dim_flags_veiculo fl USING (flags_sk)
+        WHERE {filtro_posicao} GROUP BY ALL
+    """)
+    if _df.empty:
+        graf_categoria = graf_direcao = mo.md("Sem dados")
+    else:
+        _cat = _df.groupby("categoria_atraso", as_index=False)["capturas"].sum()
+        graf_categoria = alt.Chart(_cat, title="Capturas por categoria de atraso").mark_arc(innerRadius=60).encode(
+            theta="capturas:Q",
+            color=alt.Color("categoria_atraso:N", scale=escala_categorias, sort=ordem_categorias, title="Categoria"),
+            order=alt.Order("categoria_atraso:N", sort="ascending"),
+            tooltip=["categoria_atraso", "capturas"],
+        ).properties(width="container", height=260)
+        graf_direcao = alt.Chart(_df, title="Capturas por direção e categoria (dim_flags_veiculo)").mark_bar().encode(
+            x=alt.X("direcao_cardinal:N", sort=ordem_cardinal, title="Direção", axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("sum(capturas):Q", title="Capturas", stack="normalize", axis=alt.Axis(format="%")),
+            color=alt.Color("categoria_atraso:N", scale=escala_categorias, sort=ordem_categorias, legend=None),
+            column=alt.Column("situacao:N", title=None),
+            tooltip=["direcao_cardinal", "situacao", "categoria_atraso", "sum(capturas):Q"],
+        ).properties(width=150, height=200)
+    return graf_categoria, graf_direcao
+
+
+@app.cell
+def _(alt, consulta, filtro_posicao, mo):
+    _df = consulta(f"""
+        SELECT LEAST(f.perc_percorrido // 10 * 10, 90) AS faixa_percurso, t.periodo_dia,
+               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f JOIN dim_tempo t USING (tempo_sk)
+        WHERE {filtro_posicao} GROUP BY ALL
+    """)
+    graf_atraso_percurso = mo.md("Sem dados") if _df.empty else alt.Chart(
+        _df, title="Acúmulo de atraso ao longo da viagem"
+    ).mark_line(point=True).encode(
+        x=alt.X("faixa_percurso:Q", title="% do percurso"),
+        y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
+        color=alt.Color("periodo_dia:N", sort=["Madrugada", "Manhã", "Tarde", "Noite"], title="Período"),
+        tooltip=["periodo_dia", "faixa_percurso", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+    ).properties(width="container", height=260)
+    return (graf_atraso_percurso,)
+
+
+@app.cell
+def _(alt, consulta, filtro_posicao, mo, tem_rotas):
+    if tem_rotas:
+        _df = consulta(f"""
+            SELECT COALESCE(r.rota, 'Sem rota') AS rotulo, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+            FROM fact_posicao_veiculo f
+            LEFT JOIN vw_rota_viagem r ON r.id_viagem = CAST(f.id_viagem AS VARCHAR)
+            WHERE {filtro_posicao} GROUP BY 1 ORDER BY 2 DESC LIMIT 20
+        """)
+        _titulo = "Atraso médio por rota"
+    else:
+        _df = consulta(f"""
+            SELECT 'Veículo ' || v.id_veiculo AS rotulo, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+            FROM fact_posicao_veiculo f JOIN dim_veiculo v USING (veiculo_sk)
+            WHERE {filtro_posicao} GROUP BY 1 ORDER BY 2 DESC LIMIT 20
+        """)
+        _titulo = "Veículos com maior atraso médio (top 20)"
+    graf_atraso_ranking = mo.md("Sem dados") if _df.empty else alt.Chart(_df, title=_titulo).mark_bar().encode(
+        x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
+        y=alt.Y("rotulo:N", sort="-x", title=None),
+        color=alt.Color("atraso_medio_min:Q", scale=alt.Scale(scheme="reds"), legend=None),
+        tooltip=["rotulo", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+    ).properties(width="container", height=260)
+    return (graf_atraso_ranking,)
+
+
+@app.cell
+def _(alt, consulta, filtro_posicao, mo, tem_rotas):
+    _bairros = consulta("SELECT nome, latitude, longitude FROM dim_bairro")
+    _rota = (
+        "COALESCE(r.rota, '—') AS rota FROM fact_posicao_veiculo f "
+        "LEFT JOIN vw_rota_viagem r ON r.id_viagem = CAST(f.id_viagem AS VARCHAR)"
+        if tem_rotas else "'—' AS rota FROM fact_posicao_veiculo f"
+    )
+    _df = consulta(f"""
+        SELECT ROUND(f.latitude, 5) AS latitude, ROUND(f.longitude, 5) AS longitude, ROUND(f.atraso_seg / 60.0, 1) AS atraso_min, b.nome AS bairro, v.id_veiculo, {_rota}
+        JOIN dim_bairro b USING (bairro_sk) JOIN dim_veiculo v USING (veiculo_sk)
+        WHERE {filtro_posicao}
+        USING SAMPLE 3000 ROWS (reservoir, 42)
+    """)
+    _base = alt.Chart(_bairros).mark_circle(size=25, color="#bbbbbb").encode(
+        longitude="longitude:Q", latitude="latitude:Q", tooltip=alt.Tooltip("nome:N", title="Bairro")
+    )
+    _pontos = alt.Chart(_df).mark_circle(size=12, opacity=0.6).encode(
+        longitude="longitude:Q", latitude="latitude:Q",
+        color=alt.Color("atraso_min:Q", scale=alt.Scale(scheme="redyellowgreen", reverse=True, domainMid=0), title="Atraso (min)"),
+        tooltip=["id_veiculo", "rota", "bairro", alt.Tooltip("atraso_min:Q", format=".2f")],
+    )
+    mapa_posicoes = mo.md("Sem dados") if _df.empty else (_base + _pontos).project("mercator").properties(
+        title="Posições capturadas (amostra) — cinza: centroides dos bairros", width="container", height=450
+    )
+    return (mapa_posicoes,)
+
+
+@app.cell
+def _(alt, consulta, escala_regioes, filtro_posicao, mo):
+    _df = consulta(f"""
+        SELECT r.nome_regiao, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas,
+               COUNT(DISTINCT f.bairro_sk) AS bairros, COUNT(DISTINCT f.setor_sk) AS setores
+        FROM fact_posicao_veiculo f JOIN dim_regiao_clima r USING (regiao_sk)
+        WHERE {filtro_posicao} GROUP BY 1
+    """)
+    graf_regioes = mo.md("Sem dados") if _df.empty else alt.Chart(
+        _df, title="Nível região climática: atraso médio"
+    ).mark_bar().encode(
+        x=alt.X("nome_regiao:N", title=None, sort="-y", axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
+        color=alt.Color("nome_regiao:N", scale=escala_regioes, legend=None),
+        tooltip=["nome_regiao", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas", "bairros", "setores"],
+    ).properties(width="container", height=280)
+    return (graf_regioes,)
+
+
+@app.cell
+def _(mo, opcoes_regioes):
+    regiao_detalhe = mo.ui.dropdown(
+        options={"Todas": 0, **dict(zip(opcoes_regioes["nome_regiao"], opcoes_regioes["regiao_sk"].astype(int)))},
+        value="Todas", label="Detalhar região (drill-down)",
+    )
+    return (regiao_detalhe,)
+
+
+@app.cell
+def _(alt, consulta, escala_regioes, filtro_posicao, mo, regiao_detalhe, tem_setores):
+    _cond = f" AND f.regiao_sk = {regiao_detalhe.value}" if regiao_detalhe.value else ""
+    _bairros = consulta(f"""
+        SELECT b.nome AS bairro, r.nome_regiao, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f JOIN dim_bairro b USING (bairro_sk) JOIN dim_regiao_clima r ON r.regiao_sk = f.regiao_sk
+        WHERE {filtro_posicao}{_cond} GROUP BY ALL HAVING COUNT(*) >= 30 ORDER BY 3 DESC LIMIT 20
+    """)
+    graf_bairros = mo.md("Sem dados") if _bairros.empty else alt.Chart(
+        _bairros, title="Nível bairro: maiores atrasos médios (mín. 30 capturas)"
+    ).mark_bar().encode(
+        x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
+        y=alt.Y("bairro:N", sort="-x", title=None),
+        color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
+        tooltip=["bairro", "nome_regiao", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+    ).properties(width="container", height=420)
+
+    _fundo = consulta("SELECT b.latitude, b.longitude, b.nome, r.nome_regiao FROM dim_bairro b JOIN dim_regiao_clima r USING (regiao_sk)")
+    if tem_setores:
+        _df = consulta(f"""
+            SELECT s.cd_setor, s.nome_bairro AS bairro, s.latitude_centroide AS latitude, s.longitude_centroide AS longitude,
+                   AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+            FROM fact_posicao_veiculo f JOIN dim_setor_censitario s USING (setor_sk)
+            WHERE {filtro_posicao}{_cond} GROUP BY ALL
+        """)
+        _titulo, _tooltip = "Nível setor censitário (IBGE): atraso médio", ["cd_setor", "bairro"]
+    else:
+        _df = consulta(f"""
+            SELECT b.nome AS bairro, b.latitude, b.longitude,
+                   AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+            FROM fact_posicao_veiculo f JOIN dim_bairro b USING (bairro_sk)
+            WHERE {filtro_posicao}{_cond} GROUP BY ALL
+        """)
+        _titulo, _tooltip = "Nível bairro: atraso médio (setores censitários não carregados)", ["bairro"]
+    _base = alt.Chart(_fundo).mark_circle(size=18, opacity=0.35).encode(
+        longitude="longitude:Q", latitude="latitude:Q",
+        color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
+        tooltip=[alt.Tooltip("nome:N", title="Bairro"), alt.Tooltip("nome_regiao:N", title="Região")],
+    )
+    _pontos = alt.Chart(_df).mark_square(opacity=0.85).encode(
+        longitude="longitude:Q", latitude="latitude:Q",
+        size=alt.Size("capturas:Q", scale=alt.Scale(range=[15, 250]), legend=None),
+        fill=alt.Fill("atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), title="Atraso (min)"),
+        stroke=alt.value(None),
+        tooltip=_tooltip + [alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+    )
+    mapa_setores = mo.md("Sem dados") if _df.empty else (_base + _pontos).project("mercator").properties(
+        title=_titulo, width="container", height=420
+    ).resolve_scale(color="independent")
+    return graf_bairros, mapa_setores
+
+
+@app.cell
+def _(alt, consulta, filtro_viagem, mo):
+    _df = consulta(f"""
+        SELECT f.viagem_sk, v.id_veiculo, f.horario_inicio, f.data_completa::DATE AS data, f.num_capturas,
+               f.atraso_medio_seg / 60.0 AS atraso_medio_min, f.atraso_final_seg / 60.0 AS atraso_final_min,
+               f.atraso_maximo_seg / 60.0 AS atraso_maximo_min, f.perc_fim - f.perc_inicio AS cobertura_pct,
+               t.hora, t.dia_semana_nome
+        FROM fact_viagem f JOIN dim_veiculo v USING (veiculo_sk) JOIN dim_tempo t USING (tempo_sk)
+        WHERE {filtro_viagem}
+    """)
+    viagens = _df
+    if _df.empty:
+        graf_hist_viagem = graf_dispersao_viagem = mo.md("Sem dados")
+    else:
+        _bins = (_df["atraso_medio_min"] * 4).round().div(4).value_counts().rename_axis("atraso_medio_min").reset_index(name="viagens")
+        graf_hist_viagem = alt.Chart(_bins, title="Distribuição do atraso médio por viagem").mark_bar(color="#457b9d").encode(
+            x=alt.X("atraso_medio_min:Q", title="Atraso médio da viagem (min, faixas de 15 s)"),
+            y=alt.Y("viagens:Q", title="Viagens"),
+            tooltip=["atraso_medio_min", "viagens"],
+        ).properties(width="container", height=280)
+        graf_dispersao_viagem = alt.Chart(
+            _df[["id_veiculo", "data", "horario_inicio", "num_capturas", "atraso_medio_min", "atraso_final_min", "cobertura_pct"]]
+            .sample(min(len(_df), 1500), random_state=0).round(2).astype({"data": str}),
+            title="Atraso médio × atraso final (amostra de 1.500 viagens)"
+        ).mark_circle(opacity=0.5, size=18).encode(
+            x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
+            y=alt.Y("atraso_final_min:Q", title="Atraso final (min)"),
+            color=alt.Color("cobertura_pct:Q", scale=alt.Scale(scheme="viridis"), title="% percurso coberto"),
+            tooltip=["id_veiculo", "data", "horario_inicio", "num_capturas",
+                     alt.Tooltip("atraso_medio_min:Q", format=".2f"), alt.Tooltip("atraso_final_min:Q", format=".2f")],
+        ).properties(width="container", height=280)
+    return graf_dispersao_viagem, graf_hist_viagem, viagens
+
+
+@app.cell
+def _(alt, mo, ordem_semana, viagens):
+    if viagens.empty:
+        graf_viagens_hora = tabela_veiculos = mo.md("Sem dados")
+    else:
+        _h = viagens.groupby(["dia_semana_nome", "hora"], as_index=False).agg(
+            viagens=("viagem_sk", "count"), atraso_medio_min=("atraso_medio_min", "mean")
+        )
+        graf_viagens_hora = alt.Chart(_h, title="Viagens iniciadas por hora × dia (cor = atraso médio)").mark_circle().encode(
+            x=alt.X("hora:O", title="Hora de início"),
+            y=alt.Y("dia_semana_nome:N", sort=ordem_semana, title=None),
+            size=alt.Size("viagens:Q", title="Viagens"),
+            color=alt.Color("atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), title="min"),
+            tooltip=["dia_semana_nome", "hora", "viagens", alt.Tooltip("atraso_medio_min:Q", format=".2f")],
+        ).properties(width="container", height=280)
+        _v = viagens.groupby("id_veiculo", as_index=False).agg(
+            viagens=("viagem_sk", "count"), capturas=("num_capturas", "sum"),
+            atraso_medio_min=("atraso_medio_min", "mean"), atraso_maximo_min=("atraso_maximo_min", "max"),
+            cobertura_media_pct=("cobertura_pct", "mean"),
+        ).sort_values("atraso_medio_min", ascending=False).round(2)
+        tabela_veiculos = mo.ui.table(_v, selection=None, label="Viagens por veículo (fact_viagem)")
+    return graf_viagens_hora, tabela_veiculos
+
+
+@app.cell
+def _(alt, consulta, escala_regioes, filtro_clima, mo):
+    _df = consulta(f"""
+        SELECT CAST(t.data_completa AS TIMESTAMP) + TO_HOURS(CAST(t.hora AS BIGINT)) AS momento, r.nome_regiao,
+               f.temperatura_2m, f.temperatura_aparente, f.precipitacao_mm, f.umidade_relativa_pct, f.velocidade_vento_kmh
+        FROM vw_clima_hora f JOIN dim_tempo t USING (tempo_sk) JOIN dim_regiao_clima r USING (regiao_sk)
+        WHERE {filtro_clima}
+    """)
+    _df = _df.round(1)
+    clima = _df
+    if _df.empty:
+        graf_clima_serie = mo.md("Sem dados de clima")
+    else:
+        _zoom = alt.selection_interval(encodings=["x"])
+        _cor = alt.Color("nome_regiao:N", scale=escala_regioes, title="Região")
+        _temp = alt.Chart(_df).mark_line(strokeWidth=1.3).encode(
+            x=alt.X("momento:T", title=None, scale=alt.Scale(domain=_zoom)),
+            y=alt.Y("temperatura_2m:Q", title="Temperatura (°C)", scale=alt.Scale(zero=False)),
+            color=_cor,
+            tooltip=[alt.Tooltip("momento:T", format="%d/%m %H:%M"), "nome_regiao", "temperatura_2m",
+                     "temperatura_aparente", "umidade_relativa_pct"],
+        ).properties(width="container", height=220, title="Temperatura por região (arraste no gráfico de baixo para zoom)")
+        _chuva = alt.Chart(_df).mark_bar().encode(
+            x=alt.X("momento:T", title=None),
+            y=alt.Y("sum(precipitacao_mm):Q", title="Precipitação (mm)"),
+            color=_cor,
+            tooltip=[alt.Tooltip("momento:T", format="%d/%m %H:%M"), "nome_regiao", "precipitacao_mm"],
+        ).add_params(_zoom).properties(width="container", height=120)
+        graf_clima_serie = alt.vconcat(_temp, _chuva)
+    return clima, graf_clima_serie
+
+
+@app.cell
+def _(alt, consulta, filtro_clima, mo):
+    _df = consulta(f"""
+        SELECT c.descricao AS condicao, COUNT(*) AS horas
+        FROM vw_clima_hora f JOIN dim_condicao_clima c USING (condicao_sk)
+        WHERE {filtro_clima} GROUP BY 1
+    """)
+    graf_condicoes = mo.md("Sem dados") if _df.empty else alt.Chart(
+        _df, title="Horas × região por condição climática (WMO)"
+    ).mark_bar(color="#5fa8d3").encode(
+        x=alt.X("horas:Q", title="Horas"),
+        y=alt.Y("condicao:N", sort="-x", title=None),
+        tooltip=["condicao", "horas"],
+    ).properties(width="container", height=320)
+    return (graf_condicoes,)
+
+
+@app.cell
+def _(alt, clima, consulta, escala_regioes, mo):
+    _reg = consulta("SELECT nome_regiao, descricao, latitude, longitude FROM dim_regiao_clima")
+    _fundo = consulta("SELECT b.latitude, b.longitude, b.nome, r.nome_regiao FROM dim_bairro b JOIN dim_regiao_clima r USING (regiao_sk)")
+    if clima.empty:
+        mapa_regioes = mo.md("Sem dados")
+    else:
+        _agg = clima.groupby("nome_regiao", as_index=False).agg(
+            temperatura_media=("temperatura_2m", "mean"), chuva_total_mm=("precipitacao_mm", "sum"),
+            umidade_media=("umidade_relativa_pct", "mean"), vento_medio=("velocidade_vento_kmh", "mean"),
+        ).merge(_reg, on="nome_regiao").round(1)
+        _base = alt.Chart(_fundo).mark_circle(size=30, opacity=0.4).encode(
+            longitude="longitude:Q", latitude="latitude:Q",
+            color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
+            tooltip=[alt.Tooltip("nome:N", title="Bairro"), alt.Tooltip("nome_regiao:N", title="Região")],
+        )
+        _pontos = alt.Chart(_agg).mark_circle(stroke="black", strokeWidth=1.5, opacity=0.9).encode(
+            longitude="longitude:Q", latitude="latitude:Q",
+            size=alt.Size("chuva_total_mm:Q", scale=alt.Scale(range=[200, 2500]), title="Chuva (mm)"),
+            color=alt.Color("nome_regiao:N", scale=escala_regioes, legend=None),
+            tooltip=["nome_regiao", "descricao", "temperatura_media", "chuva_total_mm", "umidade_media", "vento_medio"],
+        )
+        _rot = alt.Chart(_agg).mark_text(dy=-22, fontWeight="bold").encode(
+            longitude="longitude:Q", latitude="latitude:Q",
+            text=alt.Text("rotulo:N"),
+        ).transform_calculate(rotulo="datum.nome_regiao + ' ' + format(datum.temperatura_media, '.1f') + '°C'")
+        mapa_regioes = (_base + _pontos + _rot).project("mercator").properties(
+            title="Macrorregiões climáticas: bairros por região, chuva acumulada e temperatura média",
+            width="container", height=380,
+        )
+    return (mapa_regioes,)
+
+
+@app.cell
+def _(consulta, filtro_posicao):
+    posicao_clima = consulta(f"""
+        WITH p AS (
+            SELECT (f.tempo_sk // 100) * 100 AS tempo_hora, f.regiao_sk,
+                   SUM(f.atraso_seg) / 60.0 AS soma_atraso, COUNT(*) AS capturas
+            FROM fact_posicao_veiculo f WHERE {filtro_posicao} GROUP BY ALL
+        )
+        SELECT p.tempo_hora, p.soma_atraso, p.capturas, r.nome_regiao, t.hora,
+               c.precipitacao_mm, c.temperatura_2m, cc.descricao AS condicao,
+               CASE WHEN c.precipitacao_mm = 0 THEN '1. Sem chuva'
+                    WHEN c.precipitacao_mm < 2.5 THEN '2. Fraca (< 2,5 mm)'
+                    WHEN c.precipitacao_mm < 7.6 THEN '3. Moderada (2,5–7,6 mm)'
+                    ELSE '4. Forte (≥ 7,6 mm)' END AS faixa_chuva
+        FROM p
+        JOIN vw_clima_hora c ON c.tempo_sk = p.tempo_hora AND c.regiao_sk = p.regiao_sk
+        JOIN dim_condicao_clima cc ON cc.condicao_sk = c.condicao_sk
+        JOIN dim_regiao_clima r ON r.regiao_sk = p.regiao_sk
+        JOIN dim_tempo t ON t.tempo_sk = p.tempo_hora
+    """)
+    return (posicao_clima,)
+
+
+@app.cell
+def _(alt, mo, posicao_clima):
+    if posicao_clima.empty:
+        graf_chuva_atraso = graf_condicao_atraso = mo.md("Sem dados para cruzar posição × clima")
+    else:
+        _faixa = posicao_clima.groupby("faixa_chuva", as_index=False)[["soma_atraso", "capturas"]].sum()
+        _faixa["atraso_medio_min"] = _faixa["soma_atraso"] / _faixa["capturas"]
+        graf_chuva_atraso = alt.Chart(_faixa, title="Atraso médio por intensidade de chuva").mark_bar().encode(
+            y=alt.Y("faixa_chuva:N", title=None, sort="ascending"),
+            x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
+            color=alt.Color("faixa_chuva:N", scale=alt.Scale(scheme="blues"), legend=None),
+            tooltip=["faixa_chuva", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+        ).properties(width="container", height=300)
+        _cond = posicao_clima.groupby("condicao", as_index=False)[["soma_atraso", "capturas"]].sum()
+        _cond["atraso_medio_min"] = _cond["soma_atraso"] / _cond["capturas"]
+        graf_condicao_atraso = alt.Chart(_cond, title="Atraso médio por condição climática").mark_bar(color="#457b9d").encode(
+            x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
+            y=alt.Y("condicao:N", sort="-x", title=None),
+            tooltip=["condicao", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+        ).properties(width="container", height=300)
+    return graf_chuva_atraso, graf_condicao_atraso
+
+
+@app.cell
+def _(alt, escala_regioes, mo, posicao_clima):
+    if posicao_clima.empty:
+        graf_dispersao_clima = graf_regiao_chuva = mo.md("Sem dados")
+    else:
+        _h = posicao_clima[["nome_regiao", "hora", "precipitacao_mm", "soma_atraso", "capturas"]].copy()
+        _h["atraso_medio_min"] = (_h["soma_atraso"] / _h["capturas"]).round(2)
+        _pts = alt.Chart(_h).mark_circle(opacity=0.5).encode(
+            x=alt.X("precipitacao_mm:Q", title="Precipitação na hora (mm)"),
+            y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
+            color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
+            tooltip=["nome_regiao", "hora", alt.Tooltip("precipitacao_mm:Q", format=".1f"),
+                     alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+        )
+        graf_dispersao_clima = (_pts + _pts.transform_regression("precipitacao_mm", "atraso_medio_min").mark_line(color="#e76f51")).properties(
+            title="Cada ponto = 1 região × 1 hora (com regressão linear)", width="container", height=300
+        )
+        _r = _h.assign(chovendo=lambda d: d["precipitacao_mm"].gt(0).map({True: "Com chuva", False: "Sem chuva"}))
+        _r = _r.groupby(["nome_regiao", "chovendo"], as_index=False)[["soma_atraso", "capturas"]].sum()
+        _r["atraso_medio_min"] = _r["soma_atraso"] / _r["capturas"]
+        graf_regiao_chuva = alt.Chart(_r, title="Atraso médio por região, com e sem chuva").mark_bar().encode(
+            x=alt.X("nome_regiao:N", title=None, axis=alt.Axis(labelAngle=0)),
+            xOffset="chovendo:N",
+            y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
+            color=alt.Color("chovendo:N", scale=alt.Scale(range=["#1d3557", "#a8dadc"]), title=None),
+            tooltip=["nome_regiao", "chovendo", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+        ).properties(width="container", height=300)
+    return graf_dispersao_clima, graf_regiao_chuva
+
+
+@app.cell
+def _(alt, consulta, dias_filtro, disponiveis, filtro_posicao, filtro_rota_id, mo, tem_rotas):
+    graf_prog_obs = tabela_rotas = mo.md("")
+    if tem_rotas:
+        _rotas = consulta(f"""
+            WITH r AS (SELECT id_rota, ANY_VALUE(rota) AS rota, ANY_VALUE(nome_rota) AS nome_rota FROM vw_rota_viagem GROUP BY 1),
+            p AS (
+                SELECT rv.id_rota, COUNT(*) AS capturas, COUNT(DISTINCT f.veiculo_sk) AS veiculos,
+                       COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.tempo_sk // 10000)) AS viagens_observadas,
+                       AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+                       AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) * 100 AS pct_no_horario
+                FROM fact_posicao_veiculo f JOIN vw_rota_viagem rv ON rv.id_viagem = CAST(f.id_viagem AS VARCHAR)
+                WHERE {filtro_posicao} GROUP BY 1
+            )
+            SELECT r.rota, r.nome_rota, p.veiculos, p.viagens_observadas, p.capturas,
+                   ROUND(p.atraso_medio_min, 2) AS atraso_medio_min, ROUND(p.pct_no_horario, 1) AS pct_no_horario
+            FROM r JOIN p USING (id_rota) ORDER BY atraso_medio_min DESC
+        """)
+        tabela_rotas = mo.ui.table(_rotas, selection=None, label="Resumo por rota (fact_posicao_veiculo × dim_rota)")
+    if "dim_horario" in disponiveis and dias_filtro:
+        _df = consulta(f"""
+            WITH d AS (SELECT DISTINCT data_completa::DATE AS data, dia_semana_num FROM dim_tempo WHERE tempo_sk // 10000 IN ({dias_filtro})),
+            prog AS (
+                SELECT CAST(SUBSTR(h.horario_partida, 1, 2) AS INT) AS hora, COUNT(*) AS partidas
+                FROM dim_horario h JOIN d ON d.data BETWEEN COALESCE(h.vigente_de, DATE '1900-01-01') AND COALESCE(h.vigente_ate, DATE '2999-12-31')
+                 AND CASE d.dia_semana_num WHEN 0 THEN h.domingo WHEN 1 THEN h.segunda WHEN 2 THEN h.terca
+                     WHEN 3 THEN h.quarta WHEN 4 THEN h.quinta WHEN 5 THEN h.sexta ELSE h.sabado END
+                WHERE {filtro_rota_id.replace("id_rota", "h.id_rota")} GROUP BY 1
+            ),
+            obs AS (
+                SELECT CAST(SUBSTR(f.horario_inicio, 1, 2) AS INT) AS hora,
+                       COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.tempo_sk // 10000)) AS partidas
+                FROM fact_posicao_veiculo f WHERE {filtro_posicao} GROUP BY 1
+            )
+            SELECT hora, 'Programadas (dim_horario)' AS tipo, partidas FROM prog
+            UNION ALL SELECT hora, 'Observadas por GPS' AS tipo, partidas FROM obs
+        """)
+        graf_prog_obs = alt.Chart(_df, title="Partidas por hora: programadas × observadas").mark_line(point=True).encode(
+            x=alt.X("hora:O", title="Hora de partida"),
+            y=alt.Y("partidas:Q", title="Partidas no período"),
+            color=alt.Color("tipo:N", title=None, scale=alt.Scale(range=["#adb5bd", "#e76f51"])),
+            tooltip=["hora", "tipo", "partidas"],
+        ).properties(width="container", height=300)
+    return graf_prog_obs, tabela_rotas
+
+
+@app.cell
+def _(alt, consulta, disponiveis, filtro_rota_id, mo):
+    mapa_itinerarios = graf_tempo_acumulado = mo.md("")
+    if {"dim_parada", "dim_parada_rota", "dim_rota"} <= disponiveis:
+        _df = consulta(f"""
+            WITH viagem_ida AS (
+                SELECT id_rota, MIN(id_viagem) AS id_viagem FROM vw_rota_viagem WHERE {filtro_rota_id} GROUP BY 1
+            )
+            SELECT r.rota, pr.posicao, p.nome AS parada, p.latitude, p.longitude,
+                   SUM(pr.segundos_intervalo + pr.segundos_espera) OVER (PARTITION BY pr.id_viagem ORDER BY pr.posicao) / 60.0 AS tempo_acumulado_min
+            FROM dim_parada_rota pr
+            JOIN viagem_ida v ON v.id_viagem = CAST(pr.id_viagem AS VARCHAR)
+            JOIN vw_rota_viagem r ON r.id_viagem = v.id_viagem
+            JOIN dim_parada p ON CAST(p.id_parada AS VARCHAR) = CAST(pr.id_parada AS VARCHAR)
+        """)
+        if not _df.empty:
+            _sel = alt.selection_point(fields=["rota"], bind="legend")
+            _cor = alt.Color("rota:N", title="Rota", scale=alt.Scale(scheme="tableau20"))
+            _op = alt.condition(_sel, alt.value(1), alt.value(0.08))
+            _linhas = alt.Chart(_df).mark_line(strokeWidth=2).encode(
+                longitude="longitude:Q", latitude="latitude:Q", color=_cor, order="posicao:Q", detail="rota:N", opacity=_op
+            )
+            _paradas = alt.Chart(_df).mark_circle(size=30).encode(
+                longitude="longitude:Q", latitude="latitude:Q", color=_cor, opacity=_op,
+                tooltip=["rota", "posicao", "parada", alt.Tooltip("tempo_acumulado_min:Q", format=".0f")],
+            )
+            mapa_itinerarios = (_linhas + _paradas).add_params(_sel).project("mercator").properties(
+                title="Itinerários (sentido ida) e paradas — clique na legenda", width="container", height=420
+            )
+            graf_tempo_acumulado = alt.Chart(_df, title="Tempo previsto acumulado ao longo do itinerário").mark_line(point=True).encode(
+                x=alt.X("posicao:Q", title="Posição da parada"),
+                y=alt.Y("tempo_acumulado_min:Q", title="Tempo acumulado (min)"),
+                color=_cor, opacity=_op,
+                tooltip=["rota", "posicao", "parada", alt.Tooltip("tempo_acumulado_min:Q", format=".0f")],
+            ).add_params(_sel).properties(width="container", height=420)
+    return graf_tempo_acumulado, mapa_itinerarios
+
+
+@app.cell(hide_code=True)
+def _(
+    graf_atraso_15min,
+    graf_atraso_heatmap,
+    graf_atraso_percurso,
+    graf_atraso_ranking,
+    graf_bairros,
+    graf_categoria,
+    graf_chuva_atraso,
+    graf_clima_serie,
+    graf_condicao_atraso,
+    graf_condicoes,
+    graf_direcao,
+    graf_dispersao_clima,
+    graf_dispersao_viagem,
+    graf_hist_viagem,
+    graf_prog_obs,
+    graf_regiao_chuva,
+    graf_regioes,
+    graf_tempo_acumulado,
+    graf_viagens_hora,
+    mapa_itinerarios,
+    mapa_posicoes,
+    mapa_regioes,
+    mapa_setores,
+    mo,
+    regiao_detalhe,
+    tabela_rotas,
+    tabela_veiculos,
+    tem_rotas,
+):
+    _abas = {
+        "Posição dos veículos": mo.vstack([
+            mo.hstack([graf_atraso_heatmap, graf_atraso_15min], widths="equal"),
+            mo.hstack([graf_categoria, graf_atraso_percurso, graf_atraso_ranking], widths="equal"),
+            mo.hstack([mapa_posicoes, graf_direcao], widths=[3, 2]),
+        ]),
+        "Região → bairro → setor": mo.vstack([
+            mo.md("Roll-up / drill-down na hierarquia geográfica de **fact_posicao_veiculo**: "
+                  "`dim_regiao_clima` → `dim_bairro` → `dim_setor_censitario`."),
+            mo.hstack([graf_regioes, regiao_detalhe], widths=[3, 1], align="center"),
+            mo.hstack([graf_bairros, mapa_setores], widths="equal"),
+        ]),
+        "Viagens": mo.vstack([
+            mo.hstack([graf_hist_viagem, graf_dispersao_viagem, graf_viagens_hora], widths="equal"),
+            tabela_veiculos,
+        ]),
+        "Clima horário": mo.vstack([
+            graf_clima_serie,
+            mo.hstack([graf_condicoes, mapa_regioes], widths=[2, 3]),
+        ]),
+        "Clima × atraso": mo.vstack([
+            mo.md("Drill-across entre **fact_posicao_veiculo** e **fact_clima_horario** pelas dimensões conformadas "
+                  "`dim_tempo` (hora) e `dim_regiao_clima`."),
+            mo.hstack([graf_chuva_atraso, graf_condicao_atraso], widths="equal"),
+            mo.hstack([graf_dispersao_clima, graf_regiao_chuva], widths="equal"),
+        ]),
+    }
+    if tem_rotas:
+        _abas["Rotas e itinerários"] = mo.vstack([
+            mo.hstack([mapa_itinerarios, graf_tempo_acumulado], widths="equal"),
+            graf_prog_obs,
+            tabela_rotas,
+        ])
+    else:
+        _abas["Rotas e itinerários"] = mo.callout(
+            mo.md("`dim_rota`, `dim_horario`, `dim_parada` e `dim_parada_rota` não foram carregadas. "
+                  "Gere os Parquets com `tools/bus` (pasta `tools/bus/data/`) e rode `make etl`."),
+            kind="info",
+        )
+    mo.ui.tabs({nome: mo.lazy(conteudo, show_loading_indicator=True) for nome, conteudo in _abas.items()})
+    return
+
+
+if __name__ == "__main__":
+    app.run()
