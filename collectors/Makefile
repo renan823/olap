@@ -9,6 +9,8 @@ DUCKDB := .tools/duckdb
 # ── Stack ───────────────────────────────────────────────────────────────────
 
 up:
+	@mkdir -p data/raw/vehicles data/raw/clima_horaria
+	@chmod -R 777 data/
 	docker compose up -d
 
 down:
@@ -29,22 +31,17 @@ $(DUCKDB):
 	@rm .tools/duckdb.tar.gz
 	@echo "DuckDB instalado em $@"
 
-# Configuração S3 compartilhada
-_S3   := -cmd "INSTALL httpfs; LOAD httpfs;"
-_S3   += -cmd "SET s3_endpoint='localhost:$(S3_API_PORT)'; SET s3_use_ssl=false; SET s3_url_style='path';"
-_S3   += -cmd "SET s3_access_key_id='$(S3_ROOT_USER)'; SET s3_secret_access_key='$(S3_ROOT_PASSWORD)'; SET s3_region='$(S3_REGION)';"
-
-_VIEW_VEHICLES := -cmd "CREATE OR REPLACE VIEW vehicles AS SELECT * FROM read_parquet('s3://$(S3_BUCKET)/raw/vehicles/**/*.parquet', hive_partitioning=true);"
-_VIEW_WEATHER  := -cmd "CREATE OR REPLACE VIEW weather  AS SELECT *, to_timestamp(valid_at) AS valid_ts FROM read_parquet('s3://$(S3_BUCKET)/raw/clima_horaria/**/*.parquet', hive_partitioning=true);"
+_VIEW_VEHICLES := -cmd "CREATE OR REPLACE VIEW vehicles AS SELECT * FROM read_json('$(PWD)/data/raw/vehicles/**/*.jsonl', hive_partitioning=true);"
+_VIEW_WEATHER  := -cmd "CREATE OR REPLACE VIEW weather  AS SELECT *, to_timestamp(valid_at) AS valid_ts FROM read_parquet('$(PWD)/data/raw/clima_horaria/**/*.parquet', hive_partitioning=true);"
 
 explore: $(DUCKDB)        ## Abre REPL SQL com views prontas: vehicles, weather
 	@echo "Views disponíveis: vehicles | weather"
-	@$(DUCKDB) -no-agent $(_S3) $(_VIEW_VEHICLES) $(_VIEW_WEATHER)
+	@$(DUCKDB) -no-agent $(_VIEW_VEHICLES) $(_VIEW_WEATHER)
 
 peek-vehicles: $(DUCKDB)  ## Preview das últimas posições coletadas
-	@$(DUCKDB) -no-agent $(_S3) $(_VIEW_VEHICLES) -c \
+	@$(DUCKDB) -no-agent $(_VIEW_VEHICLES) -c \
 	  "SELECT collected_at, route_id, vehicleId, lat, lng, delay FROM vehicles ORDER BY collected_at DESC LIMIT 20;"
 
 peek-weather: $(DUCKDB)   ## Preview das últimas leituras de clima
-	@$(DUCKDB) -no-agent $(_S3) $(_VIEW_WEATHER) -c \
+	@$(DUCKDB) -no-agent $(_VIEW_WEATHER) -c \
 	  "SELECT valid_ts, regiao_sk, temperature_2m, rain, weather_code FROM weather ORDER BY valid_at DESC LIMIT 20;"

@@ -5,27 +5,20 @@ Coleta condições em tempo real a cada 15 minutos para 5 macrorregiões estrat�
 """
 
 import datetime
-import io
 import json
 import logging
 import os
 import time
 from pathlib import Path
 
-import boto3
 import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
-from botocore.config import Config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("coletor_clima")
 
-S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "http://localhost:9000")
-S3_BUCKET = os.environ.get("S3_BUCKET", "olap")
-S3_REGION = os.environ.get("S3_REGION", "us-east-1")
-AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "admin_access_key")
-AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "admin_secret_key")
+DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 
 CAMINHO_CONFIG = Path("/app/data/bairros.json")
 if not CAMINHO_CONFIG.exists():
@@ -51,17 +44,6 @@ SCHEMA = pa.schema([
     pa.field("wind_speed_10m",       pa.float64()),
     pa.field("wind_direction_10m",   pa.float64()),
 ])
-
-
-def obter_cliente_s3():
-    return boto3.client(
-        "s3",
-        endpoint_url=S3_ENDPOINT,
-        aws_access_key_id=AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=AWS_SECRET_ACCESS_KEY,
-        region_name=S3_REGION,
-        config=Config(signature_version="s3v4"),
-    )
 
 
 def consultar_regiao(regiao: dict) -> dict:
@@ -140,27 +122,24 @@ def coletar():
         {f.name: pa.array(colunas[f.name], type=f.type) for f in SCHEMA}
     )
 
-    buffer = io.BytesIO()
-    pq.write_table(tabela, buffer, compression="zstd")
-    buffer.seek(0)
-
     fuso_brt = datetime.timezone(datetime.timedelta(hours=-3))
     agora_brt = datetime.datetime.now(fuso_brt)
-    chave_s3 = (
-        f"raw/clima_horaria"
-        f"/year={agora_brt.strftime('%Y')}"
-        f"/month={agora_brt.strftime('%m')}"
-        f"/day={agora_brt.strftime('%d')}"
-        f"/clima_{time.time_ns()}.parquet"
+    caminho = (
+        DATA_DIR
+        / "raw/clima_horaria"
+        / f"year={agora_brt.strftime('%Y')}"
+        / f"month={agora_brt.strftime('%m')}"
+        / f"day={agora_brt.strftime('%d')}"
+        / "clima.parquet"
     )
+    caminho.parent.mkdir(parents=True, exist_ok=True)
 
-    obter_cliente_s3().put_object(
-        Bucket=S3_BUCKET,
-        Key=chave_s3,
-        Body=buffer.getvalue(),
-        ContentType="application/vnd.apache.parquet",
-    )
-    log.info("Sucesso! %d registros gravados -> s3://%s/%s", total, S3_BUCKET, chave_s3)
+    if caminho.exists():
+        existente = pq.read_table(caminho)
+        tabela = pa.concat_tables([existente, tabela])
+
+    pq.write_table(tabela, caminho, compression="zstd")
+    log.info("Sucesso! %d registros totais -> %s", len(tabela), caminho)
 
 
 if __name__ == "__main__":
