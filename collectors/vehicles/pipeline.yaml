@@ -42,10 +42,13 @@ pipeline:
               # 404 = viagem sem veículo em operação agora: não é erro, sem retry
               successful_on: [404]
 
-        # Descarta (sem log) as viagens sem veículos ativos
-        # Sem o else { this }, Bloblang avalia root = nothing e deleta a mensagem
+        # Descarta viagens sem veículos ativos (404) ou respostas vazias
         - mapping: |
-              root = if meta("http_status_code").string() == "404" { deleted() } else { this }
+              root = match {
+                meta("http_status_code").string() == "404" => deleted(),
+                content().length() == 0 => deleted(),
+                _ => this
+              }
 
         # Falha de uma viagem não pode contaminar o lote inteiro: loga e descarta
         - catch:

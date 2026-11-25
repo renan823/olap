@@ -43,3 +43,19 @@ services:
         environment:
             DATA_DIR: /data
         restart: unless-stopped
+
+    monitor:
+        build: ./monitor
+        container_name: coleta_monitor
+        networks:
+            - datalake-net
+        volumes:
+            - ./data:/data:ro
+            - ./vehicles/config:/app/targets:ro
+        environment:
+            TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN}"
+            TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID}"
+            DATA_DIR: /data
+            TARGETS_PATH: /app/targets/targets.json
+            CHECK_INTERVAL: "${CHECK_INTERVAL:-300}"
+        restart: unless-stopped
