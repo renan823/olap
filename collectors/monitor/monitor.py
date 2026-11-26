@@ -8,17 +8,20 @@ import os
 import time
 from pathlib import Path
 
+import docker
 import requests
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("monitor")
 
-BOT_TOKEN    = os.environ["TELEGRAM_BOT_TOKEN"]
-CHAT_ID      = os.environ["TELEGRAM_CHAT_ID"]
-DATA_DIR     = Path(os.environ.get("DATA_DIR", "/data"))
-TARGETS_PATH = Path(os.environ.get("TARGETS_PATH", "/app/targets/targets.json"))
+BOT_TOKEN       = os.environ["TELEGRAM_BOT_TOKEN"]
+CHAT_ID         = os.environ["TELEGRAM_CHAT_ID"]
+DATA_DIR        = Path(os.environ.get("DATA_DIR", "/data"))
+TARGETS_PATH    = Path(os.environ.get("TARGETS_PATH", "/app/targets/targets.json"))
+VEHICLES_CONTAINER = os.environ.get("VEHICLES_CONTAINER", "redpanda_vehicles_worker")
 CHECK_INTERVAL  = int(os.environ.get("CHECK_INTERVAL", 300))   # 5 min
 ALERT_COOLDOWN  = int(os.environ.get("ALERT_COOLDOWN", 1800))  # 30 min sem repetir
+RESTART_COOLDOWN = int(os.environ.get("RESTART_COOLDOWN", 3600))  # 1h entre restarts automáticos
 
 STATE_FILE = Path("/tmp/monitor_state.json")
 BRT = datetime.timezone(datetime.timedelta(hours=-3))
@@ -98,6 +101,25 @@ def api_has_active_vehicles():
     return False  # todas 404 — sem ônibus no momento
 
 
+def restart_vehicles(state):
+    """Reinicia o container de veículos. Respeita cooldown para não entrar em loop."""
+    last_restart = state.get("last_restart", 0)
+    if time.time() - last_restart < RESTART_COOLDOWN:
+        log.info("Restart em cooldown — último foi há %.0f min.", (time.time() - last_restart) / 60)
+        return False
+    try:
+        client = docker.from_env()
+        container = client.containers.get(VEHICLES_CONTAINER)
+        container.restart()
+        state["last_restart"] = time.time()
+        log.info("Container %s reiniciado com sucesso.", VEHICLES_CONTAINER)
+        return True
+    except Exception as exc:
+        log.error("Falha ao reiniciar container: %s", exc)
+        send(f"⚠️ Tentei reiniciar <code>{VEHICLES_CONTAINER}</code> mas falhou: {exc}")
+        return False
+
+
 def check(state):
     now = now_brt()
     ts  = time.time()
@@ -133,12 +155,15 @@ def check(state):
                         has_buses = None
 
                     if has_buses is True:
-                        # API tem ônibus mas o pipeline não está escrevendo
+                        # API tem ônibus mas o pipeline não está escrevendo — tenta restart
                         mins = CHECK_INTERVAL // 60
-                        send(
+                        restarted = restart_vehicles(state)
+                        msg = (
                             f"🚨 <b>vehicles parado</b>: API tem ônibus ativos mas nada foi gravado há ~{mins} min\n"
-                            f"Tamanho atual: {size:,} bytes — verifique o container."
+                            f"Tamanho atual: {size:,} bytes"
                         )
+                        msg += "\n🔄 Restart automático executado." if restarted else "\n⏳ Restart em cooldown — verifique manualmente."
+                        send(msg)
                         mark_alerted(state, "frozen")
                     elif has_buses is False:
                         log.info("Sem ônibus ativos no momento — silenciando alerta de frozen.")
