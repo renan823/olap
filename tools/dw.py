@@ -2,12 +2,12 @@
 Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/dashboard.py).
 
 Constelação de fatos do ETL:
-  fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_flags_veiculo, dim_setor_censitario, dim_bairro, dim_regiao_clima
+  fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_flags_veiculo, dim_setor_censitario, dim_regiao_clima
   fact_viagem          → dim_tempo, dim_veiculo (agregação de fact_posicao_veiculo)
   fact_clima_horario   → dim_tempo, dim_regiao_clima, dim_condicao_clima
 Dimensões estáticas opcionais (tools/bus): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
 
-Hierarquia geográfica: posição GPS → setor censitário → bairro → região climática.
+Hierarquia geográfica: posição GPS → setor censitário (nome_setor, IBGE) → região climática.
 fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por tempo_sk truncado na hora + regiao_sk.
 
 Fonte dos dados (variável DW_FONTE, padrão "auto"):
@@ -39,7 +39,7 @@ if not CAMINHO_BAIRROS.exists():
 CAMINHO_SETORES = DIRETORIO_BASE / "geo" / "data" / "setores_sao_carlos.parquet"
 
 OBRIGATORIAS = [
-    "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_bairro", "dim_setor_censitario",
+    "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
     "dim_flags_veiculo", "dim_condicao_clima",
     "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
 ]
@@ -160,6 +160,14 @@ def _conectar_parquet(pasta: Path) -> duckdb.DuckDBPyConnection:
 
 
 def _criar_visoes(con: duckdb.DuckDBPyConnection) -> None:
+    colunas_setor = {r[0] for r in con.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'dim_setor_censitario'"
+    ).fetchall()}
+    if "nome_setor" not in colunas_setor:
+        con.execute("ALTER TABLE dim_setor_censitario ADD COLUMN nome_setor VARCHAR")
+        distrito = "nome_distrito" if "nome_distrito" in colunas_setor else "''"
+        con.execute(f"UPDATE dim_setor_censitario SET nome_setor = {distrito} || ' · ' || RIGHT(cd_setor::VARCHAR, 6)")
+
     con.execute("""
         CREATE OR REPLACE VIEW vw_clima_hora AS
         SELECT * FROM fact_clima_horario
@@ -228,36 +236,25 @@ def _mais_proximo(lat, lon, ref_lat, ref_lon) -> np.ndarray:
     return arvore.query(np.column_stack([lat, lon * np.cos(np.radians(-22.0))]))[1]
 
 
-def _dimensoes_geo() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def _dimensoes_geo() -> tuple[pd.DataFrame, pd.DataFrame]:
     regiao = pd.DataFrame(REGIOES, columns=["regiao_sk", "nome_regiao", "descricao", "latitude", "longitude"])
-    if CAMINHO_BAIRROS.exists():
-        bairro = pd.read_parquet(CAMINHO_BAIRROS)[["bairro_sk", "nome", "tipo_osm", "latitude", "longitude", "osm_id"]]
-        bairro = bairro.dropna(subset=["latitude", "longitude"]).reset_index(drop=True)
-    else:
-        rng = np.random.default_rng(0)
-        n = 60
-        bairro = pd.DataFrame({
-            "bairro_sk": np.arange(1, n + 1), "nome": [f"Bairro {i}" for i in range(1, n + 1)],
-            "tipo_osm": "suburb", "latitude": -22.017 + rng.normal(0, 0.02, n),
-            "longitude": -47.891 + rng.normal(0, 0.02, n), "osm_id": np.arange(1, n + 1),
-        })
-    bairro["cidade"], bairro["estado"] = "São Carlos", "SP"
-    idx = _mais_proximo(bairro["latitude"].to_numpy(), bairro["longitude"].to_numpy(),
-                        regiao["latitude"].to_numpy(), regiao["longitude"].to_numpy())
-    bairro["regiao_sk"] = regiao["regiao_sk"].to_numpy()[idx]
-
     colunas_setor = [
         "setor_sk", "cd_setor", "cd_mun", "nome_municipio", "cd_dist", "nome_distrito", "cd_subdist",
-        "nome_subdist", "bairro_sk", "nome_bairro", "regiao_sk", "latitude_centroide", "longitude_centroide",
+        "nome_subdist", "nome_setor", "regiao_sk", "latitude_centroide", "longitude_centroide",
         "geometria_wkt",
     ]
     if CAMINHO_SETORES.exists():
         setor = pd.read_parquet(CAMINHO_SETORES)
-        setor = setor[setor["bairro_sk"].isin(bairro["bairro_sk"])]
-        setor = setor.merge(bairro[["bairro_sk", "regiao_sk"]], on="bairro_sk", how="left")[colunas_setor]
+        setor["nome_setor"] = setor["nome_distrito"] + " · " + setor["cd_setor"].astype(str).str[-6:]
+        idx = _mais_proximo(
+            setor["latitude_centroide"].to_numpy(), setor["longitude_centroide"].to_numpy(),
+            regiao["latitude"].to_numpy(), regiao["longitude"].to_numpy(),
+        )
+        setor["regiao_sk"] = regiao["regiao_sk"].to_numpy()[idx]
+        setor = setor[colunas_setor]
     else:
         setor = pd.DataFrame(columns=colunas_setor)
-    return regiao, bairro, setor.reset_index(drop=True)
+    return regiao, setor.reset_index(drop=True)
 
 
 def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int = 12, semente: int = 42) -> None:
@@ -290,7 +287,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
                        "eh_fim_semana", "hora", "minuto", "bucket_15min_id", "bucket_15min_rotulo", "periodo_dia"]]
 
     # --- dimensões geográficas, junk e clima --------------------------------
-    dim_regiao, dim_bairro, dim_setor = _dimensoes_geo()
+    dim_regiao, dim_setor = _dimensoes_geo()
     dim_flags = pd.DataFrame(
         [(c, h, d) for c in ["No horário", "Atraso leve", "Atraso moderado", "Atraso severo"]
          for h in [True, False] for d in ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]],
@@ -304,7 +301,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     )
 
     # --- rotas, viagens (ida/volta), paradas e horários (tools/bus) ---------
-    centro = np.array([dim_bairro["latitude"].mean(), dim_bairro["longitude"].mean()])
+    centro = np.array([dim_regiao["latitude"].mean(), dim_regiao["longitude"].mean()])
     servicos = [  # id, descrição, dias (dom..sáb), fator de intervalo
         (1, "Dias úteis", [False, True, True, True, True, True, False], 1.0),
         (2, "Sábados", [False, False, False, False, False, False, True], 1.5),
@@ -460,28 +457,24 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
         i = _mais_proximo(lat, lon, dim_setor["latitude_centroide"].to_numpy(), dim_setor["longitude_centroide"].to_numpy())
         ref = dim_setor.iloc[i]
         pos["setor_sk"] = ref["setor_sk"].to_numpy()
-        pos["bairro_sk"], pos["regiao_sk"] = ref["bairro_sk"].to_numpy(), ref["regiao_sk"].to_numpy()
-        pos["dist_setor_km"] = _haversine_km(lat, lon, ref["latitude_centroide"].to_numpy(), ref["longitude_centroide"].to_numpy())
+        pos["regiao_sk"] = ref["regiao_sk"].to_numpy()
     else:
-        i = _mais_proximo(lat, lon, dim_bairro["latitude"].to_numpy(), dim_bairro["longitude"].to_numpy())
-        ref = dim_bairro.iloc[i]
         pos["setor_sk"] = pd.array([None] * len(pos), dtype="Int64")
-        pos["bairro_sk"], pos["regiao_sk"] = ref["bairro_sk"].to_numpy(), ref["regiao_sk"].to_numpy()
-        pos["dist_setor_km"] = _haversine_km(lat, lon, ref["latitude"].to_numpy(), ref["longitude"].to_numpy())
-    pos["dist_setor_km"] = pos["dist_setor_km"].round(3)
+        i = _mais_proximo(lat, lon, dim_regiao["latitude"].to_numpy(), dim_regiao["longitude"].to_numpy())
+        pos["regiao_sk"] = dim_regiao["regiao_sk"].to_numpy()[i]
     chaves = zip(_categoria_atraso(pos["atraso_seg"].to_numpy()), pos["perc_percorrido"].to_numpy() >= 90,
                  _cardinal(pos["direcao_graus"].to_numpy()))
     pos["flags_sk"] = [flags_idx[(c, bool(h), d)] for c, h, d in chaves]
     pos["atraso_min"] = (pos["atraso_seg"] / 60).round(2)
     fact_posicao = pos[[
-        "tempo_sk", "veiculo_sk", "flags_sk", "setor_sk", "bairro_sk", "regiao_sk", "horario_inicio",
+        "tempo_sk", "veiculo_sk", "flags_sk", "setor_sk", "regiao_sk", "horario_inicio",
         "capturado_em", "latitude", "longitude", "direcao_graus", "id_viagem", "perc_percorrido",
-        "atraso_seg", "atraso_min", "dist_setor_km", "sequencia",
+        "atraso_seg", "atraso_min", "sequencia",
     ]]
 
     tabelas = {
         "dim_tempo": dim_tempo, "dim_veiculo": dim_veiculo, "dim_regiao_clima": dim_regiao,
-        "dim_bairro": dim_bairro, "dim_setor_censitario": dim_setor, "dim_flags_veiculo": dim_flags,
+        "dim_setor_censitario": dim_setor, "dim_flags_veiculo": dim_flags,
         "dim_condicao_clima": dim_cond, "dim_rota": dim_rota, "dim_horario": dim_horario,
         "dim_parada": dim_parada, "dim_parada_rota": dim_parada_rota,
         "fact_posicao_veiculo": fact_posicao, "fact_clima_horario": fact_clima,

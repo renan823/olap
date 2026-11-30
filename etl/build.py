@@ -4,12 +4,12 @@ DW OLAP — Mobilidade Urbana em São Carlos SP
 ETL: dados locais (JSONL + Parquet) + geo/ (IBGE / OSM) → PostgreSQL
 
 Constelação de Fatos:
-  1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_setor_censitario, dim_bairro, dim_regiao_clima, dim_flags_veiculo
+  1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_setor_censitario, dim_regiao_clima, dim_flags_veiculo
   2. fact_viagem          → dim_tempo, dim_veiculo  (agregação de fact_posicao_veiculo)
   3. fact_clima_horario   → dim_tempo, dim_regiao_clima, dim_condicao_clima
 
 Hierarquia Geográfica e Climática:
-  Posição GPS (lat, lon) → Setor Censitário (IBGE) → Bairro Oficial → Região Climática (5 Macrorregiões)
+  Posição GPS (lat, lon) → Setor Censitário IBGE (nome_setor) → Região Climática (5 Macrorregiões)
 
 Variáveis de ambiente (ou .env / collectors/.env):
   DATABASE_URL   postgresql://user:pass@host:5432/db
@@ -86,7 +86,6 @@ def construir() -> None:
         _dim_tempo(con)
         _dim_veiculo(con)
         _dim_regiao_clima(con)
-        _dim_bairro(con)
         _dim_setor_censitario(con)
         _dim_flags_veiculo(con)
         _dim_condicao_clima(con)
@@ -204,12 +203,7 @@ def _carregar_staging(duck: duckdb.DuckDBPyConnection, motor, data_dir: Path) ->
     clima_df.to_sql("stg_clima_horaria", motor, if_exists="replace", index=False, chunksize=10_000)
     print(f"  stg_clima_horaria              {len(clima_df):>6} linhas")
 
-    # 3. Bairros (OpenStreetMap)
-    bairro_df = pd.read_parquet(CAMINHO_BAIRROS)
-    bairro_df.to_sql("stg_bairro", motor, if_exists="replace", index=False)
-    print(f"  stg_bairro                     {len(bairro_df):>6} linhas")
-
-    # 4. Setores Censitários (IBGE Censo 2022)
+    # 3. Setores Censitários (IBGE Censo 2022)
     if CAMINHO_SETORES.exists():
         setor_df = pd.read_parquet(CAMINHO_SETORES)
         setor_df.to_sql("stg_setor_censitario", motor, if_exists="replace", index=False)
@@ -257,7 +251,7 @@ def _limpar_tabelas(con) -> None:
         "fact_clima_horario", "fact_viagem", "fact_posicao_veiculo",
         "dim_flags_veiculo", "dim_condicao_clima",
         "dim_horario", "dim_forma", "dim_shape", "dim_parada_rota", "dim_parada", "dim_rota",
-        "dim_veiculo", "dim_setor_censitario", "dim_bairro", "dim_regiao_clima", "dim_tempo",
+        "dim_veiculo", "dim_setor_censitario", "dim_regiao_clima", "dim_tempo",
         # legado de execuções anteriores
         "fact_clima_atual", "fact_clima_diario", "dim_fonte_clima",
     ]:
@@ -362,37 +356,8 @@ def _dim_regiao_clima(con) -> None:
     _registrar_linhas("dim_regiao_clima", con)
 
 
-def _dim_bairro(con) -> None:
-    """Bairros de São Carlos (OSM) vinculados à Macrorregião Climática mais próxima."""
-    con.execute(text("""
-    CREATE TABLE dim_bairro AS
-    SELECT
-        b.bairro_sk,
-        b.nome,
-        b.tipo_osm,
-        b.latitude,
-        b.longitude,
-        b.osm_id,
-        'São Carlos' AS cidade,
-        'SP'         AS estado,
-        r.regiao_sk
-    FROM stg_bairro b
-    CROSS JOIN LATERAL (
-        SELECT regiao_sk
-        FROM dim_regiao_clima rc
-        ORDER BY (power(rc.latitude - b.latitude, 2) + power(rc.longitude - b.longitude, 2)) ASC
-        LIMIT 1
-    ) r
-    WHERE b.latitude  IS NOT NULL
-      AND b.longitude IS NOT NULL
-    """))
-    con.execute(text("ALTER TABLE dim_bairro ADD PRIMARY KEY (bairro_sk)"))
-    con.execute(text("ALTER TABLE dim_bairro ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_clima(regiao_sk)"))
-    _registrar_linhas("dim_bairro", con)
-
-
 def _dim_setor_censitario(con) -> None:
-    """Setores censitários do Censo 2022 (IBGE) vinculados ao bairro e região climática."""
+    """Setores censitários do Censo 2022 (IBGE) vinculados diretamente à região climática pelo centroide."""
     if not _tabela_existe(con, "stg_setor_censitario"):
         con.execute(text("""
         CREATE TABLE dim_setor_censitario (
@@ -404,8 +369,7 @@ def _dim_setor_censitario(con) -> None:
             nome_distrito       VARCHAR(100),
             cd_subdist          VARCHAR(10),
             nome_subdist        VARCHAR(100),
-            bairro_sk           BIGINT REFERENCES dim_bairro(bairro_sk),
-            nome_bairro         VARCHAR(100),
+            nome_setor          VARCHAR(100),
             regiao_sk           BIGINT REFERENCES dim_regiao_clima(regiao_sk),
             latitude_centroide  DOUBLE PRECISION,
             longitude_centroide DOUBLE PRECISION,
@@ -426,17 +390,21 @@ def _dim_setor_censitario(con) -> None:
         s.nome_distrito,
         s.cd_subdist,
         s.nome_subdist,
-        s.bairro_sk,
-        s.nome_bairro,
-        b.regiao_sk,
+        s.nome_distrito || ' · ' || RIGHT(s.cd_setor::VARCHAR, 6) AS nome_setor,
+        r.regiao_sk,
         s.latitude_centroide,
         s.longitude_centroide,
         s.geometria_wkt
     FROM stg_setor_censitario s
-    LEFT JOIN dim_bairro b ON b.bairro_sk = s.bairro_sk
+    CROSS JOIN LATERAL (
+        SELECT regiao_sk
+        FROM dim_regiao_clima rc
+        ORDER BY (power(rc.latitude - s.latitude_centroide, 2)
+                + power(rc.longitude - s.longitude_centroide, 2)) ASC
+        LIMIT 1
+    ) r
     """))
     con.execute(text("ALTER TABLE dim_setor_censitario ADD PRIMARY KEY (setor_sk)"))
-    con.execute(text("ALTER TABLE dim_setor_censitario ADD FOREIGN KEY (bairro_sk) REFERENCES dim_bairro(bairro_sk)"))
     con.execute(text("ALTER TABLE dim_setor_censitario ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_clima(regiao_sk)"))
     _registrar_linhas("dim_setor_censitario", con)
 
@@ -572,7 +540,7 @@ def _fato_posicao_veiculo(con) -> None:
     """
     Grão: captura de posição de um veículo num instante.
     setor_sk vem pré-calculado em stg_posicao via join espacial no DuckDB (ST_Within).
-    bairro_sk e regiao_sk acessíveis via dim_setor_censitario para drill-through.
+    setor_sk vem pré-calculado em stg_posicao; regiao_sk via dim_setor_censitario.
     """
     con.execute(text("""
     CREATE TABLE fact_posicao_veiculo AS
@@ -727,7 +695,7 @@ def _fato_clima_horario(con) -> None:
 
 def _resumo(con) -> None:
     tabelas = [
-        "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_bairro", "dim_setor_censitario", "dim_flags_veiculo", "dim_condicao_clima",
+        "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario", "dim_flags_veiculo", "dim_condicao_clima",
         "dim_rota", "dim_parada", "dim_parada_rota", "dim_horario", "dim_forma",
         "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
     ]

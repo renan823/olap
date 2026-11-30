@@ -11,12 +11,13 @@ def _():
 
     import altair as alt
     import marimo as mo
+    import plotly.express as px
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import dw
 
     _ = alt.data_transformers.disable_max_rows()
-    return alt, dw, mo
+    return alt, dw, mo, px
 
 
 @app.cell
@@ -42,7 +43,7 @@ def _(dw, disponiveis, fonte, mo):
         mo.md(
             "# Mobilidade Urbana em São Carlos — Dashboard OLAP\n"
             "Constelação de fatos do `etl/build.py`: **fact_posicao_veiculo**, **fact_viagem** e "
-            "**fact_clima_horario**. Hierarquia geográfica: setor censitário → bairro → região climática."
+            "**fact_clima_horario**. Hierarquia geográfica: setor censitário → região climática."
         ),
         mo.callout(mo.md(f"**Fonte dos dados:** {fonte}.{_aviso}"), kind=_tipo),
     ])
@@ -278,30 +279,46 @@ def _(alt, consulta, filtro_posicao, mo, tem_rotas):
 
 
 @app.cell
-def _(alt, consulta, filtro_posicao, mo, tem_rotas):
-    _bairros = consulta("SELECT nome, latitude, longitude FROM dim_bairro")
+def _(consulta, filtro_posicao, mo, px, tem_rotas):
     _rota = (
         "COALESCE(r.rota, '—') AS rota FROM fact_posicao_veiculo f "
         "LEFT JOIN vw_rota_viagem r ON r.id_viagem = CAST(f.id_viagem AS VARCHAR)"
         if tem_rotas else "'—' AS rota FROM fact_posicao_veiculo f"
     )
     _df = consulta(f"""
-        SELECT ROUND(f.latitude, 5) AS latitude, ROUND(f.longitude, 5) AS longitude, ROUND(f.atraso_seg / 60.0, 1) AS atraso_min, b.nome AS bairro, v.id_veiculo, {_rota}
-        JOIN dim_bairro b USING (bairro_sk) JOIN dim_veiculo v USING (veiculo_sk)
+        SELECT ROUND(f.latitude, 5) AS latitude, ROUND(f.longitude, 5) AS longitude,
+               ROUND(f.atraso_seg / 60.0, 1) AS atraso_min,
+               COALESCE(sc.nome_setor, '—') AS localidade, v.id_veiculo, {_rota}
+        LEFT JOIN dim_setor_censitario sc ON sc.setor_sk = f.setor_sk
+        JOIN dim_veiculo v ON v.veiculo_sk = f.veiculo_sk
         WHERE {filtro_posicao}
-        USING SAMPLE 3000 ROWS (reservoir, 42)
+        USING SAMPLE 2000 ROWS (reservoir, 42)
     """)
-    _base = alt.Chart(_bairros).mark_circle(size=25, color="#bbbbbb").encode(
-        longitude="longitude:Q", latitude="latitude:Q", tooltip=alt.Tooltip("nome:N", title="Bairro")
-    )
-    _pontos = alt.Chart(_df).mark_circle(size=12, opacity=0.6).encode(
-        longitude="longitude:Q", latitude="latitude:Q",
-        color=alt.Color("atraso_min:Q", scale=alt.Scale(scheme="redyellowgreen", reverse=True, domainMid=0), title="Atraso (min)"),
-        tooltip=["id_veiculo", "rota", "bairro", alt.Tooltip("atraso_min:Q", format=".2f")],
-    )
-    mapa_posicoes = mo.md("Sem dados") if _df.empty else (_base + _pontos).project("mercator").properties(
-        title="Posições capturadas (amostra) — cinza: centroides dos bairros", width="container", height=450
-    )
+
+    if _df.empty:
+        mapa_posicoes = mo.md("Sem dados de posição para o filtro selecionado.")
+    else:
+        mapa_posicoes = px.scatter_map(
+            _df,
+            lat="latitude",
+            lon="longitude",
+            color="atraso_min",
+            color_continuous_scale=[
+                (0.0, "#2ecc71"), (0.1, "#2ecc71"),
+                (0.1, "#f1c40f"), (0.3, "#f1c40f"),
+                (0.3, "#e67e22"), (0.5, "#e67e22"),
+                (0.5, "#e74c3c"), (1.0, "#e74c3c"),
+            ],
+            range_color=[0, 10],
+            hover_data={"id_veiculo": True, "localidade": True, "atraso_min": ":.1f",
+                        "latitude": False, "longitude": False},
+            labels={"atraso_min": "Atraso (min)", "id_veiculo": "Veículo", "localidade": "Localidade"},
+            map_style="open-street-map",
+            zoom=12,
+            center={"lat": -22.0175, "lon": -47.8908},
+            height=480,
+        ).update_layout(margin={"r": 0, "t": 0, "l": 0, "b": 0},
+                        coloraxis_colorbar={"title": "Atraso (min)", "thickness": 12})
     return (mapa_posicoes,)
 
 
@@ -309,8 +326,8 @@ def _(alt, consulta, filtro_posicao, mo, tem_rotas):
 def _(alt, consulta, escala_regioes, filtro_posicao, mo):
     _df = consulta(f"""
         SELECT r.nome_regiao, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas,
-               COUNT(DISTINCT f.bairro_sk) AS bairros, COUNT(DISTINCT f.setor_sk) AS setores
-        FROM fact_posicao_veiculo f JOIN dim_regiao_clima r USING (regiao_sk)
+               COUNT(DISTINCT f.setor_sk) AS setores
+        FROM fact_posicao_veiculo f JOIN dim_regiao_clima r ON r.regiao_sk = f.regiao_sk
         WHERE {filtro_posicao} GROUP BY 1
     """)
     graf_regioes = mo.md("Sem dados") if _df.empty else alt.Chart(
@@ -319,7 +336,7 @@ def _(alt, consulta, escala_regioes, filtro_posicao, mo):
         x=alt.X("nome_regiao:N", title=None, sort="-y", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
         color=alt.Color("nome_regiao:N", scale=escala_regioes, legend=None),
-        tooltip=["nome_regiao", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas", "bairros", "setores"],
+        tooltip=["nome_regiao", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas", "setores"],
     ).properties(width="container", height=280)
     return (graf_regioes,)
 
@@ -334,55 +351,85 @@ def _(mo, opcoes_regioes):
 
 
 @app.cell
-def _(alt, consulta, escala_regioes, filtro_posicao, mo, regiao_detalhe, tem_setores):
+def _(alt, consulta, escala_regioes, filtro_posicao, mo, px, regiao_detalhe):
     _cond = f" AND f.regiao_sk = {regiao_detalhe.value}" if regiao_detalhe.value else ""
-    _bairros = consulta(f"""
-        SELECT b.nome AS bairro, r.nome_regiao, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
-        FROM fact_posicao_veiculo f JOIN dim_bairro b USING (bairro_sk) JOIN dim_regiao_clima r ON r.regiao_sk = f.regiao_sk
-        WHERE {filtro_posicao}{_cond} GROUP BY ALL HAVING COUNT(*) >= 30 ORDER BY 3 DESC LIMIT 20
+    _setores = consulta(f"""
+        SELECT s.cd_setor, COALESCE(s.nome_setor, s.cd_setor) AS localidade,
+               r.nome_regiao, ROUND(AVG(f.atraso_seg) / 60.0, 2) AS atraso_medio_min, COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f
+        JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
+        JOIN dim_regiao_clima r ON r.regiao_sk = f.regiao_sk
+        WHERE {filtro_posicao}{_cond} GROUP BY ALL HAVING COUNT(*) >= 30 ORDER BY 4 DESC LIMIT 20
     """)
-    graf_bairros = mo.md("Sem dados") if _bairros.empty else alt.Chart(
-        _bairros, title="Nível bairro: maiores atrasos médios (mín. 30 capturas)"
+    graf_setores = mo.md("Sem dados") if _setores.empty else alt.Chart(
+        _setores, title="Nível setor censitário: maiores atrasos médios (mín. 30 capturas)"
     ).mark_bar().encode(
         x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
-        y=alt.Y("bairro:N", sort="-x", title=None),
+        y=alt.Y("localidade:N", sort="-x", title=None),
         color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
-        tooltip=["bairro", "nome_regiao", alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+        tooltip=["cd_setor", "localidade", "nome_regiao",
+                 alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
     ).properties(width="container", height=420)
 
-    _fundo = consulta("SELECT b.latitude, b.longitude, b.nome, r.nome_regiao FROM dim_bairro b JOIN dim_regiao_clima r USING (regiao_sk)")
-    if tem_setores:
-        _df = consulta(f"""
-            SELECT s.cd_setor, s.nome_bairro AS bairro, s.latitude_centroide AS latitude, s.longitude_centroide AS longitude,
-                   AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
-            FROM fact_posicao_veiculo f JOIN dim_setor_censitario s USING (setor_sk)
-            WHERE {filtro_posicao}{_cond} GROUP BY ALL
-        """)
-        _titulo, _tooltip = "Nível setor censitário (IBGE): atraso médio", ["cd_setor", "bairro"]
-    else:
-        _df = consulta(f"""
-            SELECT b.nome AS bairro, b.latitude, b.longitude,
-                   AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
-            FROM fact_posicao_veiculo f JOIN dim_bairro b USING (bairro_sk)
-            WHERE {filtro_posicao}{_cond} GROUP BY ALL
-        """)
-        _titulo, _tooltip = "Nível bairro: atraso médio (setores censitários não carregados)", ["bairro"]
-    _base = alt.Chart(_fundo).mark_circle(size=18, opacity=0.35).encode(
-        longitude="longitude:Q", latitude="latitude:Q",
-        color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
-        tooltip=[alt.Tooltip("nome:N", title="Bairro"), alt.Tooltip("nome_regiao:N", title="Região")],
+    import json as _json
+    from shapely import wkt as _wkt, make_valid as _make_valid, to_geojson as _to_geojson
+    import pandas as _pd_geo
+
+    _todos = consulta(f"""
+        SELECT s.setor_sk, s.cd_setor,
+               COALESCE(s.nome_setor, s.cd_setor) AS localidade,
+               r.nome_regiao,
+               COALESCE(ROUND(dados.atraso_medio_min, 2), 0.0) AS atraso_medio_min,
+               COALESCE(dados.capturas, 0) AS capturas
+        FROM dim_setor_censitario s
+        JOIN dim_regiao_clima r ON r.regiao_sk = s.regiao_sk
+        LEFT JOIN (
+            SELECT f.setor_sk,
+                   AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+                   COUNT(*) AS capturas
+            FROM fact_posicao_veiculo f
+            WHERE {filtro_posicao}{_cond}
+            GROUP BY f.setor_sk
+        ) dados ON dados.setor_sk = s.setor_sk
+    """)
+    _todos["atraso_txt"] = _todos.apply(
+        lambda r: f"{r['atraso_medio_min']:.2f} min" if r["capturas"] > 0 else "sem dados no período",
+        axis=1,
     )
-    _pontos = alt.Chart(_df).mark_square(opacity=0.85).encode(
-        longitude="longitude:Q", latitude="latitude:Q",
-        size=alt.Size("capturas:Q", scale=alt.Scale(range=[15, 250]), legend=None),
-        fill=alt.Fill("atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), title="Atraso (min)"),
-        stroke=alt.value(None),
-        tooltip=_tooltip + [alt.Tooltip("atraso_medio_min:Q", format=".2f"), "capturas"],
+
+    _parquet_geo = _pd_geo.read_parquet(dw.CAMINHO_SETORES, columns=["setor_sk", "geometria_wkt"])
+    _features = []
+    for _, _gr in _parquet_geo.iterrows():
+        try:
+            _g = _wkt.loads(_gr["geometria_wkt"])
+            if not _g.is_valid:
+                _g = _make_valid(_g)
+            _features.append({"type": "Feature", "id": str(_gr["setor_sk"]),
+                               "geometry": _json.loads(_to_geojson(_g)), "properties": {}})
+        except Exception:
+            pass
+    _geojson = {"type": "FeatureCollection", "features": _features}
+
+    _df_map = _todos[_todos["setor_sk"].astype(str).isin({f["id"] for f in _features})].copy()
+    _df_map["setor_id"] = _df_map["setor_sk"].astype(str)
+
+    mapa_setores = px.choropleth_map(
+        _df_map,
+        geojson=_geojson,
+        locations="setor_id",
+        color="nome_regiao",
+        hover_data={"cd_setor": True, "localidade": True, "nome_regiao": True,
+                    "atraso_txt": True, "capturas": True, "setor_id": False},
+        labels={"nome_regiao": "Região", "atraso_txt": "Atraso médio", "capturas": "Capturas"},
+        map_style="open-street-map",
+        zoom=10, center={"lat": -22.0175, "lon": -47.8908},
+        height=480,
+        opacity=0.55,
+    ).update_layout(
+        margin={"r": 0, "t": 0, "l": 0, "b": 0},
+        legend={"title": "Região", "bgcolor": "rgba(255,255,255,0.85)"},
     )
-    mapa_setores = mo.md("Sem dados") if _df.empty else (_base + _pontos).project("mercator").properties(
-        title=_titulo, width="container", height=420
-    ).resolve_scale(color="independent")
-    return graf_bairros, mapa_setores
+    return graf_setores, mapa_setores
 
 
 @app.cell
@@ -407,7 +454,7 @@ def _(alt, consulta, filtro_viagem, mo):
         ).properties(width="container", height=280)
         graf_dispersao_viagem = alt.Chart(
             _df[["id_veiculo", "data", "horario_inicio", "num_capturas", "atraso_medio_min", "atraso_final_min", "cobertura_pct"]]
-            .sample(min(len(_df), 1500), random_state=0).round(2).astype({"data": str}),
+            .sample(min(len(_df), 1500), random_state=0).astype({"data": str, "horario_inicio": str}).round({"atraso_medio_min": 2, "atraso_final_min": 2, "cobertura_pct": 2}),
             title="Atraso médio × atraso final (amostra de 1.500 viagens)"
         ).mark_circle(opacity=0.5, size=18).encode(
             x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
@@ -451,7 +498,8 @@ def _(alt, consulta, escala_regioes, filtro_clima, mo):
         FROM vw_clima_hora f JOIN dim_tempo t USING (tempo_sk) JOIN dim_regiao_clima r USING (regiao_sk)
         WHERE {filtro_clima}
     """)
-    _df = _df.round(1)
+    _num = _df.select_dtypes(include="number").columns
+    _df[_num] = _df[_num].round(1)
     clima = _df
     if _df.empty:
         graf_clima_serie = mo.md("Sem dados de clima")
@@ -493,34 +541,59 @@ def _(alt, consulta, filtro_clima, mo):
 
 
 @app.cell
-def _(alt, clima, consulta, escala_regioes, mo):
+def _(clima, consulta, mo, px):
     _reg = consulta("SELECT nome_regiao, descricao, latitude, longitude FROM dim_regiao_clima")
-    _fundo = consulta("SELECT b.latitude, b.longitude, b.nome, r.nome_regiao FROM dim_bairro b JOIN dim_regiao_clima r USING (regiao_sk)")
+    _setores_fundo = consulta("""
+        SELECT s.latitude_centroide AS latitude, s.longitude_centroide AS longitude,
+               COALESCE(s.nome_setor, s.cd_setor) AS localidade, r.nome_regiao
+        FROM dim_setor_censitario s JOIN dim_regiao_clima r USING (regiao_sk)
+    """)
     if clima.empty:
         mapa_regioes = mo.md("Sem dados")
     else:
+        import plotly.graph_objects as _go
         _agg = clima.groupby("nome_regiao", as_index=False).agg(
             temperatura_media=("temperatura_2m", "mean"), chuva_total_mm=("precipitacao_mm", "sum"),
             umidade_media=("umidade_relativa_pct", "mean"), vento_medio=("velocidade_vento_kmh", "mean"),
         ).merge(_reg, on="nome_regiao").round(1)
-        _base = alt.Chart(_fundo).mark_circle(size=30, opacity=0.4).encode(
-            longitude="longitude:Q", latitude="latitude:Q",
-            color=alt.Color("nome_regiao:N", scale=escala_regioes, title="Região"),
-            tooltip=[alt.Tooltip("nome:N", title="Bairro"), alt.Tooltip("nome_regiao:N", title="Região")],
+
+        _fig = px.scatter_map(
+            _setores_fundo,
+            lat="latitude", lon="longitude",
+            color="nome_regiao",
+            hover_data={"localidade": True, "nome_regiao": True, "latitude": False, "longitude": False},
+            labels={"nome_regiao": "Região"},
+            map_style="open-street-map",
+            zoom=11, center={"lat": -22.0175, "lon": -47.8908},
+            height=380,
+            opacity=0.3,
         )
-        _pontos = alt.Chart(_agg).mark_circle(stroke="black", strokeWidth=1.5, opacity=0.9).encode(
-            longitude="longitude:Q", latitude="latitude:Q",
-            size=alt.Size("chuva_total_mm:Q", scale=alt.Scale(range=[200, 2500]), title="Chuva (mm)"),
-            color=alt.Color("nome_regiao:N", scale=escala_regioes, legend=None),
-            tooltip=["nome_regiao", "descricao", "temperatura_media", "chuva_total_mm", "umidade_media", "vento_medio"],
-        )
-        _rot = alt.Chart(_agg).mark_text(dy=-22, fontWeight="bold").encode(
-            longitude="longitude:Q", latitude="latitude:Q",
-            text=alt.Text("rotulo:N"),
-        ).transform_calculate(rotulo="datum.nome_regiao + ' ' + format(datum.temperatura_media, '.1f') + '°C'")
-        mapa_regioes = (_base + _pontos + _rot).project("mercator").properties(
-            title="Macrorregiões climáticas: bairros por região, chuva acumulada e temperatura média",
-            width="container", height=380,
+        _fig.update_traces(marker_size=5)
+        _fig.add_trace(_go.Scattermap(
+            lat=_agg["latitude"], lon=_agg["longitude"],
+            mode="markers+text",
+            marker=dict(
+                size=_agg["chuva_total_mm"].clip(lower=5).apply(lambda x: min(50, 10 + x * 0.3)),
+                color=_agg["temperatura_media"],
+                colorscale="RdBu",
+                colorbar=dict(title="Temp (°C)", thickness=12, x=1.0),
+                opacity=0.9,
+                showscale=True,
+            ),
+            text=_agg.apply(lambda r: f"{r['nome_regiao']}<br>{r['temperatura_media']:.1f}°C", axis=1),
+            textposition="top center",
+            customdata=_agg[["descricao", "chuva_total_mm", "umidade_media", "vento_medio"]].values,
+            hovertemplate=(
+                "<b>%{text}</b><br>%{customdata[0]}<br>"
+                "Chuva: %{customdata[1]:.1f} mm<br>"
+                "Umidade: %{customdata[2]:.0f}%<br>"
+                "Vento: %{customdata[3]:.1f} km/h<extra></extra>"
+            ),
+            showlegend=False, name="",
+        ))
+        mapa_regioes = _fig.update_layout(
+            margin={"r": 0, "t": 0, "l": 0, "b": 0},
+            legend={"title": "Região", "bgcolor": "rgba(255,255,255,0.8)"},
         )
     return (mapa_regioes,)
 
@@ -691,7 +764,7 @@ def _(
     graf_atraso_heatmap,
     graf_atraso_percurso,
     graf_atraso_ranking,
-    graf_bairros,
+    graf_setores,
     graf_categoria,
     graf_chuva_atraso,
     graf_clima_serie,
@@ -722,11 +795,11 @@ def _(
             mo.hstack([graf_categoria, graf_atraso_percurso, graf_atraso_ranking], widths="equal"),
             mo.hstack([mapa_posicoes, graf_direcao], widths=[3, 2]),
         ]),
-        "Região → bairro → setor": mo.vstack([
+        "Região → setor censitário": mo.vstack([
             mo.md("Roll-up / drill-down na hierarquia geográfica de **fact_posicao_veiculo**: "
-                  "`dim_regiao_clima` → `dim_bairro` → `dim_setor_censitario`."),
+                  "`dim_regiao_clima` → `dim_setor_censitario`."),
             mo.hstack([graf_regioes, regiao_detalhe], widths=[3, 1], align="center"),
-            mo.hstack([graf_bairros, mapa_setores], widths="equal"),
+            mo.hstack([graf_setores, mapa_setores], widths="equal"),
         ]),
         "Viagens": mo.vstack([
             mo.hstack([graf_hist_viagem, graf_dispersao_viagem, graf_viagens_hora], widths="equal"),
