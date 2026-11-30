@@ -58,6 +58,18 @@ def descobrir():
         log.error("Nenhum trip_id descoberto — targets.json não atualizado")
         return
 
+    if TARGETS_PATH.exists():
+        try:
+            existing = json.loads(TARGETS_PATH.read_text(encoding="utf-8"))
+            if len(targets) < len(existing) * 0.5:
+                log.error(
+                    "Resultado suspeito: %d targets vs %d existentes — targets.json não atualizado",
+                    len(targets), len(existing),
+                )
+                return
+        except Exception:
+            pass
+
     # Escrita atômica: evita que o pipeline leia um arquivo parcialmente escrito
     tmp = TARGETS_PATH.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8") as f:

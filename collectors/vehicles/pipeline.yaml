@@ -42,10 +42,13 @@ pipeline:
               # 404 = viagem sem veículo em operação agora: não é erro, sem retry
               successful_on: [404]
 
-        # Descarta (sem log) as viagens sem veículos ativos
-        # Sem o else { this }, Bloblang avalia root = nothing e deleta a mensagem
+        # Descarta viagens sem veículos ativos (404) ou respostas vazias
         - mapping: |
-              root = if meta("http_status_code").string() == "404" { deleted() } else { this }
+              root = match {
+                meta("http_status_code").string() == "404" => deleted(),
+                content().length() == 0 => deleted(),
+                _ => this
+              }
 
         # Falha de uma viagem não pode contaminar o lote inteiro: loga e descarta
         - catch:
@@ -69,62 +72,10 @@ pipeline:
               - mapping: root = deleted()
 
         # 5. Achata a lista de veículos em mensagens individuais
-        #    (a conversão para Parquet acontece no batch da saída, ver abaixo)
         - unarchive:
               format: json_array
 
 output:
-    aws_s3:
-        endpoint: "${S3_ENDPOINT}"
-        bucket: "${S3_BUCKET}"
-        region: "${S3_REGION}"
-        force_path_style_urls: true
-        credentials:
-            id: "${AWS_ACCESS_KEY_ID}"
-            secret: "${AWS_SECRET_ACCESS_KEY}"
-        content_type: application/vnd.apache.parquet
-
-        # Layout Hive no Data Lake (nanos evitam colisão de nomes)
-        path: 'raw/vehicles/year=${! now().format_timestamp("2006", "America/Sao_Paulo") }/month=${! now().format_timestamp("01", "America/Sao_Paulo") }/day=${! now().format_timestamp("02", "America/Sao_Paulo") }/vehicles_${! timestamp_unix_nano() }.parquet'
-
-        # O aws_s3 grava UMA mensagem = UM objeto. Para gerar 1 Parquet consolidado,
-        # o parquet_encode precisa rodar dentro do batch da saída, não no pipeline.
-        batching:
-            period: "${FLUSH_PERIOD:1h}"
-            processors:
-                - parquet_encode:
-                      schema:
-                          - name: vehicleId
-                            type: UTF8
-                            optional: true
-                          - name: positionTime
-                            type: UTF8
-                            optional: true
-                          - name: lat
-                            type: DOUBLE
-                            optional: true
-                          - name: lng
-                            type: DOUBLE
-                            optional: true
-                          - name: percTravelled
-                            type: INT64
-                            optional: true
-                          - name: heading
-                            type: INT64
-                            optional: true
-                          - name: startTime
-                            type: UTF8
-                            optional: true
-                          - name: delay
-                            type: INT64
-                            optional: true
-                          - name: seq
-                            type: INT64
-                            optional: true
-                          - name: trip_id
-                            type: UTF8
-                          - name: route_id
-                            type: UTF8
-                          - name: collected_at
-                            type: UTF8
-                      default_compression: zstd
+    file:
+        path: '${DATA_DIR:/data}/raw/vehicles/year=${! now().format_timestamp("2006", "America/Sao_Paulo") }/month=${! now().format_timestamp("01", "America/Sao_Paulo") }/day=${! now().format_timestamp("02", "America/Sao_Paulo") }/vehicles.jsonl'
+        codec: lines
