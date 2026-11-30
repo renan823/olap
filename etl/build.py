@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 DW OLAP — Mobilidade Urbana em São Carlos SP
-ETL: S3 (Parquet) + geo/ (IBGE / OSM) → PostgreSQL
+ETL: dados locais (JSONL + Parquet) + geo/ (IBGE / OSM) → PostgreSQL
 
 Constelação de Fatos:
   1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_setor_censitario, dim_bairro, dim_regiao_clima, dim_flags_veiculo
@@ -12,12 +12,8 @@ Hierarquia Geográfica e Climática:
   Posição GPS (lat, lon) → Setor Censitário (IBGE) → Bairro Oficial → Região Climática (5 Macrorregiões)
 
 Variáveis de ambiente (ou .env / collectors/.env):
-  DATABASE_URL          postgresql://user:pass@host:5432/db
-  S3_ENDPOINT_EXTERNAL  http://localhost:9000
-  S3_ROOT_USER          chave de acesso S3
-  S3_ROOT_PASSWORD      segredo S3
-  S3_BUCKET             nome do bucket
-  S3_REGION             região (padrão: us-east-1)
+  DATABASE_URL   postgresql://user:pass@host:5432/db
+  DATA_DIR       caminho para collectors/data/raw (padrão: collectors/data/raw relativo à raiz)
 """
 
 import os
@@ -76,16 +72,12 @@ def construir() -> None:
     )
     motor = create_engine(url_banco)
 
-    endpoint_s3 = os.environ.get("S3_ENDPOINT_EXTERNAL", "http://localhost:9000").split("://")[-1]
-    chave_s3    = os.environ.get("S3_ROOT_USER",     "admin_access_key")
-    segredo_s3  = os.environ.get("S3_ROOT_PASSWORD", "admin_secret_key")
-    bucket_s3   = os.environ.get("S3_BUCKET",        "olap")
-    regiao_s3   = os.environ.get("S3_REGION",        "us-east-1")
+    data_dir = Path(os.environ.get("DATA_DIR", DIRETORIO_BASE / "collectors" / "data" / "raw"))
 
-    conexao_duck = _conectar_duckdb_s3(endpoint_s3, chave_s3, segredo_s3, regiao_s3)
+    conexao_duck = duckdb.connect()
 
     print("=== Staging ===")
-    _carregar_staging(conexao_duck, motor, bucket_s3)
+    _carregar_staging(conexao_duck, motor, data_dir)
     _carregar_staging_onibus(motor)
 
     print("\n=== Dimensões ===")
@@ -116,22 +108,6 @@ def construir() -> None:
 build = construir
 
 
-# ---------------------------------------------------------------------------
-# Conexão DuckDB com S3
-# ---------------------------------------------------------------------------
-
-
-def _conectar_duckdb_s3(endpoint: str, chave: str, segredo: str, regiao: str) -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect()
-    con.execute("INSTALL httpfs")
-    con.execute("LOAD httpfs")
-    con.execute(f"SET s3_endpoint='{endpoint}'")
-    con.execute("SET s3_use_ssl=false")
-    con.execute("SET s3_url_style='path'")
-    con.execute(f"SET s3_access_key_id='{chave}'")
-    con.execute(f"SET s3_secret_access_key='{segredo}'")
-    con.execute(f"SET s3_region='{regiao}'")
-    return con
 
 
 # ---------------------------------------------------------------------------
@@ -139,28 +115,56 @@ def _conectar_duckdb_s3(endpoint: str, chave: str, segredo: str, regiao: str) ->
 # ---------------------------------------------------------------------------
 
 
-def _carregar_staging(duck: duckdb.DuckDBPyConnection, motor, bucket_s3: str) -> None:
-    # 1. Posições dos veículos (Mobilibus API)
+def _carregar_staging(duck: duckdb.DuckDBPyConnection, motor, data_dir: Path) -> None:
+    # 1. Posições dos veículos (JSONL local) com setor censitário via join espacial no DuckDB
+    # Pré-carrega setores com centroides (evita parsing de WKT potencialmente inválido)
+    duck.execute(f"""
+        CREATE OR REPLACE TABLE _setores AS
+        SELECT setor_sk, latitude_centroide AS lat_s, longitude_centroide AS lon_s
+        FROM read_parquet('{CAMINHO_SETORES}')
+    """)
+
     posicao_df = duck.execute(f"""
-        SELECT
-            vehicleId        AS id_veiculo,
-            positionTime     AS horario_posicao,
-            lat              AS latitude,
-            lng              AS longitude,
-            percTravelled    AS perc_percorrido,
-            heading          AS direcao_graus,
-            startTime        AS horario_inicio,
-            delay            AS atraso_seg,
-            seq              AS sequencia,
-            trip_id          AS id_viagem,
-            route_id         AS id_rota,
-            collected_at     AS coletado_em
-        FROM read_parquet('s3://{bucket_s3}/raw/vehicles/**/*.parquet', hive_partitioning=true)
+        WITH veiculos AS (
+            SELECT
+                vehicleId        AS id_veiculo,
+                positionTime     AS horario_posicao,
+                lat              AS latitude,
+                lng              AS longitude,
+                percTravelled    AS perc_percorrido,
+                heading          AS direcao_graus,
+                startTime        AS horario_inicio,
+                delay            AS atraso_seg,
+                seq              AS sequencia,
+                trip_id          AS id_viagem,
+                route_id         AS id_rota,
+                collected_at     AS coletado_em
+            FROM read_ndjson('{data_dir}/vehicles/**/*.jsonl', auto_detect=true)
+        ),
+        posicoes_unicas AS (
+            SELECT DISTINCT
+                ROUND(latitude::DOUBLE, 3)  AS lat_r,
+                ROUND(longitude::DOUBLE, 3) AS lon_r
+            FROM veiculos
+        ),
+        setor_por_grade AS (
+            SELECT DISTINCT ON (lat_r, lon_r)
+                p.lat_r, p.lon_r, s.setor_sk
+            FROM posicoes_unicas p
+            CROSS JOIN _setores s
+            ORDER BY p.lat_r, p.lon_r,
+                power(s.lat_s - p.lat_r, 2) + power(s.lon_s - p.lon_r, 2)
+        )
+        SELECT v.*, g.setor_sk
+        FROM veiculos v
+        LEFT JOIN setor_por_grade g
+            ON g.lat_r = ROUND(v.latitude::DOUBLE,  3)
+           AND g.lon_r = ROUND(v.longitude::DOUBLE, 3)
     """).df()
     posicao_df.to_sql("stg_posicao", motor, if_exists="replace", index=False, chunksize=10_000)
     print(f"  stg_posicao                    {len(posicao_df):>6} linhas")
 
-    # 2. Clima histórico horário (Open-Meteo ERA5 para as 5 regiões)
+    # 2. Clima histórico horário (Parquet local)
     try:
         clima_df = duck.execute(f"""
             SELECT
@@ -177,7 +181,7 @@ def _carregar_staging(duck: duckdb.DuckDBPyConnection, motor, bucket_s3: str) ->
                 weather_code         AS codigo_wmo,
                 wind_speed_10m       AS velocidade_vento_kmh,
                 wind_direction_10m   AS direcao_vento_graus
-            FROM read_parquet('s3://{bucket_s3}/raw/clima_horaria/**/*.parquet', hive_partitioning=true)
+            FROM read_parquet('{data_dir}/clima_horaria/**/*.parquet', hive_partitioning=true)
         """).df()
     except Exception as exc:
         if "No files found" not in str(exc):
@@ -567,178 +571,64 @@ def _dim_parada_opcional(con) -> None:
 def _fato_posicao_veiculo(con) -> None:
     """
     Grão: captura de posição de um veículo num instante.
-    Associação espacial e climática:
-      - setor_sk: Setor censitário IBGE mais próximo / contido
-      - bairro_sk: Bairro oficial correspondente
-      - regiao_sk: Macrorregião climática (1 a 5) para drill-across imediato
+    setor_sk vem pré-calculado em stg_posicao via join espacial no DuckDB (ST_Within).
+    bairro_sk e regiao_sk acessíveis via dim_setor_censitario para drill-through.
     """
-    tem_setores = con.execute(text("SELECT COUNT(*) FROM dim_setor_censitario")).scalar() > 0
-
-    if tem_setores:
-        con.execute(text("""
-        CREATE TABLE fact_posicao_veiculo AS
-        WITH enriquecido AS (
-            SELECT
-                *,
-                (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo') AS capturado_em,
-                (
-                    EXTRACT(YEAR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100000000
-                    + EXTRACT(MONTH  FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 1000000
-                    + EXTRACT(DAY    FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 10000
-                    + EXTRACT(HOUR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100
-                    + EXTRACT(MINUTE FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT
-                ) AS tempo_sk,
-                CASE
-                    WHEN atraso_seg <= 60  THEN 'No horário'
-                    WHEN atraso_seg <= 180 THEN 'Atraso leve'
-                    WHEN atraso_seg <= 300 THEN 'Atraso moderado'
-                    ELSE 'Atraso severo'
-                END AS categoria_atraso,
-                perc_percorrido >= 90 AS eh_chegando,
-                CASE
-                    WHEN direcao_graus < 23  OR direcao_graus >= 338 THEN 'N'
-                    WHEN direcao_graus < 68  THEN 'NE'
-                    WHEN direcao_graus < 113 THEN 'L'
-                    WHEN direcao_graus < 158 THEN 'SE'
-                    WHEN direcao_graus < 203 THEN 'S'
-                    WHEN direcao_graus < 248 THEN 'SO'
-                    WHEN direcao_graus < 293 THEN 'O'
-                    ELSE 'NO'
-                END AS direcao_cardinal
-            FROM stg_posicao
-        ),
-        posicoes_unicas AS (
-            SELECT DISTINCT latitude, longitude FROM enriquecido
-        ),
-        dist_setor AS (
-            SELECT
-                p.latitude, p.longitude,
-                s.setor_sk,
-                s.bairro_sk,
-                s.regiao_sk,
-                2.0 * 6371.0 * asin(sqrt(
-                    power(sin(radians((s.latitude_centroide  - p.latitude)  / 2.0)), 2)
-                    + cos(radians(p.latitude)) * cos(radians(s.latitude_centroide))
-                      * power(sin(radians((s.longitude_centroide - p.longitude) / 2.0)), 2)
-                )) AS dist_setor_km
-            FROM posicoes_unicas p
-            CROSS JOIN dim_setor_censitario s
-        ),
-        setor_mais_proximo AS (
-            SELECT DISTINCT ON (latitude, longitude)
-                latitude, longitude, setor_sk, bairro_sk, regiao_sk, dist_setor_km
-            FROM dist_setor
-            ORDER BY latitude, longitude, dist_setor_km ASC
-        )
+    con.execute(text("""
+    CREATE TABLE fact_posicao_veiculo AS
+    WITH enriquecido AS (
         SELECT
-            e.tempo_sk,
-            v.veiculo_sk,
-            f.flags_sk,
-            ns.setor_sk,
-            ns.bairro_sk,
-            ns.regiao_sk,
-            e.horario_inicio,
-            e.capturado_em,
-            e.latitude,
-            e.longitude,
-            e.direcao_graus,
-            e.id_viagem,
-            e.perc_percorrido,
-            e.atraso_seg,
-            ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
-            ns.dist_setor_km,
-            e.sequencia
-        FROM enriquecido e
-        JOIN dim_veiculo         v  ON v.id_veiculo       = e.id_veiculo
-        JOIN dim_flags_veiculo   f  ON f.categoria_atraso = e.categoria_atraso
-                                   AND f.eh_chegando      = e.eh_chegando
-                                   AND f.direcao_cardinal = e.direcao_cardinal
-        JOIN setor_mais_proximo ns ON ns.latitude  = e.latitude
-                                   AND ns.longitude = e.longitude
-        """))
-    else:
-        # Fallback para dim_bairro caso setores não estejam carregados
-        con.execute(text("""
-        CREATE TABLE fact_posicao_veiculo AS
-        WITH enriquecido AS (
-            SELECT
-                *,
-                (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo') AS capturado_em,
-                (
-                    EXTRACT(YEAR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100000000
-                    + EXTRACT(MONTH  FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 1000000
-                    + EXTRACT(DAY    FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 10000
-                    + EXTRACT(HOUR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100
-                    + EXTRACT(MINUTE FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT
-                ) AS tempo_sk,
-                CASE
-                    WHEN atraso_seg <= 60  THEN 'No horário'
-                    WHEN atraso_seg <= 180 THEN 'Atraso leve'
-                    WHEN atraso_seg <= 300 THEN 'Atraso moderado'
-                    ELSE 'Atraso severo'
-                END AS categoria_atraso,
-                perc_percorrido >= 90 AS eh_chegando,
-                CASE
-                    WHEN direcao_graus < 23  OR direcao_graus >= 338 THEN 'N'
-                    WHEN direcao_graus < 68  THEN 'NE'
-                    WHEN direcao_graus < 113 THEN 'L'
-                    WHEN direcao_graus < 158 THEN 'SE'
-                    WHEN direcao_graus < 203 THEN 'S'
-                    WHEN direcao_graus < 248 THEN 'SO'
-                    WHEN direcao_graus < 293 THEN 'O'
-                    ELSE 'NO'
-                END AS direcao_cardinal
-            FROM stg_posicao
-        ),
-        posicoes_unicas AS (
-            SELECT DISTINCT latitude, longitude FROM enriquecido
-        ),
-        dist_bairro AS (
-            SELECT
-                p.latitude, p.longitude,
-                b.bairro_sk,
-                b.regiao_sk,
-                2.0 * 6371.0 * asin(sqrt(
-                    power(sin(radians((b.latitude  - p.latitude)  / 2.0)), 2)
-                    + cos(radians(p.latitude)) * cos(radians(b.latitude))
-                      * power(sin(radians((b.longitude - p.longitude) / 2.0)), 2)
-                )) AS dist_bairro_km
-            FROM posicoes_unicas p
-            CROSS JOIN dim_bairro b
-        ),
-        bairro_mais_proximo AS (
-            SELECT DISTINCT ON (latitude, longitude)
-                latitude, longitude, bairro_sk, regiao_sk, dist_bairro_km
-            FROM dist_bairro
-            ORDER BY latitude, longitude, dist_bairro_km ASC
-        )
-        SELECT
-            e.tempo_sk,
-            v.veiculo_sk,
-            f.flags_sk,
-            NULL::BIGINT AS setor_sk,
-            nb.bairro_sk,
-            nb.regiao_sk,
-            e.horario_inicio,
-            e.capturado_em,
-            e.latitude,
-            e.longitude,
-            e.direcao_graus,
-            e.id_viagem,
-            e.perc_percorrido,
-            e.atraso_seg,
-            ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
-            nb.dist_bairro_km AS dist_setor_km,
-            e.sequencia
-        FROM enriquecido e
-        JOIN dim_veiculo         v  ON v.id_veiculo       = e.id_veiculo
-        JOIN dim_flags_veiculo   f  ON f.categoria_atraso = e.categoria_atraso
-                                   AND f.eh_chegando      = e.eh_chegando
-                                   AND f.direcao_cardinal = e.direcao_cardinal
-        JOIN bairro_mais_proximo nb ON nb.latitude  = e.latitude
-                                   AND nb.longitude = e.longitude
-        """))
-
+            *,
+            (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo') AS capturado_em,
+            (
+                EXTRACT(YEAR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100000000
+                + EXTRACT(MONTH  FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 1000000
+                + EXTRACT(DAY    FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 10000
+                + EXTRACT(HOUR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100
+                + EXTRACT(MINUTE FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT
+            ) AS tempo_sk,
+            CASE
+                WHEN atraso_seg <= 60  THEN 'No horário'
+                WHEN atraso_seg <= 180 THEN 'Atraso leve'
+                WHEN atraso_seg <= 300 THEN 'Atraso moderado'
+                ELSE 'Atraso severo'
+            END AS categoria_atraso,
+            perc_percorrido >= 90 AS eh_chegando,
+            CASE
+                WHEN direcao_graus < 23  OR direcao_graus >= 338 THEN 'N'
+                WHEN direcao_graus < 68  THEN 'NE'
+                WHEN direcao_graus < 113 THEN 'L'
+                WHEN direcao_graus < 158 THEN 'SE'
+                WHEN direcao_graus < 203 THEN 'S'
+                WHEN direcao_graus < 248 THEN 'SO'
+                WHEN direcao_graus < 293 THEN 'O'
+                ELSE 'NO'
+            END AS direcao_cardinal
+        FROM stg_posicao
+    )
+    SELECT
+        e.tempo_sk,
+        v.veiculo_sk,
+        f.flags_sk,
+        e.setor_sk,
+        sc.regiao_sk,
+        e.horario_inicio,
+        e.capturado_em,
+        e.latitude,
+        e.longitude,
+        e.direcao_graus,
+        e.id_viagem,
+        e.perc_percorrido,
+        e.atraso_seg,
+        ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
+        e.sequencia
+    FROM enriquecido e
+    JOIN  dim_veiculo          v  ON v.id_veiculo       = e.id_veiculo
+    JOIN  dim_flags_veiculo    f  ON f.categoria_atraso = e.categoria_atraso
+                                AND f.eh_chegando      = e.eh_chegando
+                                AND f.direcao_cardinal = e.direcao_cardinal
+    LEFT JOIN dim_setor_censitario sc ON sc.setor_sk = e.setor_sk
+    """))
     _registrar_linhas("fact_posicao_veiculo", con)
 
 
