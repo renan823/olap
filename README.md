@@ -268,6 +268,7 @@ erDiagram
         string  periodo_dia
         string  faixa_pico
         bool    eh_pico
+        bigint  bucket_sk           FK
     }
     dim_veiculo {
         bigint  veiculo_sk          PK
@@ -450,6 +451,7 @@ erDiagram
     dim_condicao_clima   ||--o{ fact_clima_horario      : ""
 
     dim_regiao_cidade    ||--o{ dim_setor_censitario    : ""
+    dim_bucket_15min     ||--o{ dim_hora_minuto         : ""
     dim_rota             ||--o{ dim_programacao         : ""
     dim_rota             ||--o{ dim_formato_rota        : ""
     dim_rota             ||--o{ dim_parada_rota         : ""
@@ -530,6 +532,7 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
 | `eh_pico` | TRUE para horas 7–8 e 17–18; filtrar com `tipo_dia = 'Dia útil'` para pico efetivo |
 | `faixa_pico` | Pico manhã / Pico tarde / Fora do pico |
+| `bucket_sk` | FK → `dim_bucket_15min` (outrigger, mesmo padrão de `dim_setor_censitario.regiao_sk`) |
 
 **`dim_veiculo`**
 

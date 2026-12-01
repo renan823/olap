@@ -37,5 +37,16 @@ class DimHoraMinutoProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(self.query)
+        self._con.execute("""
+            ALTER TABLE dim_hora_minuto
+            ADD COLUMN bucket_sk BIGINT REFERENCES dim_bucket_15min(bucket_sk)
+        """)
+        self._con.execute("""
+            UPDATE dim_hora_minuto h
+            SET bucket_sk = b.bucket_sk
+            FROM dim_bucket_15min b
+            WHERE b.hora_inicio = h.hora
+              AND b.minuto_inicio = (h.minuto / 15) * 15
+        """)
         self._con.execute("CREATE UNIQUE INDEX idx_dim_hora_minuto_hm ON dim_hora_minuto (hora, minuto)")
         self._registrar("dim_hora_minuto")
