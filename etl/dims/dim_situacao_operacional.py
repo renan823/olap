@@ -2,7 +2,7 @@ from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
-class DimFlagsVeiculoProcessor(BaseProcessor):
+class DimSituacaoOperacionalProcessor(BaseProcessor):
     def execute(self) -> None:
         combos = [
             (c, h, d)
@@ -18,12 +18,12 @@ class DimFlagsVeiculoProcessor(BaseProcessor):
             for sk, (cat, cheg, card) in enumerate(combos, start=1)
         )
         self._con.execute(text(f"""
-        CREATE TABLE dim_flags_veiculo AS
+        CREATE TABLE dim_situacao_operacional AS
         SELECT * FROM (VALUES {valores})
-        AS t(flags_sk, categoria_atraso, eh_chegando, direcao_cardinal)
+        AS t(situacao_sk, categoria_atraso, eh_chegando, direcao_cardinal)
         """))
-        self._con.execute(text("ALTER TABLE dim_flags_veiculo ADD PRIMARY KEY (flags_sk)"))
+        self._con.execute(text("ALTER TABLE dim_situacao_operacional ADD PRIMARY KEY (situacao_sk)"))
         self._con.execute(text(
-            "CREATE INDEX ON dim_flags_veiculo (categoria_atraso, eh_chegando, direcao_cardinal)"
+            "CREATE INDEX ON dim_situacao_operacional (categoria_atraso, eh_chegando, direcao_cardinal)"
         ))
-        self._registrar("dim_flags_veiculo")
+        self._registrar("dim_situacao_operacional")

@@ -2,7 +2,7 @@
 Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/dashboard.py).
 
 Constelação de fatos do ETL:
-  fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_flags_veiculo, dim_setor_censitario
+  fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_situacao_operacional, dim_setor_censitario
   fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
 Dimensões estáticas opcionais (GTFS): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
 
@@ -36,7 +36,7 @@ CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "data" / "raw" / "ibge_sectors" /
 
 OBRIGATORIAS = [
     "dim_dia_mes_ano", "dim_hora_minuto", "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
-    "dim_flags_veiculo", "dim_condicao_clima",
+    "dim_situacao_operacional", "dim_condicao_clima",
     "fact_posicao_veiculo", "fact_clima_horario",
 ]
 OPCIONAIS = ["dim_rota", "dim_horario", "dim_parada", "dim_parada_rota", "dim_forma"]
@@ -281,7 +281,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
          for h in [True, False] for d in ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]],
         columns=["categoria_atraso", "eh_chegando", "direcao_cardinal"],
     )
-    dim_flags.insert(0, "flags_sk", np.arange(1, len(dim_flags) + 1))
+    dim_flags.insert(0, "situacao_sk", np.arange(1, len(dim_flags) + 1))
     flags_idx = {tuple(r[1:]): r[0] for r in dim_flags.itertuples(index=False)}
     dim_cond = pd.DataFrame(
         [(0, None, "Não informado")] + [(c + 1, c, d) for c, d in DESCRICOES_WMO.items()],
@@ -456,10 +456,10 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
         pos["regiao_sk"] = dim_regiao["regiao_sk"].to_numpy()[i]
     chaves = zip(_categoria_atraso(pos["atraso_seg"].to_numpy()), pos["perc_percorrido"].to_numpy() >= 90,
                  _cardinal(pos["direcao_graus"].to_numpy()))
-    pos["flags_sk"] = [flags_idx[(c, bool(h), d)] for c, h, d in chaves]
+    pos["situacao_sk"] = [flags_idx[(c, bool(h), d)] for c, h, d in chaves]
     pos["atraso_min"] = (pos["atraso_seg"] / 60).round(2)
     fact_posicao = pos[[
-        "dia_sk", "hora_sk", "veiculo_sk", "flags_sk", "setor_sk", "horario_inicio",
+        "dia_sk", "hora_sk", "veiculo_sk", "situacao_sk", "setor_sk", "horario_inicio",
         "capturado_em", "latitude", "longitude", "direcao_graus", "id_viagem", "perc_percorrido",
         "atraso_seg", "atraso_min", "sequencia",
     ]]
@@ -467,7 +467,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     tabelas = {
         "dim_dia_mes_ano": dim_dia_mes_ano, "dim_hora_minuto": dim_hora_minuto,
         "dim_veiculo": dim_veiculo, "dim_regiao_cidade": dim_regiao,
-        "dim_setor_censitario": dim_setor, "dim_flags_veiculo": dim_flags,
+        "dim_setor_censitario": dim_setor, "dim_situacao_operacional": dim_flags,
         "dim_condicao_clima": dim_cond, "dim_rota": dim_rota, "dim_horario": dim_horario,
         "dim_parada": dim_parada, "dim_parada_rota": dim_parada_rota,
         "fact_posicao_veiculo": fact_posicao, "fact_clima_horario": fact_clima,

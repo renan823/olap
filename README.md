@@ -450,8 +450,8 @@ erDiagram
         bigint    veiculo_sk           PK
         string    id_veiculo
     }
-    dim_flags_veiculo {
-        bigint    flags_sk             PK
+    dim_situacao_operacional {
+        bigint    situacao_sk             PK
         string    categoria_atraso
         bool      eh_chegando
         string    direcao_cardinal
@@ -489,7 +489,7 @@ erDiagram
         bigint    dia_sk               FK
         bigint    hora_sk              FK
         bigint    veiculo_sk           FK
-        bigint    flags_sk             FK
+        bigint    situacao_sk             FK
         bigint    setor_sk             FK
         bigint    rota_sk              FK
         string    horario_inicio       "deg."
@@ -590,7 +590,7 @@ erDiagram
     dim_dia_mes_ano      ||--o{ fact_posicao_veiculo    : ""
     dim_hora_minuto      ||--o{ fact_posicao_veiculo    : ""
     dim_veiculo          ||--o{ fact_posicao_veiculo    : ""
-    dim_flags_veiculo    ||--o{ fact_posicao_veiculo    : ""
+    dim_situacao_operacional    ||--o{ fact_posicao_veiculo    : ""
     dim_setor_censitario ||--o{ fact_posicao_veiculo    : ""
     dim_rota             ||--o{ fact_posicao_veiculo    : ""
 
@@ -624,12 +624,7 @@ erDiagram
 
 | Tabela | Teórico | Implementado | Motivo |
 |---|---|---|---|
-| `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_cidade` |
-| `dim_setor_censitario` | ✗ | ✓ | 476 setores IBGE Censo 2022 com geometria WKT |
-| `dim_regiao_cidade` | ✗ | ✓ | 5 macrorregiões da cidade; outrigger de `dim_setor_censitario` e FK direta em `fact_clima_horario` (ERA5) |
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
-| `dim_situacao_operacional` | ✓ | ✗ | implementada como `dim_flags_veiculo` (junk) |
-| `dim_flags_veiculo` | ✗ | ✓ | junk dimension — equivalente à `dim_situacao_operacional` |
 | `dim_servico` | ✓ | ✗ | função absorvida por `dim_horario` em `fact_partida_programada` |
 | `dim_horario` | ✗ | ✓ | 3.167 horários programados via `sources/bus_routes/` |
 | `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
@@ -713,7 +708,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `latitude_centroide` / `longitude_centroide` | Coordenadas do centroide |
 | `geometria_wkt` | Polígono do setor em formato WKT |
 
-**`dim_flags_veiculo`** — junk dimension (96 combinações)
+**`dim_situacao_operacional`** — junk dimension: combinação de indicadores de estado da posição capturada (96 combinações)
 
 | Coluna | Valores |
 |---|---|
@@ -794,7 +789,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `dia_sk` | FK | Dia da captura → `dim_dia_mes_ano` |
 | `hora_sk` | FK | Minuto da captura → `dim_hora_minuto` |
 | `veiculo_sk` | FK | Veículo |
-| `flags_sk` | FK | Junk dimension |
+| `situacao_sk` | FK | Estado operacional da posição → `dim_situacao_operacional` |
 | `setor_sk` | FK | Setor Censitário do IBGE (acesso à região via `dim_setor_censitario.regiao_sk`) |
 | `rota_sk` | FK | Rota → `dim_rota` (NULL se viagem sem cadastro GTFS) |
 | `horario_inicio` | string | Dimensão degenerada: início da viagem |

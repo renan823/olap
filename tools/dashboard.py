@@ -137,7 +137,7 @@ def _(consulta, filtro_clima, filtro_posicao, mo):
                COUNT(DISTINCT f.id_viagem) AS itinerarios,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio,
                AVG(CASE WHEN fl.categoria_atraso = 'No horário' THEN 1 ELSE 0 END) AS pct_horario
-        FROM fact_posicao_veiculo f JOIN dim_flags_veiculo fl USING (flags_sk)
+        FROM fact_posicao_veiculo f JOIN dim_situacao_operacional fl USING (situacao_sk)
         WHERE {filtro_posicao}
     """)
     _clima = consulta(f"""
@@ -207,7 +207,7 @@ def _(alt, consulta, escala_categorias, filtro_posicao, mo, ordem_cardinal, orde
         SELECT fl.categoria_atraso, fl.direcao_cardinal,
                CASE WHEN fl.eh_chegando THEN 'Chegando (≥ 90%)' ELSE 'Em percurso' END AS situacao,
                COUNT(*) AS capturas
-        FROM fact_posicao_veiculo f JOIN dim_flags_veiculo fl USING (flags_sk)
+        FROM fact_posicao_veiculo f JOIN dim_situacao_operacional fl USING (situacao_sk)
         WHERE {filtro_posicao} GROUP BY ALL
     """)
     if _df.empty:
@@ -220,7 +220,7 @@ def _(alt, consulta, escala_categorias, filtro_posicao, mo, ordem_cardinal, orde
             order=alt.Order("categoria_atraso:N", sort="ascending"),
             tooltip=["categoria_atraso", "capturas"],
         ).properties(width="container", height=260)
-        graf_direcao = alt.Chart(_df, title="Capturas por direção e categoria (dim_flags_veiculo)").mark_bar().encode(
+        graf_direcao = alt.Chart(_df, title="Capturas por direção e categoria (dim_situacao_operacional)").mark_bar().encode(
             x=alt.X("direcao_cardinal:N", sort=ordem_cardinal, title="Direção", axis=alt.Axis(labelAngle=0)),
             y=alt.Y("sum(capturas):Q", title="Capturas", stack="normalize", axis=alt.Axis(format="%")),
             color=alt.Color("categoria_atraso:N", scale=escala_categorias, sort=ordem_categorias, legend=None),

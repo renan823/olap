@@ -13,7 +13,7 @@ class QueryPositionKPIs:
                 AVG(f.atraso_seg) / 60.0 AS atraso_medio,
                 AVG(CASE WHEN fl.categoria_atraso = 'No horário' THEN 1 ELSE 0 END) AS pct_horario
             FROM fact_posicao_veiculo f
-            JOIN dim_flags_veiculo fl USING (flags_sk)
+            JOIN dim_situacao_operacional fl USING (situacao_sk)
         """)
 
         return {

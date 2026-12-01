@@ -25,7 +25,7 @@ def limpar_tabelas(con) -> None:
     for tabela in [
         "fact_clima_horario", "fact_parada_itinerario", "fact_partida_programada",
         "fact_posicao_veiculo",
-        "dim_flags_veiculo", "dim_condicao_clima",
+        "dim_situacao_operacional", "dim_condicao_clima",
         "dim_horario", "dim_forma", "dim_parada_rota", "dim_parada", "dim_rota",
         "dim_veiculo", "dim_setor_censitario", "dim_regiao_cidade",
         "dim_hora_minuto", "dim_dia_mes_ano",
@@ -42,7 +42,7 @@ def resumo(con) -> None:
     tabelas = [
         "dim_dia_mes_ano", "dim_hora_minuto",
         "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
-        "dim_flags_veiculo", "dim_condicao_clima",
+        "dim_situacao_operacional", "dim_condicao_clima",
         "dim_rota", "dim_parada", "dim_parada_rota", "dim_horario", "dim_forma",
         "fact_posicao_veiculo",
         "fact_partida_programada", "fact_parada_itinerario", "fact_clima_horario",

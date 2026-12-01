@@ -3,7 +3,7 @@ from .dim_hora_minuto import DimHoraMinutoProcessor
 from .dim_veiculo import DimVeiculoProcessor
 from .dim_regiao_cidade import DimRegiaoCidadeProcessor
 from .dim_setor_censitario import DimSetorCensitarioProcessor
-from .dim_flags_veiculo import DimFlagsVeiculoProcessor
+from .dim_situacao_operacional import DimSituacaoOperacionalProcessor
 from .dim_condicao_clima import DimCondicaoClimaProcessor, DESCRICOES_WMO
 from .dim_rota import DimRotaOpcionalProcessor
 from .dim_parada import DimParadaOpcionalProcessor
@@ -14,7 +14,7 @@ __all__ = [
     "DimVeiculoProcessor",
     "DimRegiaoCidadeProcessor",
     "DimSetorCensitarioProcessor",
-    "DimFlagsVeiculoProcessor",
+    "DimSituacaoOperacionalProcessor",
     "DimCondicaoClimaProcessor",
     "DESCRICOES_WMO",
     "DimRotaOpcionalProcessor",
