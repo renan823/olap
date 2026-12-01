@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 DW OLAP — Mobilidade Urbana em São Carlos SP
-ETL: dados locais (JSONL + Parquet) + geo/ (IBGE / OSM) → PostgreSQL
+ETL: dados locais (JSONL + Parquet) + sources/census_sectors/ (IBGE) → PostgreSQL
 
 Constelação de Fatos:
   1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_setor_censitario, dim_regiao_clima, dim_flags_veiculo
@@ -11,9 +11,9 @@ Constelação de Fatos:
 Hierarquia Geográfica e Climática:
   Posição GPS (lat, lon) → Setor Censitário IBGE (nome_setor) → Região Climática (5 Macrorregiões)
 
-Variáveis de ambiente (ou .env / collectors/.env):
+Variáveis de ambiente (ou .env / sources/.env):
   DATABASE_URL   postgresql://user:pass@host:5432/db
-  DATA_DIR       caminho para collectors/data/raw (padrão: collectors/data/raw relativo à raiz)
+  DATA_DIR       caminho para sources/data/raw (padrão: sources/data/raw relativo à raiz)
 """
 
 import os
@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 
 from .dims import (
+    DESCRICOES_WMO,
     DimCondicaoClimaProcessor,
     DimFlagsVeiculoProcessor,
     DimParadaOpcionalProcessor,
@@ -43,11 +44,7 @@ from .utils import limpar_tabelas, resumo
 
 DIRETORIO_BASE = Path(__file__).parent.parent
 
-CAMINHO_BAIRROS = DIRETORIO_BASE / "geo" / "data" / "bairros_limpos.parquet"
-if not CAMINHO_BAIRROS.exists():
-    CAMINHO_BAIRROS = DIRETORIO_BASE / "geo" / "data" / "neighborhoods_clean.parquet"
-
-CAMINHO_SETORES = DIRETORIO_BASE / "geo" / "data" / "setores_sao_carlos.parquet"
+CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "census_sectors" / "data" / "setores_sao_carlos.parquet"
 
 _DADOS_ONIBUS = DIRETORIO_BASE / "tools" / "bus" / "data"
 _PARQUETS_ONIBUS: dict[str, Path] = {
@@ -58,21 +55,10 @@ _PARQUETS_ONIBUS: dict[str, Path] = {
     "stg_formas":        _DADOS_ONIBUS / "shapes.parquet",
 }
 
-_DESCRICOES_WMO: dict[int, str] = {
-    0: "Céu limpo", 1: "Principalmente limpo", 2: "Parcialmente nublado", 3: "Nublado",
-    45: "Neblina", 48: "Neblina com geada",
-    51: "Garoa leve", 53: "Garoa moderada", 55: "Garoa densa",
-    61: "Chuva leve", 63: "Chuva moderada", 65: "Chuva forte",
-    71: "Neve leve", 73: "Neve moderada", 75: "Neve forte", 77: "Grãos de neve",
-    80: "Chuva passageira leve", 81: "Chuva passageira moderada", 82: "Chuva passageira forte",
-    85: "Neve passageira leve", 86: "Neve passageira forte",
-    95: "Trovoada", 96: "Trovoada com granizo leve", 99: "Trovoada com granizo forte",
-}
-
 
 def construir() -> None:
     load_dotenv()
-    load_dotenv(DIRETORIO_BASE / "collectors" / ".env", override=False)
+    load_dotenv(DIRETORIO_BASE / "sources" / "collectors" / ".env", override=False)
 
     url_banco = (
         os.environ["DATABASE_URL"]
@@ -81,7 +67,7 @@ def construir() -> None:
     )
     motor = create_engine(url_banco)
 
-    data_dir = Path(os.environ.get("DATA_DIR", DIRETORIO_BASE / "collectors" / "data" / "raw"))
+    data_dir = Path(os.environ.get("DATA_DIR", DIRETORIO_BASE / "sources" / "data" / "raw"))
 
     conexao_duck = duckdb.connect()
 
@@ -97,7 +83,7 @@ def construir() -> None:
         DimRegiaoClimaProcessor(con).execute()
         DimSetorCensitarioProcessor(con).execute()
         DimFlagsVeiculoProcessor(con).execute()
-        DimCondicaoClimaProcessor(con, _DESCRICOES_WMO).execute()
+        DimCondicaoClimaProcessor(con, DESCRICOES_WMO).execute()
         DimRotaOpcionalProcessor(con).execute()
         DimParadaOpcionalProcessor(con).execute()
 
@@ -110,10 +96,6 @@ def construir() -> None:
         resumo(con)
 
     print("\nWarehouse salvo no PostgreSQL")
-
-
-# Retrocompatibilidade
-build = construir
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ Constelação de fatos do ETL:
   fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_flags_veiculo, dim_setor_censitario, dim_regiao_clima
   fact_viagem          → dim_tempo, dim_veiculo (agregação de fact_posicao_veiculo)
   fact_clima_horario   → dim_tempo, dim_regiao_clima, dim_condicao_clima
-Dimensões estáticas opcionais (tools/bus): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
+Dimensões estáticas opcionais (GTFS): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
 
 Hierarquia geográfica: posição GPS → setor censitário (nome_setor, IBGE) → região climática.
 fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por tempo_sk truncado na hora + regiao_sk.
@@ -13,7 +13,7 @@ fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por tempo_sk 
 Fonte dos dados (variável DW_FONTE, padrão "auto"):
   postgres  copia para memória as tabelas do PostgreSQL de DATABASE_URL (somente leitura)
   parquet   lê <DW_PARQUET_DIR>/<tabela>.parquet (padrão: tools/dw_parquet/)
-  exemplo   gera dados sintéticos no formato do ETL (bairros e setores reais de geo/data)
+  exemplo   gera dados sintéticos no formato do ETL (setores reais de sources/census_sectors/data)
   auto      tenta postgres → parquet → exemplo
 
 Visões auxiliares criadas no DuckDB (o warehouse não é alterado):
@@ -31,12 +31,10 @@ from pathlib import Path
 import duckdb
 import numpy as np
 import pandas as pd
+from etl.dims import DESCRICOES_WMO
 
 DIRETORIO_BASE = Path(__file__).resolve().parent.parent
-CAMINHO_BAIRROS = DIRETORIO_BASE / "geo" / "data" / "bairros_limpos.parquet"
-if not CAMINHO_BAIRROS.exists():
-    CAMINHO_BAIRROS = DIRETORIO_BASE / "geo" / "data" / "neighborhoods_clean.parquet"
-CAMINHO_SETORES = DIRETORIO_BASE / "geo" / "data" / "setores_sao_carlos.parquet"
+CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "census_sectors" / "data" / "setores_sao_carlos.parquet"
 
 OBRIGATORIAS = [
     "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
@@ -54,16 +52,6 @@ REGIOES = [
     (5, "Oeste", "Região Oeste (Vila Prado / Redenção / Boa Vista)", -22.0284, -47.9150),
 ]
 
-DESCRICOES_WMO: dict[int, str] = {
-    0: "Céu limpo", 1: "Principalmente limpo", 2: "Parcialmente nublado", 3: "Nublado",
-    45: "Neblina", 48: "Neblina com geada",
-    51: "Garoa leve", 53: "Garoa moderada", 55: "Garoa densa",
-    61: "Chuva leve", 63: "Chuva moderada", 65: "Chuva forte",
-    71: "Neve leve", 73: "Neve moderada", 75: "Neve forte", 77: "Grãos de neve",
-    80: "Chuva passageira leve", 81: "Chuva passageira moderada", 82: "Chuva passageira forte",
-    85: "Neve passageira leve", 86: "Neve passageira forte",
-    95: "Trovoada", 96: "Trovoada com granizo leve", 99: "Trovoada com granizo forte",
-}
 
 
 def _carregar_dotenv() -> None:
@@ -72,7 +60,7 @@ def _carregar_dotenv() -> None:
     except ImportError:
         return
     load_dotenv(DIRETORIO_BASE / ".env")
-    load_dotenv(DIRETORIO_BASE / "collectors" / ".env", override=False)
+    load_dotenv(DIRETORIO_BASE / "sources" / "collectors" / ".env", override=False)
 
 
 def conectar(fonte: str | None = None) -> tuple[duckdb.DuckDBPyConnection, str]:

@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.25.2"
+__generated_with = "0.26.0"
 app = marimo.App(width="full", app_title="OLAP — Mobilidade Urbana em São Carlos")
 
 
@@ -30,8 +30,9 @@ def _(dw, mo):
         return con.execute(sql).df()
 
     tem_rotas = "dim_rota" in disponiveis
+    tem_paradas = "dim_parada" in disponiveis and "dim_parada_rota" in disponiveis
     tem_setores = "dim_setor_censitario" in disponiveis
-    return consulta, disponiveis, fonte, tem_rotas, tem_setores
+    return consulta, disponiveis, fonte, tem_paradas, tem_rotas, tem_setores
 
 
 @app.cell(hide_code=True)
@@ -758,8 +759,464 @@ def _(alt, consulta, disponiveis, filtro_rota_id, mo):
     return graf_tempo_acumulado, mapa_itinerarios
 
 
+@app.cell
+def _(consulta, mo, tem_rotas):
+    selector_rotas = btn_animacao_rota = None
+    if tem_rotas:
+        _df = consulta("""
+            SELECT id_rota,
+                   ANY_VALUE(nome_curto) AS nome_curto,
+                   ANY_VALUE(nome_rota)  AS nome_rota,
+                   STRING_AGG(DISTINCT descricao_direcao, ' / ' ORDER BY descricao_direcao) AS direcoes
+            FROM dim_rota
+            GROUP BY id_rota
+            ORDER BY ANY_VALUE(nome_curto)
+        """)
+        _opts = {
+            f"{row['nome_curto']} — {row['nome_rota']} ({row['direcoes']})": row["id_rota"]
+            for _, row in _df.iterrows()
+        }
+        selector_rotas = mo.ui.multiselect(options=_opts, label="Linhas visíveis no mapa")
+        btn_animacao_rota = mo.ui.button(label="▶  Gerar mapa animado", kind="success")
+    return btn_animacao_rota, selector_rotas
+
+
+@app.cell
+def _(btn_animacao_rota, consulta, disponiveis, mo, selector_rotas, tem_paradas):
+    import plotly.graph_objects as _go
+
+    def _decode_poly(enc: str) -> list:
+        """Google Maps encoded polyline → lista de (lat, lon)."""
+        result = []
+        lat = lng = 0
+        idx = 0
+        while idx < len(enc):
+            for which in (0, 1):
+                shift = val = 0
+                while True:
+                    b = ord(enc[idx]) - 63
+                    idx += 1
+                    val |= (b & 0x1F) << shift
+                    shift += 5
+                    if b < 32:
+                        break
+                val = -(val >> 1) if (val & 1) else (val >> 1)
+                if which == 0:
+                    lat += val
+                else:
+                    lng += val
+            result.append((lat / 1e5, lng / 1e5))
+        return result
+
+    _CORES_ROTAS = [
+        "#e74c3c", "#3498db", "#2ecc71", "#f39c12", "#9b59b6",
+        "#1abc9c", "#e67e22", "#c0392b", "#16a085", "#8e44ad",
+        "#d35400", "#2980b9", "#27ae60", "#f1c40f", "#7d3c98",
+    ]
+
+    if selector_rotas is None or not selector_rotas.value:
+        mapa_selecao_rotas = mo.callout(
+            mo.md("Selecione ao menos uma linha no painel à direita para visualizá-la no mapa."),
+            kind="info",
+        )
+    else:
+        _ids = selector_rotas.value
+        _ids_in = ", ".join(f"'{r}'" for r in _ids)
+        _cor_map = {rid: _CORES_ROTAS[i % len(_CORES_ROTAS)] for i, rid in enumerate(_ids)}
+        _traces = []
+        _tem_forma = "dim_forma" in disponiveis
+
+        # Geometria precisa via dim_forma (encoded polylines por viagem/direção)
+        if _tem_forma:
+            _formas = consulta(f"""
+                SELECT r.id_rota, r.nome_curto, r.nome_rota, r.id_direcao, r.descricao_direcao,
+                       f.geometria_codificada
+                FROM dim_rota r
+                JOIN dim_forma f ON f.id_viagem = r.id_viagem
+                WHERE r.id_rota IN ({_ids_in})
+                QUALIFY ROW_NUMBER() OVER (PARTITION BY r.id_rota, r.id_direcao ORDER BY r.rota_sk) = 1
+                ORDER BY r.nome_curto, r.id_direcao
+            """)
+            for _, _row in _formas.iterrows():
+                _cor = _cor_map.get(str(_row["id_rota"]), "#7f8c8d")
+                _coords = _decode_poly(str(_row["geometria_codificada"]))
+                if not _coords:
+                    continue
+                _traces.append(_go.Scattermap(
+                    lat=[c[0] for c in _coords],
+                    lon=[c[1] for c in _coords],
+                    mode="lines",
+                    line=dict(color=_cor, width=4 if _row["id_direcao"] == 0 else 2),
+                    opacity=0.9 if _row["id_direcao"] == 0 else 0.55,
+                    name=f"Linha {_row['nome_curto']} — {_row['descricao_direcao']}",
+                    hovertemplate=(f"<b>Linha {_row['nome_curto']}</b> {_row['descricao_direcao']}"
+                                   f"<br>{_row['nome_rota']}<extra></extra>"),
+                    showlegend=True,
+                ))
+
+        # Paradas e (se sem dim_forma) polylines via stops
+        if tem_paradas:
+            _paradas_ord = consulta(f"""
+                SELECT p.latitude, p.longitude, p.nome AS parada,
+                       r.nome_curto, r.id_rota, r.id_direcao, r.descricao_direcao, r.nome_rota,
+                       pr.posicao
+                FROM dim_parada_rota pr
+                JOIN dim_parada p ON p.id_parada = pr.id_parada
+                JOIN dim_rota r ON r.id_rota = pr.id_rota AND r.id_viagem = pr.id_viagem
+                WHERE pr.id_rota IN ({_ids_in})
+                QUALIFY ROW_NUMBER() OVER (
+                    PARTITION BY r.id_rota, r.id_direcao, pr.posicao ORDER BY r.rota_sk
+                ) = 1
+                ORDER BY r.nome_curto, r.id_direcao, pr.posicao
+            """)
+            for (_rid, _direcao), _grp in _paradas_ord.groupby(["id_rota", "id_direcao"]):
+                _cor = _cor_map.get(str(_rid), "#7f8c8d")
+                _nc = _grp["nome_curto"].iloc[0]
+                _descdir = _grp["descricao_direcao"].iloc[0]
+                _nome_r = _grp["nome_rota"].iloc[0]
+                if not _tem_forma:
+                    _traces.append(_go.Scattermap(
+                        lat=_grp["latitude"].tolist(),
+                        lon=_grp["longitude"].tolist(),
+                        mode="lines",
+                        line=dict(color=_cor, width=4 if _direcao == 0 else 2),
+                        opacity=0.9 if _direcao == 0 else 0.55,
+                        name=f"Linha {_nc} — {_descdir}",
+                        hovertemplate=f"<b>Linha {_nc}</b> {_descdir}<br>{_nome_r}<extra></extra>",
+                        showlegend=True,
+                    ))
+                _traces.append(_go.Scattermap(
+                    lat=_grp["latitude"].tolist(),
+                    lon=_grp["longitude"].tolist(),
+                    mode="markers",
+                    marker=dict(size=7, color=_cor, opacity=0.75),
+                    name=f"Paradas {_nc} {_descdir}",
+                    text=_grp["parada"].tolist(),
+                    hovertemplate="<b>%{text}</b><br>Linha " + _nc + " " + _descdir + "<extra></extra>",
+                    showlegend=False,
+                ))
+
+        if _traces:
+            _fig_r = _go.Figure(data=_traces)
+            _fig_r.update_layout(
+                map=dict(style="carto-positron", zoom=12, center={"lat": -22.0175, "lon": -47.8908}),
+                margin={"r": 0, "t": 0, "l": 0, "b": 0},
+                height=600,
+                legend=dict(
+                    bgcolor="rgba(255,255,255,0.92)", borderwidth=1,
+                    x=0.0, y=1.0, xanchor="left", yanchor="top",
+                    font=dict(size=12),
+                ),
+            )
+            mapa_selecao_rotas = _fig_r
+        else:
+            mapa_selecao_rotas = mo.callout(
+                mo.md("Nenhuma geometria disponível. Carregue dados GTFS com `tools/bus` + `make etl`."),
+                kind="warn",
+            )
+
+    nota_animacao_rota = (
+        mo.callout(
+            mo.md("Acesse a aba **Posição dos veículos** e selecione a linha desejada na animação."),
+            kind="success",
+        )
+        if btn_animacao_rota is not None and btn_animacao_rota.value > 0
+        else mo.md("")
+    )
+    return mapa_selecao_rotas, nota_animacao_rota
+
+
+@app.cell
+def _(datas_disponiveis, mo):
+    _datas = sorted(datas_disponiveis["data"].unique())
+    animacao_dia = mo.ui.dropdown(
+        options={str(d): d for d in _datas},
+        value=str(_datas[-1]),
+        label="Dia",
+    )
+    btn_gerar_animacao = mo.ui.button(label="Gerar animação", kind="success")
+    return animacao_dia, btn_gerar_animacao
+
+
+@app.cell
+def _(animacao_dia, consulta, mo, tem_rotas):
+    from pathlib import Path as _Path
+
+    _dia = animacao_dia.value
+    _jsonl = (
+        _Path(__file__).parent.parent / "collectors" / "data" / "raw" / "vehicles"
+        / f"year={_dia.year}" / f"month={_dia.month:02d}" / f"day={_dia.day:02d}" / "vehicles.jsonl"
+    )
+    _rotas_opts = {"Todas as linhas": None}
+    animacao_rota_trips: dict = {}
+
+    if _jsonl.exists():
+        _trips_df = consulta(f"""
+            SELECT DISTINCT
+                CAST(route_id AS VARCHAR) AS route_id,
+                CAST(trip_id  AS VARCHAR) AS trip_id
+            FROM read_json_auto('{_jsonl.as_posix()}')
+        """)
+        for _rid, _grp in _trips_df.groupby("route_id"):
+            animacao_rota_trips[str(_rid)] = _grp["trip_id"].tolist()
+        _rotas_opts.update({f"Linha {rid}": rid for rid in sorted(animacao_rota_trips)})
+    elif tem_rotas:
+        _vw = consulta("SELECT id_rota, id_viagem FROM vw_rota_viagem")
+        _lb = consulta(
+            "SELECT id_rota, ANY_VALUE(rota || ' — ' || COALESCE(nome_rota, '')) AS rotulo "
+            "FROM vw_rota_viagem GROUP BY 1 ORDER BY 2"
+        )
+        for _rid, _grp in _vw.groupby("id_rota"):
+            animacao_rota_trips[str(_rid)] = _grp["id_viagem"].tolist()
+        _rotas_opts.update({row["rotulo"]: row["id_rota"] for _, row in _lb.iterrows()})
+
+    animacao_rota = mo.ui.dropdown(
+        options=_rotas_opts,
+        value="Todas as linhas",
+        label="Linha (opcional)",
+    )
+    return animacao_rota, animacao_rota_trips
+
+
+@app.cell
+def _(animacao_dia, animacao_rota, animacao_rota_trips, btn_gerar_animacao, consulta, mo, tem_paradas):
+    import numpy as _np
+    import plotly.graph_objects as _go
+
+    if btn_gerar_animacao.value == 0:
+        mapa_animado = mo.callout(
+            mo.md("Configure o **Dia** e **Linha** acima e clique em **Gerar animação** para calcular os frames."),
+            kind="info",
+        )
+    else:
+        _N = 2
+        _FRAME_MS = 100
+
+        _dia_int = int(str(animacao_dia.value).replace("-", ""))
+        _rota_id = animacao_rota.value
+        if _rota_id is not None:
+            _trips = animacao_rota_trips.get(str(_rota_id), [])
+            _trips_in = ", ".join(f"'{t}'" for t in _trips)
+            _rota_cond = f" AND f.id_viagem IN ({_trips_in})" if _trips_in else " AND FALSE"
+        else:
+            _rota_cond = ""
+
+        _route_lats = _route_lons = _route_percs = None
+        if tem_paradas and _rota_id is not None:
+            _rota_geo = consulta(f"""
+                WITH melhor_viagem AS (
+                    SELECT id_viagem
+                    FROM dim_parada_rota
+                    WHERE id_rota = '{_rota_id}'
+                    GROUP BY id_viagem
+                    ORDER BY COUNT(*) DESC
+                    LIMIT 1
+                )
+                SELECT p.latitude, p.longitude, pr.posicao
+                FROM dim_parada_rota pr
+                JOIN dim_parada p ON p.id_parada = pr.id_parada
+                JOIN melhor_viagem mv ON mv.id_viagem = pr.id_viagem
+                WHERE pr.id_rota = '{_rota_id}'
+                ORDER BY pr.posicao
+            """)
+            if len(_rota_geo) >= 2:
+                _lts = _rota_geo["latitude"].to_numpy(dtype=float)
+                _lns = _rota_geo["longitude"].to_numpy(dtype=float)
+                _dlat = _np.radians(_np.diff(_lts))
+                _dlon = _np.radians(_np.diff(_lns))
+                _a = (_np.sin(_dlat / 2) ** 2
+                      + _np.cos(_np.radians(_lts[:-1])) * _np.cos(_np.radians(_lts[1:]))
+                      * _np.sin(_dlon / 2) ** 2)
+                _cum = _np.concatenate([[0.0], _np.cumsum(2 * 6371000 * _np.arcsin(_np.sqrt(_np.clip(_a, 0, 1))))])
+                _route_percs = _cum / _cum[-1] * 100.0 if _cum[-1] > 0 else _np.linspace(0, 100, len(_lts))
+                _route_lats = _lts
+                _route_lons = _lns
+        _use_route_geo = _route_percs is not None
+
+        _df = consulta(f"""
+            WITH ranked AS (
+                SELECT ROUND(f.latitude, 4) AS latitude, ROUND(f.longitude, 4) AS longitude,
+                       ROUND(f.atraso_seg / 60.0, 1) AS atraso_min,
+                       CAST(f.perc_percorrido AS DOUBLE) AS perc_percorrido,
+                       f.tempo_sk AS momento_id,
+                       LPAD(CAST((f.tempo_sk % 10000) // 100 AS VARCHAR), 2, '0') || ':' ||
+                       LPAD(CAST(f.tempo_sk % 100 AS VARCHAR), 2, '0') AS momento,
+                       v.id_veiculo,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY v.id_veiculo, f.tempo_sk
+                           ORDER BY f.capturado_em DESC
+                       ) AS rn
+                FROM fact_posicao_veiculo f
+                JOIN dim_veiculo v ON v.veiculo_sk = f.veiculo_sk
+                WHERE f.tempo_sk // 10000 = {_dia_int}{_rota_cond}
+            )
+            SELECT latitude, longitude, atraso_min, perc_percorrido, momento, momento_id, id_veiculo
+            FROM ranked WHERE rn = 1
+            ORDER BY momento_id, id_veiculo
+        """)
+
+        if _df.empty:
+            mapa_animado = mo.md("Sem dados para o dia e filtros selecionados.")
+        else:
+            _real: dict = {}
+            _mom_to_rot: dict = {}
+            for _r in _df.to_dict("records"):
+                _mid = int(_r["momento_id"])
+                _v = str(_r["id_veiculo"])
+                if _mid not in _real:
+                    _real[_mid] = {}
+                    _mom_to_rot[_mid] = str(_r["momento"])
+                _p_raw = _r["perc_percorrido"]
+                _p = float(_p_raw) if (_p_raw is not None and _p_raw == _p_raw) else 50.0
+                _real[_mid][_v] = (float(_r["latitude"]), float(_r["longitude"]),
+                                    float(_r["atraso_min"]), _p)
+
+            _momentos = sorted(_real.keys())
+            _all_v = sorted({v for d in _real.values() for v in d})
+
+            _colorscale = [
+                [0.00, "#00c853"], [0.10, "#00c853"],
+                [0.10, "#ffd600"], [0.30, "#ffd600"],
+                [0.30, "#ff6d00"], [0.50, "#ff6d00"],
+                [0.50, "#d50000"], [1.00, "#d50000"],
+            ]
+            _colorbar = dict(
+                title=dict(text="Atraso (min)", side="right"),
+                thickness=14, len=0.6,
+                tickvals=[0, 2, 5, 10], ticktext=["0", "2", "5", "≥10"],
+                bgcolor="rgba(255,255,255,0.85)", borderwidth=0, x=1.0,
+            )
+
+            _last_lat: dict = {}
+            _last_lon: dict = {}
+            _last_dl: dict = {}
+            _frames = []
+            _slider_steps = []
+
+            for _i, _mid in enumerate(_momentos):
+                _curr = _real[_mid]
+                _nxt = _real[_momentos[_i + 1]] if _i + 1 < len(_momentos) else {}
+                for _v, _p in _curr.items():
+                    _last_lat[_v] = _p[0]; _last_lon[_v] = _p[1]; _last_dl[_v] = _p[2]
+
+                for _s in range(_N):
+                    _alpha = _s / _N
+                    _fname = f"{_mid}|{_s}"
+                    _lats, _lons, _dels, _ids = [], [], [], []
+
+                    for _v in _all_v:
+                        _cp = _curr.get(_v)
+                        _cnx = _nxt.get(_v)
+                        if _cp is not None and _cnx is not None and _alpha > 0:
+                            _pi = _cp[3] + _alpha * (_cnx[3] - _cp[3])
+                            if _use_route_geo:
+                                _lt = float(_np.interp(_pi, _route_percs, _route_lats))
+                                _ln = float(_np.interp(_pi, _route_percs, _route_lons))
+                            else:
+                                _lt = _cp[0] + _alpha * (_cnx[0] - _cp[0])
+                                _ln = _cp[1] + _alpha * (_cnx[1] - _cp[1])
+                            _dl = _cp[2] + _alpha * (_cnx[2] - _cp[2])
+                        elif _cp is not None:
+                            if _use_route_geo:
+                                _lt = float(_np.interp(_cp[3], _route_percs, _route_lats))
+                                _ln = float(_np.interp(_cp[3], _route_percs, _route_lons))
+                            else:
+                                _lt, _ln = _cp[0], _cp[1]
+                            _dl = _cp[2]
+                        elif _v in _last_lat:
+                            _lt, _ln, _dl = _last_lat[_v], _last_lon[_v], _last_dl[_v]
+                        else:
+                            _lt, _ln, _dl = None, None, 0.0
+
+                        _lats.append(_lt); _lons.append(_ln)
+                        _dels.append(_dl); _ids.append(_v)
+
+                    _frames.append(_go.Frame(
+                        data=[_go.Scattermap(
+                            lat=_lats, lon=_lons,
+                            mode="markers",
+                            marker=dict(
+                                size=14, color=_dels, colorscale=_colorscale,
+                                cmin=0, cmax=10, showscale=True, colorbar=_colorbar, opacity=0.92,
+                            ),
+                            text=_ids,
+                            customdata=[[d] for d in _dels],
+                            hovertemplate="<b>Veículo %{text}</b><br>Atraso: <b>%{customdata[0]:.1f} min</b><extra></extra>",
+                            showlegend=False,
+                        )],
+                        traces=[0],
+                        name=_fname,
+                    ))
+                    _slider_steps.append(dict(
+                        args=[[_fname], {"frame": {"duration": _FRAME_MS, "redraw": True},
+                                         "mode": "immediate", "transition": {"duration": 0}}],
+                        label=_mom_to_rot[_mid] if _s == 0 else "",
+                        method="animate",
+                    ))
+
+            _init_data = [_frames[0].data[0]]
+            if _use_route_geo:
+                _init_data.append(_go.Scattermap(
+                    lat=_route_lats.tolist(), lon=_route_lons.tolist(),
+                    mode="lines+markers",
+                    line=dict(color="#1976D2", width=3),
+                    marker=dict(size=5, color="#1976D2", opacity=0.65),
+                    opacity=0.5,
+                    hoverinfo="skip",
+                    showlegend=False,
+                ))
+
+            _fig = _go.Figure(data=_init_data, frames=_frames)
+            _fig.update_layout(
+                map=dict(style="carto-positron", zoom=12, center={"lat": -22.0175, "lon": -47.8908}),
+                margin={"r": 0, "t": 0, "l": 0, "b": 64},
+                height=720,
+                paper_bgcolor="#f8f8f8",
+                updatemenus=[dict(
+                    type="buttons",
+                    showactive=False,
+                    buttons=[
+                        dict(
+                            label="▶  Play",
+                            method="animate",
+                            args=[None, {"frame": {"duration": _FRAME_MS, "redraw": True},
+                                         "fromcurrent": True, "transition": {"duration": 0}}],
+                        ),
+                        dict(
+                            label="⏸  Pause",
+                            method="animate",
+                            args=[[None], {"frame": {"duration": 0, "redraw": False},
+                                           "mode": "immediate", "transition": {"duration": 0}}],
+                        ),
+                    ],
+                    direction="left", pad={"r": 8, "t": 8},
+                    x=0.0, y=0, xanchor="left", yanchor="top",
+                    bgcolor="rgba(255,255,255,0.92)", bordercolor="#d0d0d0",
+                    borderwidth=1, font=dict(size=13, color="#333"),
+                )],
+                sliders=[dict(
+                    steps=_slider_steps,
+                    active=0,
+                    currentvalue=dict(
+                        prefix="Horário: ", visible=True, xanchor="center",
+                        font=dict(size=14, color="#333", family="monospace"),
+                    ),
+                    pad={"b": 10, "t": 8}, len=0.86, x=0.14, y=0,
+                    bgcolor="#eeeeee", activebgcolor="#bdbdbd",
+                    bordercolor="#cccccc", borderwidth=1, tickwidth=0,
+                    font=dict(size=10, color="#888"),
+                )],
+            )
+            mapa_animado = _fig
+    return (mapa_animado,)
+
+
 @app.cell(hide_code=True)
 def _(
+    animacao_dia,
+    animacao_rota,
+    btn_animacao_rota,
+    btn_gerar_animacao,
     graf_atraso_15min,
     graf_atraso_heatmap,
     graf_atraso_percurso,
@@ -779,12 +1236,16 @@ def _(
     graf_regioes,
     graf_tempo_acumulado,
     graf_viagens_hora,
+    mapa_animado,
     mapa_itinerarios,
     mapa_posicoes,
     mapa_regioes,
+    mapa_selecao_rotas,
     mapa_setores,
     mo,
+    nota_animacao_rota,
     regiao_detalhe,
+    selector_rotas,
     tabela_rotas,
     tabela_veiculos,
     tem_rotas,
@@ -794,6 +1255,11 @@ def _(
             mo.hstack([graf_atraso_heatmap, graf_atraso_15min], widths="equal"),
             mo.hstack([graf_categoria, graf_atraso_percurso, graf_atraso_ranking], widths="equal"),
             mo.hstack([mapa_posicoes, graf_direcao], widths=[3, 2]),
+        ]),
+        "Animação": mo.vstack([
+            mo.md("### Animação da frota ao longo do tempo"),
+            mo.hstack([animacao_dia, animacao_rota, btn_gerar_animacao], justify="start", gap=2),
+            mapa_animado,
         ]),
         "Região → setor censitário": mo.vstack([
             mo.md("Roll-up / drill-down na hierarquia geográfica de **fact_posicao_veiculo**: "
@@ -818,6 +1284,14 @@ def _(
     }
     if tem_rotas:
         _abas["Rotas e itinerários"] = mo.vstack([
+            mo.hstack([
+                mapa_selecao_rotas,
+                mo.vstack([
+                    selector_rotas,
+                    btn_animacao_rota,
+                    nota_animacao_rota,
+                ], gap=1),
+            ], widths=[3, 1], align="start"),
             mo.hstack([mapa_itinerarios, graf_tempo_acumulado], widths="equal"),
             graf_prog_obs,
             tabela_rotas,

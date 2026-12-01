@@ -5,18 +5,15 @@ Processamento e recorte dos Setores Censitários do IBGE (Censo 2022) exclusivam
 Objetivo:
   - Filtrar os 476 setores de São Carlos a partir dos arquivos do estado de SP (132MB).
   - Gerar arquivos leves (< 2MB) que podem ser commitados e enviados ao GitHub (limite de 100MB).
-  - Associar os setores aos bairros oficiais para o Data Warehouse.
 
 Entrada : SP_setores_CD2022.shp, SP_setores_CD2022.dbf, SP_setores_CD2022.shx
-Saídas  : geo/data/setores_sao_carlos.parquet
-          geo/data/setores_sao_carlos.shp (e .dbf, .shx)
+Saídas  : sources/census_sectors/data/setores_sao_carlos.parquet
+          sources/census_sectors/data/setores_sao_carlos.shp (e .dbf, .shx)
 """
 
-import json
 import struct
 import sys
 from pathlib import Path
-import numpy as np
 import pandas as pd
 
 DIRETORIO_RAIZ = Path(__file__).parent.parent
@@ -26,10 +23,6 @@ ARQUIVO_SHP = DIRETORIO_RAIZ / "SP_setores_CD2022.shp"
 ARQUIVO_DBF = DIRETORIO_RAIZ / "SP_setores_CD2022.dbf"
 ARQUIVO_SHX = DIRETORIO_RAIZ / "SP_setores_CD2022.shx"
 
-ARQUIVO_BAIRROS = DIRETORIO_DADOS / "bairros_limpos.parquet"
-if not ARQUIVO_BAIRROS.exists():
-    ARQUIVO_BAIRROS = DIRETORIO_DADOS / "neighborhoods_clean.parquet"
-
 ARQUIVO_SAIDA_PARQUET = DIRETORIO_DADOS / "setores_sao_carlos.parquet"
 ARQUIVO_SAIDA_SHP = DIRETORIO_DADOS / "setores_sao_carlos.shp"
 ARQUIVO_SAIDA_DBF = DIRETORIO_DADOS / "setores_sao_carlos.dbf"
@@ -37,6 +30,20 @@ ARQUIVO_SAIDA_SHX = DIRETORIO_DADOS / "setores_sao_carlos.shx"
 
 # Código oficial do IBGE para o município de São Carlos (7 dígitos no Censo 2022)
 CODIGO_MUNICIPIO_SAO_CARLOS = "3548906"
+
+_TIPO_SITUACAO = {
+    "1": "Área urbana",
+    "2": "Expansão urbana",
+    "3": "Área urbana isolada",
+    "8": "Área rural",
+}
+
+_TIPO_SETOR = {
+    "0": "Regular",
+    "1": "Aglomerado subnormal",
+    "4": "Logradouro",
+    "7": "Área isolada",
+}
 
 
 def verificar_arquivos() -> bool:
@@ -71,7 +78,6 @@ def recortar_sao_carlos():
 
         setores = []
         registros_shp_bytes = []
-        registros_shx_tuplas = []
         registros_dbf_bytes = []
 
         for idx in range(total_registros_sp):
@@ -82,17 +88,17 @@ def recortar_sao_carlos():
             cd_mun = rec_dbf[93:100].decode("ascii", errors="ignore").strip()
 
             if cd_mun == CODIGO_MUNICIPIO_SAO_CARLOS:
-                cd_setor = rec_dbf[1:16].decode("ascii", errors="ignore").strip()
-                situacao = rec_dbf[16:22].decode("utf-8", errors="ignore").strip()
-                area_km2_str = rec_dbf[24:55].decode("ascii", errors="ignore").strip()
-                area_km2 = float(area_km2_str) if area_km2_str else 0.0
-                nm_mun = rec_dbf[100:150].decode("utf-8", errors="ignore").strip()
-                cd_dist = rec_dbf[150:159].decode("ascii", errors="ignore").strip()
-                nm_dist = rec_dbf[159:209].decode("utf-8", errors="ignore").strip()
+                cd_setor   = rec_dbf[1:16].decode("ascii", errors="ignore").strip()
+                situacao   = rec_dbf[16:22].decode("utf-8",  errors="ignore").strip()
+                cd_sit     = rec_dbf[22:23].decode("ascii", errors="ignore").strip()
+                cd_tipo    = rec_dbf[23:24].decode("ascii", errors="ignore").strip()
+                area_km2_s = rec_dbf[24:55].decode("ascii", errors="ignore").strip()
+                nm_mun     = rec_dbf[100:150].decode("utf-8", errors="ignore").strip()
+                cd_dist    = rec_dbf[150:159].decode("ascii", errors="ignore").strip()
+                nm_dist    = rec_dbf[159:209].decode("utf-8", errors="ignore").strip()
                 cd_subdist = rec_dbf[209:220].decode("ascii", errors="ignore").strip()
                 nm_subdist = rec_dbf[220:270].decode("utf-8", errors="ignore").strip()
-                cd_bairro = rec_dbf[270:283].decode("ascii", errors="ignore").strip()
-                nm_bairro_ibge = rec_dbf[283:537].decode("utf-8", errors="ignore").strip()
+                nm_nu      = rec_dbf[547:801].decode("utf-8", errors="ignore").strip()
 
                 # Leitura da geometria no SHP
                 offset_palavras, len_palavras = struct.unpack(">II", rec_shx)
@@ -104,7 +110,6 @@ def recortar_sao_carlos():
 
                 # Tipo da geometria (5 = Polygon)
                 shape_type, = struct.unpack("<I", conteudo_geometria[0:4])
-                caixa = struct.unpack("<dddd", conteudo_geometria[4:36])  # xmin, ymin, xmax, ymax
                 num_partes, num_pontos = struct.unpack("<II", conteudo_geometria[36:44])
 
                 # Desempacotar pontos para calcular centroide e WKT
@@ -121,21 +126,22 @@ def recortar_sao_carlos():
                 wkt = "POLYGON((" + ", ".join(f"{round(p[0], 6)} {round(p[1], 6)}" for p in pts) + "))"
 
                 setores.append({
-                    "setor_sk": len(setores) + 1,
-                    "cd_setor": cd_setor,
-                    "cd_mun": cd_mun,
-                    "nome_municipio": nm_mun,
-                    "cd_dist": cd_dist,
-                    "nome_distrito": nm_dist,
-                    "cd_subdist": cd_subdist,
-                    "nome_subdist": nm_subdist,
-                    "cd_bairro_ibge": cd_bairro,
-                    "nome_bairro_ibge": nm_bairro_ibge,
-                    "situacao": situacao,
-                    "area_km2": area_km2,
+                    "setor_sk":        len(setores) + 1,
+                    "cd_setor":        cd_setor,
+                    "cd_mun":          cd_mun,
+                    "nome_municipio":  nm_mun,
+                    "cd_dist":         cd_dist,
+                    "nome_distrito":   nm_dist,
+                    "cd_subdist":      cd_subdist,
+                    "nome_subdist":    nm_subdist,
+                    "situacao":        situacao or None,
+                    "tipo_situacao":   _TIPO_SITUACAO.get(cd_sit),
+                    "tipo_setor":      _TIPO_SETOR.get(cd_tipo),
+                    "area_km2":        float(area_km2_s) if area_km2_s else None,
+                    "nucleo_urbano":   nm_nu or None,
                     "longitude_centroide": round(lon_centroide, 6),
-                    "latitude_centroide": round(lat_centroide, 6),
-                    "geometria_wkt": wkt,
+                    "latitude_centroide":  round(lat_centroide, 6),
+                    "geometria_wkt":   wkt,
                 })
 
                 registros_shp_bytes.append(conteudo_geometria)
@@ -143,14 +149,6 @@ def recortar_sao_carlos():
 
     print(f"Total de setores encontrados em São Carlos: {len(setores)}")
     df_setores = pd.DataFrame(setores)
-
-    # Associar aos bairros locais de São Carlos
-    if ARQUIVO_BAIRROS.exists():
-        df_bairros = pd.read_parquet(ARQUIVO_BAIRROS)
-        df_setores = associar_a_bairros(df_setores, df_bairros)
-    else:
-        df_setores["bairro_sk"] = None
-        df_setores["nome_bairro"] = df_setores["nome_bairro_ibge"].replace("", "Desconhecido")
 
     # 1. Salvar Parquet filtrado (ultra-leve, ~200 KB)
     DIRETORIO_DADOS.mkdir(exist_ok=True)
@@ -161,31 +159,6 @@ def recortar_sao_carlos():
     # 2. Salvar Shapefile recortado de São Carlos (< 1.5 MB)
     salvar_shapefile_sao_carlos(registros_shp_bytes, registros_dbf_bytes)
 
-    return df_setores
-
-
-def associar_a_bairros(df_setores: pd.DataFrame, df_bairros: pd.DataFrame) -> pd.DataFrame:
-    """Associa cada setor censitário ao bairro mais próximo para manter hierarquia."""
-    pts_bairro = df_bairros[["latitude", "longitude", "bairro_sk", "nome"]].values
-    bairros_lat = pts_bairro[:, 0].astype(float)
-    bairros_lon = pts_bairro[:, 1].astype(float)
-
-    sks = []
-    nomes = []
-
-    for _, linha in df_setores.iterrows():
-        lat_s = linha["latitude_centroide"]
-        lon_s = linha["longitude_centroide"]
-
-        # Haversine simplificado para vincular ao bairro de referência
-        distancias = (bairros_lat - lat_s) ** 2 + (bairros_lon - lon_s) ** 2
-        idx_min = np.argmin(distancias)
-
-        sks.append(int(df_bairros.iloc[idx_min]["bairro_sk"]))
-        nomes.append(str(df_bairros.iloc[idx_min]["nome"]))
-
-    df_setores["bairro_sk"] = sks
-    df_setores["nome_bairro"] = nomes
     return df_setores
 
 

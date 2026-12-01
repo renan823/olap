@@ -4,7 +4,7 @@ Data warehouse OLAP sobre transporte público de São Carlos, SP.
 Disciplina **SCC0245 – Processamento Analítico de Dados** · ICMC/USP
 
 Coleta posições de ônibus em tempo real via API Mobilibus, enriquece com dados
-geográficos do OpenStreetMap e clima histórico real (ERA5) da Open-Meteo, e
+geográficos do IBGE (Censo 2022) e clima histórico real (ERA5) da Open-Meteo, e
 materializa uma constelação de fatos no PostgreSQL.
 
 ---
@@ -13,58 +13,73 @@ materializa uma constelação de fatos no PostgreSQL.
 
 ```
 olap/
-├── collectors/   coleta contínua → S3 (veículos + clima)
-├── etl/          S3 → PostgreSQL  (star schema / constelação)
-├── geo/          dados estáticos OSM (197 bairros de São Carlos)
-├── tools/        cliente Go para explorar a API + notebook de análise
-├── infra/        infraestrutura (PostgreSQL via Docker Compose)
-└── antigo/       código legado preservado (não usar em produção)
+├── sources/               todas as fontes de dados
+│   ├── collectors/        coletores contínuos (Docker Compose)
+│   │   ├── vehicles/        posições de ônibus (Redpanda Connect → JSONL)
+│   │   ├── weather/         clima ERA5 (Python batch → Parquet)
+│   │   ├── discovery/       descoberta de trip_ids
+│   │   └── monitor/         monitoramento dos coletores
+│   ├── census_sectors/    setores censitários IBGE Censo 2022 (setup único)
+│   └── data/raw/          saída dos coletores (não versionado)
+├── etl/                   sources/ → PostgreSQL (constelação de fatos)
+└── tools/                 acesso ao warehouse (dw.py) + dashboard (dashboard.py)
 ```
 
 ---
 
-## Arquitetura
+## Pipeline
 
-```
-Mobilibus API ──► collectors/vehicles/   (Redpanda Connect, 1 min)
-                       │
-                       ▼
-                  S3  raw/vehicles/year=/month=/day=/*.parquet
-                       │
-Open-Meteo ERA5 ──► collectors/weather/  (Python batch, diário)
-                       │
-                       ▼
-              S3  raw/clima_horaria/year=/month=/day=/*.parquet
-                       │
-                       ▼
-                  etl/build.py
-                       │
-                       ▼
-                  PostgreSQL  (constelação de fatos)
-```
+```mermaid
+flowchart LR
+    subgraph col["sources/"]
+        V["vehicles\n(Redpanda Connect)"]
+        W["weather/collect.py"]
+    end
 
-Dados brutos ficam num object store S3-compatível particionado por Hive
-(`year=/month=/day=/`). Em desenvolvimento local, o `docker-compose.yml` dentro
-de `collectors/` sobe o `adobe/s3mock` automaticamente na porta 9000.
+    subgraph raw["sources/data/raw/"]
+        J["vehicles/**/*.jsonl"]
+        P["clima_horaria/**/*.parquet"]
+    end
+
+    subgraph geo_["sources/census_sectors/"]
+        S["setores_sao_carlos.parquet"]
+    end
+
+    subgraph etl_["etl/build.py"]
+        ST["staging.py"]
+        D["dims/"]
+        F["facts/"]
+    end
+
+    PG[(PostgreSQL)]
+    DW["tools/dw.py"]
+    DASH["tools/dashboard.py\n(marimo)"]
+
+    V --> J
+    W --> P
+    J --> ST
+    P --> ST
+    S --> ST
+    ST --> D & F
+    D & F --> PG
+    PG --> DW --> DASH
+```
 
 ---
 
 ## Módulos
 
-### `collectors/` — Coletores de dados
+### `sources/collectors/` — Coletores contínuos
 
-Dois coletores que rodam em background e gravam Parquet diretamente no S3.
+Serviços Docker que rodam em background e gravam dados em `sources/data/raw/`.
 
 **Dependências:** Docker ≥ 24 e Docker Compose ≥ 2 (plugin `docker compose`).
 
 ```bash
-cd collectors
+cd sources/collectors
 cp .env.example .env   # ajuste credenciais se necessário
-make up                # sobe S3 + workers
+make up                # sobe workers
 make logs              # acompanha logs
-make peek-vehicles     # preview SQL das últimas posições
-make peek-weather      # preview SQL das últimas leituras de clima
-make explore           # REPL DuckDB interativo (views: vehicles, weather)
 make down              # derruba tudo
 ```
 
@@ -73,29 +88,27 @@ make down              # derruba tudo
 | Parâmetro | Padrão | Env var |
 |---|---|---|
 | Intervalo de coleta | 1 min | `COLLECT_INTERVAL` |
-| Janela de flush | 1 h | `FLUSH_PERIOD` |
 | Fonte | `mobilibus.com/api/vehicles` | — |
-| Destino S3 | `raw/vehicles/year=/month=/day=/` | — |
+| Destino | `sources/data/raw/vehicles/year=/month=/day=/*.jsonl` | — |
 
-Lê 331 pares `RouteID`/`TripID` de `vehicles/config/targets.json`, faz GET
-paralelo para cada viagem, descarta 404 (viagem sem veículo ativo) e acumula
-até o flush.
+Lê pares `RouteID`/`TripID` de `vehicles/config/targets.json`, faz GET paralelo
+para cada viagem e acumula em JSONL particionado por data.
 
-**Schema Parquet — `raw/vehicles/`:**
+**Schema — `raw/vehicles/**/*.jsonl`:**
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `vehicleId` | UTF8 | Identificador do veículo |
-| `positionTime` | UTF8 | Horário da posição (HH:MM:SS) |
-| `lat` / `lng` | DOUBLE | Coordenadas GPS |
-| `percTravelled` | INT64 | % da viagem concluída (0–100) |
-| `heading` | INT64 | Direção em graus (0–359) |
-| `startTime` | UTF8 | Horário de início da viagem |
-| `delay` | INT64 | Atraso em segundos (negativo = adiantado) |
-| `seq` | INT64 | Número de sequência da captura |
-| `trip_id` | UTF8 | ID da viagem |
-| `route_id` | UTF8 | ID da rota |
-| `collected_at` | UTF8 | Timestamp UTC da coleta |
+| `vehicleId` | string | Identificador do veículo |
+| `positionTime` | string | Horário da posição (HH:MM:SS) |
+| `lat` / `lng` | float | Coordenadas GPS |
+| `percTravelled` | int | % da viagem concluída (0–100) |
+| `heading` | int | Direção em graus (0–359) |
+| `startTime` | string | Horário de início da viagem |
+| `delay` | int | Atraso em segundos (negativo = adiantado) |
+| `seq` | int | Número de sequência da captura |
+| `trip_id` | string | ID da viagem |
+| `route_id` | string | ID da rota |
+| `collected_at` | string | Timestamp UTC da coleta |
 
 #### `weather/` — Clima histórico ERA5 (Python batch)
 
@@ -104,88 +117,69 @@ até o flush.
 | Frequência | Diária | — |
 | Lookback | 7 dias | `WEATHER_LOOKBACK_DAYS` |
 | Fonte | Open-Meteo Archive API (ERA5 real) | — |
-| Destino S3 | `raw/clima_horaria/year=/month=/day=/` | — |
+| Destino | `sources/data/raw/clima_horaria/year=/month=/day=/*.parquet` | — |
 
 Consulta 5 macrorregiões estratégicas de São Carlos (**Centro, Norte, Sul, Leste, Oeste**)
 no endpoint `/v1/archive` da Open-Meteo (dados ERA5 reais, granularidade horária, lag de
-~5 dias). Otimiza a coleta reduzindo 197 chamadas redundantes para apenas 5 requisições diárias,
-evitando bloqueios de API (*rate limits*) e redundâncias.
+~5 dias). Reduz 476 chamadas redundantes para apenas 5 requisições diárias.
 
 **Schema Parquet — `raw/clima_horaria/`:**
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `bairro_sk` | INT64 | Chave da Macrorregião (1..5) |
-| `osm_id` | INT64 | Identificador de referência |
-| `valid_at` | INT64 | Unix timestamp da hora medida |
-| `collected_at` | UTF8 | Timestamp UTC da coleta |
-| `requested_latitude` | DOUBLE | Latitude consultada |
-| `requested_longitude` | DOUBLE | Longitude consultada |
-| `temperature_2m` | DOUBLE | Temperatura a 2 m (°C) |
-| `relative_humidity_2m` | DOUBLE | Umidade relativa (%) |
-| `apparent_temperature` | DOUBLE | Sensação térmica (°C) |
-| `precipitation` | DOUBLE | Precipitação acumulada (mm) |
-| `rain` | DOUBLE | Chuva (mm) |
-| `weather_code` | INT64 | Código WMO da condição |
-| `wind_speed_10m` | DOUBLE | Velocidade do vento a 10 m (km/h) |
-| `wind_direction_10m` | DOUBLE | Direção do vento (graus) |
+| `regiao_sk` | int | Chave da Macrorregião (1..5) |
+| `valid_at` | int | Unix timestamp da hora medida |
+| `collected_at` | string | Timestamp UTC da coleta |
+| `requested_latitude` | float | Latitude consultada |
+| `requested_longitude` | float | Longitude consultada |
+| `temperature_2m` | float | Temperatura a 2 m (°C) |
+| `relative_humidity_2m` | float | Umidade relativa (%) |
+| `apparent_temperature` | float | Sensação térmica (°C) |
+| `precipitation` | float | Precipitação acumulada (mm) |
+| `rain` | float | Chuva (mm) |
+| `weather_code` | int | Código WMO da condição |
+| `wind_speed_10m` | float | Velocidade do vento a 10 m (km/h) |
+| `wind_direction_10m` | float | Direção do vento (graus) |
 
 ---
 
 ### `etl/` — ETL OLAP
 
-Lê os Parquets do S3 e materializa a constelação de fatos no PostgreSQL.
-
-```bash
-DATABASE_URL=postgresql://user:pass@localhost:5433/olap python etl/build.py
-```
-
-Ou pelo Makefile raiz:
+Lê os dados locais e materializa a constelação de fatos no PostgreSQL.
 
 ```bash
 make etl
+# equivalente a: uv run etl/build.py
 ```
 
 Ver seção [Modelo de Dados](#modelo-de-dados) para o schema completo.
 
 ---
 
-### `geo/` — Dados geográficos estáticos
+### `sources/census_sectors/` — Dados geográficos estáticos
 
-Scripts Python que coletam bairros e ruas de São Carlos via Overpass API
-(OpenStreetMap) e salvam em Parquet. Executar uma vez.
-
-```bash
-python geo/collect.py   # coleta OSM → JSON + Parquet
-python geo/clean.py     # deduplica e filtra → neighborhoods_clean.parquet
-```
-
-**Saída:** `geo/data/neighborhoods_clean.parquet` — 197 bairros com
-`bairro_sk`, `nome`, `tipo_osm`, `latitude`, `longitude`, `osm_id`.
-
----
-
-### `tools/` — Utilitários
-
-**`bus/`** — cliente Go que interroga a API Mobilibus para descobrir rotas,
-trips, paradas e horários. Usado para gerar o `collectors/vehicles/config/targets.json`.
+Script Python que recorta os 476 setores censitários de São Carlos do shapefile
+estadual do IBGE (Censo 2022) e grava `sources/census_sectors/data/setores_sao_carlos.parquet`.
+O arquivo já está commitado — só é necessário re-executar se atualizar a base do IBGE.
 
 ```bash
-cd tools/bus && go run ./cmd/main.go
-```
-
-**`notebook.py`** — notebook Marimo para análise e visualização.
-
-```bash
-make notebook
+# Requer SP_setores_CD2022.zip extraído na raiz do projeto
+python sources/census_sectors/process.py
 ```
 
 ---
 
-### `infra/` — Infraestrutura
+### `tools/` — Acesso ao warehouse e dashboard
+
+**`dw.py`** — abre uma conexão DuckDB com as tabelas do warehouse. Detecta
+automaticamente a fonte disponível: PostgreSQL → Parquet exportado → dados sintéticos.
+
+**`dashboard.py`** — dashboard interativo (marimo) com visualizações de atraso,
+cobertura espacial, correlação com clima e animação de rotas.
 
 ```bash
-docker compose -f infra/warehouse.yml up -d   # PostgreSQL na porta 5433
+make dashboard
+# equivalente a: uv run marimo run tools/dashboard.py
 ```
 
 ---
@@ -194,29 +188,42 @@ docker compose -f infra/warehouse.yml up -d   # PostgreSQL na porta 5433
 
 ### Constelação de fatos
 
-```
-                              dim_tempo
-                                  │
-dim_setor_censitario ──────► fact_posicao_veiculo ◄── dim_veiculo
-       │                          │
-   dim_bairro           dim_flags_veiculo (junk)
-       │
-dim_regiao_clima ──────────► fact_posicao_veiculo
-       │
-       │                     fact_viagem ◄── dim_veiculo
-       │                          │
-       │                      dim_tempo
-       │
-dim_parada ──► dim_parada_rota ◄── dim_rota ◄── dim_forma
-                                       │
-                                   dim_horario
+```mermaid
+flowchart TD
+    DT["dim_tempo"]
+    DV["dim_veiculo"]
+    DFV["dim_flags_veiculo\n(junk)"]
+    DSC["dim_setor_censitario\n(IBGE 2022)"]
+    DRC["dim_regiao_clima"]
+    DCC["dim_condicao_clima\n(WMO)"]
 
-dim_regiao_clima ──► fact_clima_horario ◄── dim_tempo
+    FPV(["fact_posicao_veiculo"])
+    FV(["fact_viagem"])
+    FCH(["fact_clima_horario"])
+
+    DT --> FPV & FV & FCH
+    DV --> FPV & FV
+    DFV --> FPV
+    DSC --> FPV
+    DRC --> FPV & FCH
+    DCC --> FCH
+
+    subgraph gtfs["opcionais · GTFS"]
+        DR["dim_rota"]
+        DF["dim_forma"]
+        DH["dim_horario"]
+        DP["dim_parada"]
+        DPR["dim_parada_rota"]
+        DR --> DF & DH
+        DR --> DPR
+        DP --> DPR
+    end
+    DR -. id_viagem .-> FPV
 ```
 
-Os fatos `fact_posicao_veiculo` e `fact_clima_horario` compartilham `dim_regiao_clima` (5 macrorregiões: Centro, Norte, Sul, Leste, Oeste)
-e `dim_tempo`, habilitando consultas **drill-across** instantâneas entre mobilidade e clima.
-O fato `fact_posicao_veiculo` conecta-se também a `dim_setor_censitario` (IBGE Censo 2022) e `dim_bairro`.
+Os fatos `fact_posicao_veiculo` e `fact_clima_horario` compartilham `dim_regiao_clima`
+(5 macrorregiões) e `dim_tempo`, habilitando consultas **drill-across** instantâneas
+entre mobilidade e clima.
 
 ---
 
@@ -230,10 +237,6 @@ O fato `fact_posicao_veiculo` conecta-se também a `dim_setor_censitario` (IBGE 
 | `nome_regiao` | Centro / Norte / Sul / Leste / Oeste |
 | `descricao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
 | `latitude` / `longitude` | Coordenadas centrais da região de medição |
-
----
-
-### Dimensões
 
 **`dim_tempo`** — granularidade: 1 minuto
 
@@ -255,43 +258,24 @@ O fato `fact_posicao_veiculo` conecta-se também a `dim_setor_censitario` (IBGE 
 | `veiculo_sk` | Chave substituta |
 | `id_veiculo` | Identificador original do veículo |
 
-**`dim_setor_censitario`** (fonte: IBGE Censo 2022)
+**`dim_setor_censitario`** — 476 setores (fonte: IBGE Censo 2022)
 
 | Coluna | Descrição |
 |---|---|
 | `setor_sk` | Chave substituta |
 | `cd_setor` | Código do setor censitário IBGE (15 dígitos) |
-| `cd_mun` / `nome_municipio` | Código e nome do município (São Carlos) |
+| `cd_mun` / `nome_municipio` | Código e nome do município |
 | `cd_dist` / `nome_distrito` | Código e nome do distrito |
 | `cd_subdist` / `nome_subdist` | Código e nome do subdistrito |
-| `bairro_sk` / `nome_bairro` | FK e nome do bairro de referência |
-| `latitude_centroide` / `longitude_centroide` | Coordenadas do centroide do setor |
-| `geometria_wkt` | Geometria do polígono em formato WKT |
-
-**`dim_bairro`** — 197 linhas (fonte: OpenStreetMap)
-
-| Coluna | Descrição |
-|---|---|
-| `bairro_sk` | Chave substituta |
-| `nome` | Nome do bairro |
-| `tipo_osm` | `neighbourhood` ou `suburb` |
-| `latitude` / `longitude` | Centroide OSM |
-| `osm_id` | ID original no OpenStreetMap |
-| `cidade` / `estado` | São Carlos / SP |
-
-**`dim_rota`** — uma linha por viagem (rota × variante × sentido)
-
-| Coluna | Descrição |
-|---|---|
-| `rota_sk` | Chave substituta |
-| `id_rota` | ID da rota na API |
-| `nome_curto` | Número da linha (01, 04 …) |
-| `nome_rota` | Nome completo |
-| `id_viagem` | ID da viagem |
-| `descricao_viagem` | Descrição da viagem |
-| `id_direcao` | 0 = Ida, 1 = Volta |
-| `descricao_direcao` | Ida / Volta |
-| `ar_condicionado` | Ar-condicionado disponível |
+| `nome_setor` | Rótulo legível (distrito · últimos 6 dígitos do setor) |
+| `situacao` | `Urbana` / `Rural` |
+| `tipo_situacao` | `Área urbana` / `Expansão urbana` / `Área urbana isolada` / `Área rural` |
+| `tipo_setor` | `Regular` / `Aglomerado subnormal` / `Logradouro` / `Área isolada` |
+| `area_km2` | Área do setor em km² |
+| `nucleo_urbano` | Nome do núcleo urbano (22 distintos; NULL para setores rurais) |
+| `regiao_sk` | FK para macrorregião climática mais próxima |
+| `latitude_centroide` / `longitude_centroide` | Coordenadas do centroide |
+| `geometria_wkt` | Polígono do setor em formato WKT |
 
 **`dim_flags_veiculo`** — junk dimension (64 combinações)
 
@@ -301,8 +285,16 @@ O fato `fact_posicao_veiculo` conecta-se também a `dim_setor_censitario` (IBGE 
 | `eh_chegando` | TRUE se `perc_percorrido ≥ 90%` |
 | `direcao_cardinal` | N / NE / L / SE / S / SO / O / NO |
 
-**`dim_parada`**, **`dim_parada_rota`**, **`dim_horario`**, **`dim_forma`** —
-dados estáticos de paradas, sequência e geometria de rotas, horários programados.
+**`dim_condicao_clima`** — códigos WMO
+
+| Coluna | Descrição |
+|---|---|
+| `condicao_sk` | Chave substituta |
+| `codigo_wmo` | Código numérico WMO |
+| `descricao` | Ex: "Chuva leve", "Trovoada" |
+
+**`dim_rota`**, **`dim_parada`**, **`dim_parada_rota`**, **`dim_horario`**, **`dim_forma`** —
+dados estáticos de paradas, sequência e geometria de rotas, horários programados (opcionais, requerem GTFS).
 
 ---
 
@@ -314,16 +306,16 @@ dados estáticos de paradas, sequência e geometria de rotas, horários programa
 |---|---|---|
 | `tempo_sk` | FK | Minuto da captura |
 | `veiculo_sk` | FK | Veículo |
-| `setor_sk` | FK | Setor Censitário do IBGE |
-| `bairro_sk` | FK | Bairro |
 | `flags_sk` | FK | Junk dimension |
+| `setor_sk` | FK | Setor Censitário do IBGE |
+| `regiao_sk` | FK | Macrorregião climática |
 | `horario_inicio` | string | Dimensão degenerada: início da viagem |
 | `capturado_em` | timestamp | Timestamp exato da captura |
 | `latitude` / `longitude` | float | Posição GPS |
-| `id_viagem` | string | Liga a `dim_rota` e `dim_forma` |
+| `direcao_graus` | int | Direção em graus (0–359) |
+| `id_viagem` | string | Liga a `dim_rota` e `dim_forma` (opcional) |
 | `perc_percorrido` | int | Semiaditivo (0–100) |
 | `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso em segundos e minutos |
-| `dist_setor_km` | float | Semiaditivo: distância ao centroide |
 | `sequencia` | int | Número de sequência da leitura |
 
 **`fact_viagem`** — grão: viagem completa (agregação de `fact_posicao_veiculo`)
@@ -341,14 +333,16 @@ dados estáticos de paradas, sequência e geometria de rotas, horários programa
 | `atraso_final_seg` | int | Atraso no último ponto registrado |
 | `perc_inicio` / `perc_fim` | int | % início e fim monitorados |
 
-**`fact_clima_horario`** — grão: leitura climática por bairro por hora
+**`fact_clima_horario`** — grão: leitura climática por região por hora
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `clima_sk` | PK | Chave substituta |
-| `tempo_sk` | FK | Hora da medição |
-| `bairro_sk` | FK | Bairro |
-| `condicao_sk` | FK | Descrição WMO |
+| `tempo_sk` | FK | Hora da medição (truncado na hora) |
+| `regiao_sk` | FK | Macrorregião |
+| `condicao_sk` | FK | Condição WMO |
+| `valido_em_ts` | timestamp | Timestamp da hora medida |
+| `coletado_em` | timestamp | Timestamp da coleta |
 | `temperatura_2m` | float | Temperatura (°C) |
 | `umidade_relativa_pct` | float | Umidade relativa (%) |
 | `temperatura_aparente` | float | Sensação térmica (°C) |
@@ -363,18 +357,15 @@ dados estáticos de paradas, sequência e geometria de rotas, horários programa
 ## Quick start completo
 
 ```bash
-# 1. Dados geográficos (uma vez)
-python geo/collect.py && python geo/clean.py
+# 1. Infraestrutura (PostgreSQL)
+docker compose up -d
 
-# 2. Infraestrutura
-docker compose -f infra/warehouse.yml up -d
+# 2. Coletores
+cd sources/collectors && make up
 
-# 3. Coletores
-cd collectors && make up
+# 3. ETL (após coletar dados suficientes)
+make etl
 
-# 4. ETL (após coletar dados suficientes)
-DATABASE_URL=postgresql://user:pass@localhost:5433/olap python etl/build.py
-
-# 5. Análise
-make notebook
+# 4. Dashboard
+make dashboard
 ```
