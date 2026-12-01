@@ -1,8 +1,13 @@
+.PHONY: etl web
+
 etl:
 	uv run etl/build.py
 
 dashboard:
 	uv run marimo run tools/dashboard.py
+
+web:
+	uv run streamlit run web/main.py
 
 bus-collect:
 	uv run sources/bus_routes/collect.py

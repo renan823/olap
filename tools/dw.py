@@ -34,7 +34,7 @@ import pandas as pd
 from etl.dims import DESCRICOES_WMO
 
 DIRETORIO_BASE = Path(__file__).resolve().parent.parent
-CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "ibge_sectors" / "data" / "setores_sao_carlos.parquet"
+CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "data" / "raw" / "ibge_sectors" / "setores_sao_carlos.parquet"
 
 OBRIGATORIAS = [
     "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
