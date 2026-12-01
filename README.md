@@ -420,20 +420,31 @@ aparecem em múltiplos fatos e habilitam consultas **drill-across** entre mobili
 
 ```mermaid
 erDiagram
-    dim_tempo {
-        bigint    tempo_sk             PK
+    dim_dia_mes_ano {
+        bigint    dia_sk               PK
         date      data_completa
         int       ano
+        int       trimestre
         int       mes
+        string    nome_mes
         int       dia
+        int       semestre
         int       dia_semana_num
         string    dia_semana_nome
         bool      eh_fim_semana
+        string    tipo_dia
+        string    nome_feriado
+        string    escopo_feriado
+    }
+    dim_hora_minuto {
+        bigint    hora_sk              PK
         int       hora
         int       minuto
         int       bucket_15min_id
         string    bucket_15min_rotulo
         string    periodo_dia
+        bool      eh_pico
+        string    faixa_pico
     }
     dim_veiculo {
         bigint    veiculo_sk           PK
@@ -475,7 +486,8 @@ erDiagram
         string    descricao
     }
     fact_posicao_veiculo {
-        bigint    tempo_sk             FK
+        bigint    dia_sk               FK
+        bigint    hora_sk              FK
         bigint    veiculo_sk           FK
         bigint    flags_sk             FK
         bigint    setor_sk             FK
@@ -494,7 +506,7 @@ erDiagram
     fact_viagem {
         bigint    viagem_sk            PK
         bigint    veiculo_sk           FK
-        bigint    tempo_sk             FK
+        bigint    dia_sk               FK
         string    horario_inicio       "deg."
         date      data_completa
         int       num_capturas
@@ -508,7 +520,8 @@ erDiagram
     }
     fact_clima_horario {
         bigint    clima_sk             PK
-        bigint    tempo_sk             FK
+        bigint    dia_sk               FK
+        bigint    hora_sk              FK
         bigint    regiao_sk            FK
         bigint    condicao_sk          FK
         timestamp valido_em_ts
@@ -572,16 +585,18 @@ erDiagram
         int       segundos_espera
     }
 
-    dim_tempo            ||--o{ fact_posicao_veiculo : ""
+    dim_dia_mes_ano      ||--o{ fact_posicao_veiculo : ""
+    dim_hora_minuto      ||--o{ fact_posicao_veiculo : ""
     dim_veiculo          ||--o{ fact_posicao_veiculo : ""
     dim_flags_veiculo    ||--o{ fact_posicao_veiculo : ""
     dim_setor_censitario ||--o{ fact_posicao_veiculo : ""
     dim_regiao_clima     ||--o{ fact_posicao_veiculo : ""
 
-    dim_tempo            ||--o{ fact_viagem          : ""
+    dim_dia_mes_ano      ||--o{ fact_viagem          : ""
     dim_veiculo          ||--o{ fact_viagem          : ""
 
-    dim_tempo            ||--o{ fact_clima_horario   : ""
+    dim_dia_mes_ano      ||--o{ fact_clima_horario   : ""
+    dim_hora_minuto      ||--o{ fact_clima_horario   : ""
     dim_regiao_clima     ||--o{ fact_clima_horario   : ""
     dim_condicao_clima   ||--o{ fact_clima_horario   : ""
 
@@ -603,8 +618,8 @@ erDiagram
 | `fato_parada_itinerario` | ✓ | ✗ | cruzamento posição × parada não implementado |
 | `fact_viagem` | ✗ | ✓ | agregação por viagem derivada das posições |
 | `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_clima` |
-| `dim_dia_mes_ano` + `dim_hora_minuto` | ✓ | ✗ | unificadas em `dim_tempo` (grão: 1 min) |
-| `dim_tempo` | ✗ | ✓ | unifica data e hora em granularidade de minuto |
+| `dim_dia_mes_ano` | ✓ | ✓ | alinhado — data com feriados (18 regras: nacionais, SP, São Carlos) |
+| `dim_hora_minuto` | ✓ | ✓ | alinhado — horário com `eh_pico` e `faixa_pico` |
 | `dim_setor_censitario` | ✗ | ✓ | 476 setores IBGE Censo 2022 com geometria WKT |
 | `dim_regiao_clima` | ✗ | ✓ | 5 macrorregiões para coleta ERA5 |
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
@@ -621,8 +636,8 @@ erDiagram
 
 | Tabela do teórico | Atributos não implementados |
 |---|---|
-| `dim_dia_mes_ano` | `nome_mes`, `trimestre`, `semestre`, `tipo_dia`, `nome_feriado`, `escopo_feriado`, `periodo_letivo` |
-| `dim_hora_minuto` | `faixa_pico`, `eh_pico` |
+| `dim_dia_mes_ano` | `periodo_letivo` (requer calendário acadêmico USP — fora de escopo) |
+| `dim_hora_minuto` | `hora_minuto` (string HH:MM — coberto por `bucket_15min_rotulo`) |
 | `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
 | `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
 | `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
@@ -641,18 +656,34 @@ erDiagram
 | `descricao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
 | `latitude` / `longitude` | Coordenadas centrais da região de medição |
 
-**`dim_tempo`** — granularidade: 1 minuto
+**`dim_dia_mes_ano`** — 1 linha por dia coberto pelos dados
 
 | Coluna | Descrição |
 |---|---|
-| `tempo_sk` | Chave substituta (`YYYYMMDDHHmm`) |
-| `data_completa` | Data |
-| `ano`, `mes`, `dia` | Hierarquia de data |
+| `dia_sk` | Chave substituta sequencial |
+| `data_completa` | Data (índice único) |
+| `ano`, `trimestre`, `mes`, `nome_mes`, `dia` | Hierarquia de data |
+| `semestre` | 1 (jan–jun) ou 2 (jul–dez) |
 | `dia_semana_num` / `dia_semana_nome` | 0=Dom … 6=Sáb |
 | `eh_fim_semana` | Booleano |
-| `hora`, `minuto` | Hierarquia de hora |
-| `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min |
+| `tipo_dia` | Feriado / Ponto facultativo / Fim de semana / Dia útil |
+| `nome_feriado` | Nome do feriado (NULL se não for) |
+| `escopo_feriado` | nacional / estadual / municipal (NULL se não for) |
+
+Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo Meeus/Jones/Butcher),
+2 pontos facultativos fixos, 1 estadual (SP — 09/07) e 1 municipal (São Carlos — 04/11).
+
+**`dim_hora_minuto`** — 1.440 linhas (todos os minutos do dia)
+
+| Coluna | Descrição |
+|---|---|
+| `hora_sk` | Chave substituta sequencial (1–1440) |
+| `hora` | 0–23 |
+| `minuto` | 0–59 |
+| `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min (0–95) |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
+| `eh_pico` | TRUE para horas 7–8 e 17–18; filtrar com `tipo_dia = 'Dia útil'` para pico efetivo |
+| `faixa_pico` | '07:00–09:00' / '17:00–19:00' / NULL |
 
 **`dim_veiculo`**
 
@@ -758,7 +789,8 @@ erDiagram
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
-| `tempo_sk` | FK | Minuto da captura |
+| `dia_sk` | FK | Dia da captura → `dim_dia_mes_ano` |
+| `hora_sk` | FK | Minuto da captura → `dim_hora_minuto` |
 | `veiculo_sk` | FK | Veículo |
 | `flags_sk` | FK | Junk dimension |
 | `setor_sk` | FK | Setor Censitário do IBGE |
@@ -778,7 +810,7 @@ erDiagram
 |---|---|---|
 | `viagem_sk` | PK | Chave substituta |
 | `veiculo_sk` | FK | Veículo |
-| `tempo_sk` | FK | Primeiro minuto da viagem |
+| `dia_sk` | FK | Dia da viagem → `dim_dia_mes_ano` |
 | `horario_inicio` | string | Horário de início |
 | `data_completa` | date | Data da viagem |
 | `num_capturas` | int | Quantidade de posições registradas |
@@ -792,7 +824,8 @@ erDiagram
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `clima_sk` | PK | Chave substituta |
-| `tempo_sk` | FK | Hora da medição (truncado na hora) |
+| `dia_sk` | FK | Dia da medição → `dim_dia_mes_ano` |
+| `hora_sk` | FK | Hora da medição (minuto=0) → `dim_hora_minuto` |
 | `regiao_sk` | FK | Macrorregião |
 | `condicao_sk` | FK | Condição WMO |
 | `valido_em_ts` | timestamp | Timestamp da hora medida |
