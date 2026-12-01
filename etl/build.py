@@ -49,11 +49,11 @@ _DATA_RAW = DIRETORIO_BASE / "sources" / "data" / "raw"
 CAMINHO_SETORES = _DATA_RAW / "ibge_sectors" / "setores_sao_carlos.parquet"
 
 _PARQUETS_ONIBUS: dict[str, Path] = {
-    "stg_rotas":         _DATA_RAW / "routes" / "routes.parquet",
-    "stg_paradas":       _DATA_RAW / "routes" / "stops.parquet",
-    "stg_paradas_rotas": _DATA_RAW / "routes" / "route_stops.parquet",
-    "stg_horarios":      _DATA_RAW / "routes" / "schedules.parquet",
-    "stg_formas":        _DATA_RAW / "routes" / "shapes.parquet",
+    "stg_rotas":         _DATA_RAW / "bus_routes" / "routes.parquet",
+    "stg_paradas":       _DATA_RAW / "bus_routes" / "stops.parquet",
+    "stg_paradas_rotas": _DATA_RAW / "bus_routes" / "route_stops.parquet",
+    "stg_horarios":      _DATA_RAW / "bus_routes" / "schedules.parquet",
+    "stg_formas":        _DATA_RAW / "bus_routes" / "shapes.parquet",
 }
 
 

@@ -20,12 +20,12 @@ olap/
 │   │   ├── discovery/       descoberta de trip_ids
 │   │   └── monitor/         monitoramento dos coletores
 │   ├── ibge_sectors/      setores censitários IBGE Censo 2022 (setup único)
-│   ├── routes/            rotas, paradas, horários e shapes Mobilibus (setup único)
+│   ├── bus_routes/        rotas, paradas, horários e shapes Mobilibus (setup único)
 │   └── data/raw/          saída de todos os coletores e setups únicos
-│       ├── vehicles/        posições em tempo real (não versionado)
-│       ├── clima_horaria/   clima ERA5 (não versionado)
+│       ├── vehicles/        posições em tempo real (versionado)
+│       ├── clima_horaria/   clima ERA5 (versionado)
 │       ├── ibge_sectors/    setores censitários (versionado)
-│       └── routes/          dados estáticos de rotas (versionado)
+│       └── bus_routes/      dados estáticos de rotas (versionado)
 ├── etl/                   sources/data/raw/ → PostgreSQL (constelação de fatos)
 └── tools/                 acesso ao warehouse (dw.py) + dashboard (dashboard.py)
 ```
@@ -41,13 +41,15 @@ flowchart LR
         W["weather/collect.py"]
     end
 
+    subgraph bus_["sources/bus_routes/"]
+        B["collect.py\n(setup único)"]
+    end
+
     subgraph raw["sources/data/raw/"]
         J["vehicles/**/*.jsonl"]
         P["clima_horaria/**/*.parquet"]
-    end
-
-    subgraph geo_["sources/data/raw/ibge_sectors/"]
-        S["setores_sao_carlos.parquet"]
+        R["bus_routes/*.parquet"]
+        S["ibge_sectors/setores_sao_carlos.parquet"]
     end
 
     subgraph etl_["etl/build.py"]
@@ -62,8 +64,10 @@ flowchart LR
 
     V --> J
     W --> P
+    B --> R
     J --> ST
     P --> ST
+    R --> ST
     S --> ST
     ST --> D & F
     D & F --> PG
@@ -170,6 +174,43 @@ O arquivo já está commitado — só é necessário re-executar se atualizar a 
 ```bash
 # Requer SP_setores_CD2022.zip extraído na raiz do projeto
 python sources/ibge_sectors/process.py
+```
+
+---
+
+### `sources/bus_routes/` — Dados estáticos de rotas (Mobilibus API)
+
+Script Python que coleta rotas, paradas, horários programados e shapes de todas as 49
+linhas monitoradas via API Mobilibus e salva em `sources/data/raw/bus_routes/`.
+Os arquivos já estão commitados — re-executar apenas se as rotas forem alteradas.
+
+```bash
+make bus-collect
+# equivalente a: uv run sources/bus_routes/collect.py
+```
+
+Dois endpoints utilizados:
+
+| Endpoint | Dados coletados |
+|---|---|
+| `/api/timetable?route_id={id}` | metadados da rota, sentidos, horários programados |
+| `/api/trip-details?trip_id={id}` | paradas da viagem, shape (Google Encoded Polyline) |
+
+**Arquivos gerados em `sources/data/raw/bus_routes/`:**
+
+| Arquivo | Registros | Descrição |
+|---|---|---|
+| `routes.parquet` | 328 | Trips × rotas (49 rotas, ~6 trips/rota por sentido) |
+| `schedules.parquet` | 3.167 | Horários programados por rota/sentido/serviço |
+| `stops.parquet` | 1.723 | Paradas únicas com coordenadas e nome |
+| `route_stops.parquet` | 12.664 | Sequência de paradas por trip |
+| `shapes.parquet` | 328 | Geometria de cada trip (polyline codificada) |
+
+Para visualizar o mapa de todas as linhas com seus shapes:
+
+```bash
+make routes-map
+# equivalente a: uv run sources/bus_routes/routes_map.py
 ```
 
 ---
@@ -482,6 +523,55 @@ erDiagram
         float     direcao_vento_graus
     }
 
+    dim_rota {
+        bigint    rota_sk              PK
+        string    id_rota
+        string    nome_curto
+        string    nome_rota
+        string    id_viagem            "deg."
+        string    descricao_viagem
+        int       id_direcao
+        string    descricao_direcao
+        bool      ar_condicionado
+    }
+    dim_horario {
+        bigint    horario_sk           PK
+        string    id_rota              FK
+        int       id_direcao
+        int       id_servico
+        string    descricao_servico
+        date      vigente_de
+        date      vigente_ate
+        bool      domingo
+        bool      segunda
+        bool      terca
+        bool      quarta
+        bool      quinta
+        bool      sexta
+        bool      sabado
+        string    horario_partida
+        string    horario_chegada
+        bool      viagem_extra
+    }
+    dim_forma {
+        string    id_viagem            PK
+        string    geometria_codificada
+    }
+    dim_parada {
+        int       id_parada            PK
+        string    nome
+        float     latitude
+        float     longitude
+    }
+    dim_parada_rota {
+        string    id_rota              FK
+        string    id_viagem            FK
+        int       id_parada            FK
+        int       posicao
+        int       segundos_intervalo
+        int       segundos_espera
+    }
+
     dim_tempo            ||--o{ fact_posicao_veiculo : ""
     dim_veiculo          ||--o{ fact_posicao_veiculo : ""
     dim_flags_veiculo    ||--o{ fact_posicao_veiculo : ""
@@ -494,6 +584,11 @@ erDiagram
     dim_tempo            ||--o{ fact_clima_horario   : ""
     dim_regiao_clima     ||--o{ fact_clima_horario   : ""
     dim_condicao_clima   ||--o{ fact_clima_horario   : ""
+
+    dim_rota             ||--o{ dim_horario          : ""
+    dim_rota             ||--o{ dim_forma            : ""
+    dim_rota             ||--o{ dim_parada_rota      : ""
+    dim_parada           ||--o{ dim_parada_rota      : ""
 ```
 
 ---
@@ -504,8 +599,8 @@ erDiagram
 
 | Tabela | Teórico | Implementado | Motivo |
 |---|---|---|---|
-| `fato_partida_programada` | ✓ | ✗ | requer GTFS de horários programados |
-| `fato_parada_itinerario` | ✓ | ✗ | requer GTFS de paradas |
+| `fato_partida_programada` | ✓ | ✗ | cruzamento horário programado × posição não implementado |
+| `fato_parada_itinerario` | ✓ | ✗ | cruzamento posição × parada não implementado |
 | `fact_viagem` | ✗ | ✓ | agregação por viagem derivada das posições |
 | `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_clima` |
 | `dim_dia_mes_ano` + `dim_hora_minuto` | ✓ | ✗ | unificadas em `dim_tempo` (grão: 1 min) |
@@ -515,8 +610,12 @@ erDiagram
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
 | `dim_situacao_operacional` | ✓ | ✗ | implementada como `dim_flags_veiculo` (junk) |
 | `dim_flags_veiculo` | ✗ | ✓ | junk dimension — equivalente à `dim_situacao_operacional` |
-| `dim_servico` | ✓ | ✗ | requer GTFS de serviços/calendário |
-| `dim_parada` | ✓ | ✓ | presente mas opcional (requer GTFS de paradas) |
+| `dim_servico` | ✓ | ✗ | calendário de serviços não implementado |
+| `dim_parada` | ✓ | ✓ | 1.723 paradas via `sources/bus_routes/` |
+| `dim_rota` | ✓ | ✓ | 328 trips × 49 rotas via `sources/bus_routes/` |
+| `dim_horario` | ✗ | ✓ | 3.167 horários programados via `sources/bus_routes/` |
+| `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
+| `dim_parada_rota` | ✗ | ✓ | 12.664 registros de sequência rota×parada via `sources/bus_routes/` |
 
 #### Atributos ausentes na implementação
 
@@ -597,8 +696,59 @@ erDiagram
 | `codigo_wmo` | Código numérico WMO |
 | `descricao` | Ex: "Chuva leve", "Trovoada" |
 
-**`dim_rota`**, **`dim_parada`**, **`dim_parada_rota`**, **`dim_horario`**, **`dim_forma`** —
-dados estáticos de paradas, sequência e geometria de rotas, horários programados (opcionais, requerem GTFS).
+**`dim_rota`** — fonte: `sources/data/raw/bus_routes/routes.parquet`
+
+| Coluna | Descrição |
+|---|---|
+| `rota_sk` | Chave substituta |
+| `id_rota` | ID da rota na API Mobilibus |
+| `nome_curto` | Número da linha (ex: "06") |
+| `nome_rota` | Nome completo (ex: "Cardinalli x Vila São José") |
+| `id_viagem` | ID da trip (dimensão degenerada na fato) |
+| `descricao_viagem` | Descrição do sentido/horário |
+| `id_direcao` | 0 = Ida, 1 = Volta |
+| `descricao_direcao` | "Ida" / "Volta" |
+| `ar_condicionado` | Booleano |
+
+**`dim_horario`** — fonte: `sources/data/raw/bus_routes/schedules.parquet`
+
+| Coluna | Descrição |
+|---|---|
+| `horario_sk` | Chave substituta |
+| `id_rota` | FK natural para `dim_rota` |
+| `id_direcao` | 0 = Ida, 1 = Volta |
+| `id_servico` | ID do calendário de serviço |
+| `descricao_servico` | "Dias úteis" / "Sábado" / "Domingo" |
+| `vigente_de` / `vigente_ate` | Período de vigência |
+| `domingo` … `sabado` | Booleanos de dias de operação |
+| `horario_partida` / `horario_chegada` | HH:MM |
+| `viagem_extra` | TRUE para partidas extras |
+
+**`dim_forma`** — fonte: `sources/data/raw/bus_routes/shapes.parquet`
+
+| Coluna | Descrição |
+|---|---|
+| `id_viagem` | PK natural (trip_id) |
+| `geometria_codificada` | Trajeto em Google Encoded Polyline |
+
+**`dim_parada`** — fonte: `sources/data/raw/bus_routes/stops.parquet`
+
+| Coluna | Descrição |
+|---|---|
+| `id_parada` | ID da parada na API Mobilibus |
+| `nome` | Nome da parada |
+| `latitude` / `longitude` | Coordenadas GPS |
+
+**`dim_parada_rota`** — fonte: `sources/data/raw/bus_routes/route_stops.parquet`
+
+| Coluna | Descrição |
+|---|---|
+| `id_rota` | FK natural para `dim_rota` |
+| `id_viagem` | Trip associada |
+| `id_parada` | FK natural para `dim_parada` |
+| `posicao` | Ordem da parada na sequência da trip |
+| `segundos_intervalo` | Tempo de viagem desde a parada anterior |
+| `segundos_espera` | Tempo de permanência na parada |
 
 ---
 
@@ -664,12 +814,18 @@ dados estáticos de paradas, sequência e geometria de rotas, horários programa
 # 1. Infraestrutura (PostgreSQL)
 docker compose up -d
 
-# 2. Coletores
+# 2. Coletores contínuos
 cd sources/collectors && make up
 
-# 3. ETL (após coletar dados suficientes)
+# 3. Dados estáticos de rotas (setup único — já commitado)
+make bus-collect
+
+# 4. ETL (após coletar dados suficientes)
 make etl
 
-# 4. Dashboard
+# 5. Dashboard
 make dashboard
+
+# (opcional) Mapa interativo de todas as linhas
+make routes-map
 ```

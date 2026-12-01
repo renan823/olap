@@ -5,10 +5,10 @@ dashboard:
 	uv run marimo run tools/dashboard.py
 
 bus-collect:
-	uv run sources/routes/collect.py
+	uv run sources/bus_routes/collect.py
 
 routes-map:
-	uv run sources/routes/routes_map.py
+	uv run sources/bus_routes/routes_map.py
 
 # Copia Parquet de sources/data/ e dumpa o warehouse PostgreSQL para backup/
 backup:

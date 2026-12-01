@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Coleta dados estáticos da API Mobilibus e salva em sources/data/raw/routes/:
+Coleta dados estáticos da API Mobilibus e salva em sources/data/raw/bus_routes/:
   routes.parquet, schedules.parquet, stops.parquet,
   route_stops.parquet, shapes.parquet
 
-Uso: uv run sources/routes/collect.py
+Uso: uv run sources/bus_routes/collect.py
 """
 
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-DATA_DIR = Path(__file__).parent.parent / "data" / "raw" / "routes"
+DATA_DIR = Path(__file__).parent.parent / "data" / "raw" / "bus_routes"
 ROUTES_PATH = (
     Path(__file__).parent.parent.parent
     / "sources" / "collectors" / "vehicles" / "config" / "routes.json"

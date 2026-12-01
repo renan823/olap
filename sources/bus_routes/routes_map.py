@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Mapa interativo de todas as linhas de ônibus com shapes da API Mobilibus.
-Lê shapes.parquet e routes.parquet de sources/data/raw/routes/ (gerados por collect.py).
+Lê shapes.parquet e routes.parquet de sources/data/raw/bus_routes/ (gerados por collect.py).
 
-Uso: uv run sources/routes/routes_map.py
+Uso: uv run sources/bus_routes/routes_map.py
 """
 
 import http.server
@@ -15,7 +15,7 @@ from pathlib import Path
 import folium
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent.parent / "data" / "raw" / "routes"
+DATA_DIR = Path(__file__).parent.parent / "data" / "raw" / "bus_routes"
 OUT = Path(__file__).parent / "routes_map.html"
 PORT = 8767
 
