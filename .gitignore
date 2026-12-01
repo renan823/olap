@@ -7,7 +7,6 @@ Microsoft/
 .tools/
 __marimo__/
 sources/*.zip
-sources/data/
 
 # Arquivos brutos do IBGE para todo o Estado de SP (>100MB)
 SP_setores_CD2022*

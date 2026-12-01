@@ -7,8 +7,8 @@ Objetivo:
   - Gerar arquivos leves (< 2MB) que podem ser commitados e enviados ao GitHub (limite de 100MB).
 
 Entrada : SP_setores_CD2022.shp, SP_setores_CD2022.dbf, SP_setores_CD2022.shx
-Saídas  : sources/ibge_sectors/data/setores_sao_carlos.parquet
-          sources/ibge_sectors/data/setores_sao_carlos.shp (e .dbf, .shx)
+Saídas  : sources/data/raw/ibge_sectors/setores_sao_carlos.parquet
+          sources/data/raw/ibge_sectors/setores_sao_carlos.shp (e .dbf, .shx)
 """
 
 import struct
@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 DIRETORIO_RAIZ = Path(__file__).parent.parent
-DIRETORIO_DADOS = Path(__file__).parent / "data"
+DIRETORIO_DADOS = DIRETORIO_RAIZ / "data" / "raw" / "ibge_sectors"
 
 ARQUIVO_SHP = DIRETORIO_RAIZ / "SP_setores_CD2022.shp"
 ARQUIVO_DBF = DIRETORIO_RAIZ / "SP_setores_CD2022.dbf"
