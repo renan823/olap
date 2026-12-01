@@ -578,7 +578,7 @@ erDiagram
     }
     dim_parada {
         int       id_parada            PK
-        string    nome
+        string    endereco
         float     latitude
         float     longitude
     }
@@ -629,18 +629,6 @@ erDiagram
 | Tabela | Atributos ausentes | Viável sem nova fonte? |
 |---|---|---|
 
-#### Atributos simplificados em `dim_parada`
-
-A API Mobilibus não expõe dados de endereço estruturado para as paradas. O modelo teórico prevê os seguintes atributos que não puderam ser implementados:
-
-| Atributo teórico | Motivo da ausência |
-|---|---|
-| `endereco` / `via_principal` | API retorna apenas nome da parada, sem endereço |
-| `tipo_parada` | Campo não disponível na API Mobilibus |
-| `cidade` / `estado` | Inferível (São Carlos/SP), mas não coletado |
-| `dist_centroide_bairro_km` | Calculável via haversine com `dim_setor_censitario`, mas não materializado |
-
-A implementação atual (`id_parada`, `nome`, `latitude`, `longitude`) cobre o mínimo necessário para as consultas de cobertura.
 
 ---
 
@@ -768,7 +756,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | Coluna | Descrição |
 |---|---|
 | `id_parada` | ID da parada na API Mobilibus |
-| `nome` | Nome da parada |
+| `endereco` | Endereço completo retornado pela API (rua, bairro, cidade, CEP) |
 | `latitude` / `longitude` | Coordenadas GPS |
 
 **`dim_parada_rota`** — fonte: `sources/data/raw/bus_routes/route_stops.parquet`

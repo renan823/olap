@@ -8,7 +8,7 @@ class DimParadaOpcionalProcessor(BaseProcessor):
         CREATE TABLE dim_parada AS
         SELECT
             stop_id  AS id_parada,
-            name     AS nome,
+            name     AS endereco,
             lat      AS latitude,
             lng      AS longitude
         FROM stg_paradas
