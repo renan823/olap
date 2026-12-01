@@ -54,9 +54,9 @@ def _(dw, disponiveis, fonte, mo):
 @app.cell
 def _(consulta, tem_rotas):
     datas_disponiveis = consulta(
-        "SELECT DISTINCT data_completa::DATE AS data, eh_fim_semana FROM dim_tempo "
-        "WHERE tempo_sk // 10000 IN (SELECT DISTINCT tempo_sk // 10000 FROM fact_posicao_veiculo "
-        "UNION SELECT DISTINCT tempo_sk // 10000 FROM fact_clima_horario) ORDER BY 1"
+        "SELECT DISTINCT dia_sk, data_completa::DATE AS data, eh_fim_semana FROM dim_dia_mes_ano "
+        "WHERE dia_sk IN (SELECT DISTINCT dia_sk FROM fact_posicao_veiculo "
+        "UNION SELECT DISTINCT dia_sk FROM fact_clima_horario) ORDER BY 1"
     )
     datas_disponiveis["data"] = datas_disponiveis["data"].dt.date
     opcoes_regioes = consulta("SELECT regiao_sk, nome_regiao FROM dim_regiao_clima ORDER BY regiao_sk")
@@ -95,8 +95,8 @@ def _(datas_disponiveis, filtro_datas, filtro_regioes, filtro_rotas, filtro_tipo
     _d = datas_disponiveis[(datas_disponiveis["data"] >= _ini) & (datas_disponiveis["data"] <= _fim)]
     if filtro_tipo_dia.value != "Todos":
         _d = _d[_d["eh_fim_semana"] == (filtro_tipo_dia.value == "Fins de semana")]
-    dias_filtro = ", ".join(_d["data"].map(lambda d: d.strftime("%Y%m%d")))
-    _tempo = f"f.tempo_sk // 10000 IN ({dias_filtro})" if dias_filtro else "FALSE"
+    dias_filtro = ", ".join(_d["dia_sk"].astype(str))
+    _tempo = f"f.dia_sk IN ({dias_filtro})" if dias_filtro else "FALSE"
     _regioes = ", ".join(str(r) for r in filtro_regioes.value)
     _rotas = ", ".join(f"'{r}'" for r in filtro_rotas.value)
     filtro_rota_id = f"CAST(id_rota AS VARCHAR) IN ({_rotas})" if _rotas else "TRUE"
@@ -169,8 +169,10 @@ def _(consulta, filtro_clima, filtro_posicao, filtro_viagem, mo):
 @app.cell
 def _(alt, consulta, filtro_posicao, mo, ordem_semana):
     _df = consulta(f"""
-        SELECT t.dia_semana_nome, t.hora, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
-        FROM fact_posicao_veiculo f JOIN dim_tempo t USING (tempo_sk)
+        SELECT d.dia_semana_nome, h.hora, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
+        FROM fact_posicao_veiculo f
+        JOIN dim_dia_mes_ano d USING (dia_sk)
+        JOIN dim_hora_minuto h USING (hora_sk)
         WHERE {filtro_posicao} GROUP BY ALL
     """)
     graf_atraso_heatmap = mo.md("Sem dados") if _df.empty else alt.Chart(
@@ -187,10 +189,12 @@ def _(alt, consulta, filtro_posicao, mo, ordem_semana):
 @app.cell
 def _(alt, consulta, filtro_posicao, mo):
     _df = consulta(f"""
-        SELECT t.bucket_15min_id, t.bucket_15min_rotulo,
-               CASE WHEN t.eh_fim_semana THEN 'Fim de semana' ELSE 'Dia útil' END AS tipo_dia,
+        SELECT h.bucket_15min_id, h.bucket_15min_rotulo,
+               CASE WHEN d.eh_fim_semana THEN 'Fim de semana' ELSE 'Dia útil' END AS tipo_dia,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
-        FROM fact_posicao_veiculo f JOIN dim_tempo t USING (tempo_sk)
+        FROM fact_posicao_veiculo f
+        JOIN dim_dia_mes_ano d USING (dia_sk)
+        JOIN dim_hora_minuto h USING (hora_sk)
         WHERE {filtro_posicao} GROUP BY ALL ORDER BY 1
     """)
     graf_atraso_15min = mo.md("Sem dados") if _df.empty else alt.Chart(
@@ -237,9 +241,9 @@ def _(alt, consulta, escala_categorias, filtro_posicao, mo, ordem_cardinal, orde
 @app.cell
 def _(alt, consulta, filtro_posicao, mo):
     _df = consulta(f"""
-        SELECT LEAST(f.perc_percorrido // 10 * 10, 90) AS faixa_percurso, t.periodo_dia,
+        SELECT LEAST(f.perc_percorrido // 10 * 10, 90) AS faixa_percurso, h.periodo_dia,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas
-        FROM fact_posicao_veiculo f JOIN dim_tempo t USING (tempo_sk)
+        FROM fact_posicao_veiculo f JOIN dim_hora_minuto h USING (hora_sk)
         WHERE {filtro_posicao} GROUP BY ALL
     """)
     graf_atraso_percurso = mo.md("Sem dados") if _df.empty else alt.Chart(
@@ -439,8 +443,8 @@ def _(alt, consulta, filtro_viagem, mo):
         SELECT f.viagem_sk, v.id_veiculo, f.horario_inicio, f.data_completa::DATE AS data, f.num_capturas,
                f.atraso_medio_seg / 60.0 AS atraso_medio_min, f.atraso_final_seg / 60.0 AS atraso_final_min,
                f.atraso_maximo_seg / 60.0 AS atraso_maximo_min, f.perc_fim - f.perc_inicio AS cobertura_pct,
-               t.hora, t.dia_semana_nome
-        FROM fact_viagem f JOIN dim_veiculo v USING (veiculo_sk) JOIN dim_tempo t USING (tempo_sk)
+               CAST(SUBSTR(CAST(f.horario_inicio AS VARCHAR), 1, 2) AS INT) AS hora, d.dia_semana_nome
+        FROM fact_viagem f JOIN dim_veiculo v USING (veiculo_sk) JOIN dim_dia_mes_ano d USING (dia_sk)
         WHERE {filtro_viagem}
     """)
     viagens = _df
@@ -494,9 +498,12 @@ def _(alt, mo, ordem_semana, viagens):
 @app.cell
 def _(alt, consulta, escala_regioes, filtro_clima, mo):
     _df = consulta(f"""
-        SELECT CAST(t.data_completa AS TIMESTAMP) + TO_HOURS(CAST(t.hora AS BIGINT)) AS momento, r.nome_regiao,
+        SELECT CAST(d.data_completa AS TIMESTAMP) + TO_HOURS(CAST(h.hora AS BIGINT)) AS momento, r.nome_regiao,
                f.temperatura_2m, f.temperatura_aparente, f.precipitacao_mm, f.umidade_relativa_pct, f.velocidade_vento_kmh
-        FROM vw_clima_hora f JOIN dim_tempo t USING (tempo_sk) JOIN dim_regiao_clima r USING (regiao_sk)
+        FROM vw_clima_hora f
+        JOIN dim_dia_mes_ano d USING (dia_sk)
+        JOIN dim_hora_minuto h USING (hora_sk)
+        JOIN dim_regiao_clima r USING (regiao_sk)
         WHERE {filtro_clima}
     """)
     _num = _df.select_dtypes(include="number").columns
@@ -603,21 +610,23 @@ def _(clima, consulta, mo, px):
 def _(consulta, filtro_posicao):
     posicao_clima = consulta(f"""
         WITH p AS (
-            SELECT (f.tempo_sk // 100) * 100 AS tempo_hora, f.regiao_sk,
+            SELECT f.dia_sk, hp.hora, f.regiao_sk,
                    SUM(f.atraso_seg) / 60.0 AS soma_atraso, COUNT(*) AS capturas
-            FROM fact_posicao_veiculo f WHERE {filtro_posicao} GROUP BY ALL
+            FROM fact_posicao_veiculo f
+            JOIN dim_hora_minuto hp ON hp.hora_sk = f.hora_sk
+            WHERE {filtro_posicao} GROUP BY ALL
         )
-        SELECT p.tempo_hora, p.soma_atraso, p.capturas, r.nome_regiao, t.hora,
+        SELECT (p.dia_sk * 100 + p.hora) AS tempo_hora, p.soma_atraso, p.capturas, r.nome_regiao, p.hora,
                c.precipitacao_mm, c.temperatura_2m, cc.descricao AS condicao,
                CASE WHEN c.precipitacao_mm = 0 THEN '1. Sem chuva'
                     WHEN c.precipitacao_mm < 2.5 THEN '2. Fraca (< 2,5 mm)'
                     WHEN c.precipitacao_mm < 7.6 THEN '3. Moderada (2,5–7,6 mm)'
                     ELSE '4. Forte (≥ 7,6 mm)' END AS faixa_chuva
         FROM p
-        JOIN vw_clima_hora c ON c.tempo_sk = p.tempo_hora AND c.regiao_sk = p.regiao_sk
+        JOIN dim_hora_minuto hc ON hc.hora = p.hora AND hc.minuto = 0
+        JOIN vw_clima_hora c ON c.dia_sk = p.dia_sk AND c.hora_sk = hc.hora_sk AND c.regiao_sk = p.regiao_sk
         JOIN dim_condicao_clima cc ON cc.condicao_sk = c.condicao_sk
         JOIN dim_regiao_clima r ON r.regiao_sk = p.regiao_sk
-        JOIN dim_tempo t ON t.tempo_sk = p.tempo_hora
     """)
     return (posicao_clima,)
 
@@ -683,7 +692,7 @@ def _(alt, consulta, dias_filtro, disponiveis, filtro_posicao, filtro_rota_id, m
             WITH r AS (SELECT id_rota, ANY_VALUE(rota) AS rota, ANY_VALUE(nome_rota) AS nome_rota FROM vw_rota_viagem GROUP BY 1),
             p AS (
                 SELECT rv.id_rota, COUNT(*) AS capturas, COUNT(DISTINCT f.veiculo_sk) AS veiculos,
-                       COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.tempo_sk // 10000)) AS viagens_observadas,
+                       COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.dia_sk)) AS viagens_observadas,
                        AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
                        AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) * 100 AS pct_no_horario
                 FROM fact_posicao_veiculo f JOIN vw_rota_viagem rv ON rv.id_viagem = CAST(f.id_viagem AS VARCHAR)
@@ -696,7 +705,7 @@ def _(alt, consulta, dias_filtro, disponiveis, filtro_posicao, filtro_rota_id, m
         tabela_rotas = mo.ui.table(_rotas, selection=None, label="Resumo por rota (fact_posicao_veiculo × dim_rota)")
     if "dim_horario" in disponiveis and dias_filtro:
         _df = consulta(f"""
-            WITH d AS (SELECT DISTINCT data_completa::DATE AS data, dia_semana_num FROM dim_tempo WHERE tempo_sk // 10000 IN ({dias_filtro})),
+            WITH d AS (SELECT DISTINCT data_completa::DATE AS data, dia_semana_num FROM dim_dia_mes_ano WHERE dia_sk IN ({dias_filtro})),
             prog AS (
                 SELECT CAST(SUBSTR(h.horario_partida, 1, 2) AS INT) AS hora, COUNT(*) AS partidas
                 FROM dim_horario h JOIN d ON d.data BETWEEN COALESCE(h.vigente_de, DATE '1900-01-01') AND COALESCE(h.vigente_ate, DATE '2999-12-31')
@@ -705,8 +714,8 @@ def _(alt, consulta, dias_filtro, disponiveis, filtro_posicao, filtro_rota_id, m
                 WHERE {filtro_rota_id.replace("id_rota", "h.id_rota")} GROUP BY 1
             ),
             obs AS (
-                SELECT CAST(SUBSTR(f.horario_inicio, 1, 2) AS INT) AS hora,
-                       COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.tempo_sk // 10000)) AS partidas
+                SELECT CAST(SUBSTR(CAST(f.horario_inicio AS VARCHAR), 1, 2) AS INT) AS hora,
+                       COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.dia_sk)) AS partidas
                 FROM fact_posicao_veiculo f WHERE {filtro_posicao} GROUP BY 1
             )
             SELECT hora, 'Programadas (dim_horario)' AS tipo, partidas FROM prog
@@ -920,7 +929,7 @@ def _(btn_animacao_rota, consulta, disponiveis, mo, selector_rotas, tem_paradas)
             mo.md("Acesse a aba **Posição dos veículos** e selecione a linha desejada na animação."),
             kind="success",
         )
-        if btn_animacao_rota is not None and btn_animacao_rota.value > 0
+        if btn_animacao_rota is not None and (btn_animacao_rota.value or 0) > 0
         else mo.md("")
     )
     return mapa_selecao_rotas, nota_animacao_rota
@@ -992,7 +1001,7 @@ def _(animacao_dia, animacao_rota, animacao_rota_trips, btn_gerar_animacao, cons
         _N = 2
         _FRAME_MS = 100
 
-        _dia_int = int(str(animacao_dia.value).replace("-", ""))
+        _dia_str = str(animacao_dia.value)
         _rota_id = animacao_rota.value
         if _rota_id is not None:
             _trips = animacao_rota_trips.get(str(_rota_id), [])
@@ -1038,17 +1047,18 @@ def _(animacao_dia, animacao_rota, animacao_rota_trips, btn_gerar_animacao, cons
                 SELECT ROUND(f.latitude, 4) AS latitude, ROUND(f.longitude, 4) AS longitude,
                        ROUND(f.atraso_seg / 60.0, 1) AS atraso_min,
                        CAST(f.perc_percorrido AS DOUBLE) AS perc_percorrido,
-                       f.tempo_sk AS momento_id,
-                       LPAD(CAST((f.tempo_sk % 10000) // 100 AS VARCHAR), 2, '0') || ':' ||
-                       LPAD(CAST(f.tempo_sk % 100 AS VARCHAR), 2, '0') AS momento,
+                       (h.hora * 100 + h.minuto) AS momento_id,
+                       h.hora_minuto AS momento,
                        v.id_veiculo,
                        ROW_NUMBER() OVER (
-                           PARTITION BY v.id_veiculo, f.tempo_sk
+                           PARTITION BY v.id_veiculo, f.hora_sk
                            ORDER BY f.capturado_em DESC
                        ) AS rn
                 FROM fact_posicao_veiculo f
+                JOIN dim_dia_mes_ano d ON d.dia_sk = f.dia_sk
+                JOIN dim_hora_minuto h ON h.hora_sk = f.hora_sk
                 JOIN dim_veiculo v ON v.veiculo_sk = f.veiculo_sk
-                WHERE f.tempo_sk // 10000 = {_dia_int}{_rota_cond}
+                WHERE d.data_completa = DATE '{_dia_str}'{_rota_cond}
             )
             SELECT latitude, longitude, atraso_min, perc_percorrido, momento, momento_id, id_veiculo
             FROM ranked WHERE rn = 1

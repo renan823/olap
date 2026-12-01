@@ -166,10 +166,10 @@ def _criar_visoes(con: duckdb.DuckDBPyConnection) -> None:
         SELECT v.viagem_sk, p.id_viagem, p.regiao_sk
         FROM fact_viagem v
         JOIN (
-            SELECT veiculo_sk, horario_inicio, dia_sk, hora_sk,
+            SELECT veiculo_sk, horario_inicio, dia_sk,
                    CAST(ANY_VALUE(id_viagem) AS VARCHAR) AS id_viagem, ANY_VALUE(regiao_sk) AS regiao_sk
             FROM fact_posicao_veiculo GROUP BY ALL
-        ) p USING (veiculo_sk, horario_inicio, dia_sk, hora_sk)
+        ) p USING (veiculo_sk, horario_inicio, dia_sk)
     """)
     tem_rota = con.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'dim_rota'"
