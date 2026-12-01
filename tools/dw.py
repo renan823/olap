@@ -2,13 +2,13 @@
 Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/dashboard.py).
 
 Constelação de fatos do ETL:
-  fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_flags_veiculo, dim_setor_censitario, dim_regiao_clima
+  fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_flags_veiculo, dim_setor_censitario
   fact_viagem          → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo (agregação de fact_posicao_veiculo)
-  fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_clima, dim_condicao_clima
+  fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
 Dimensões estáticas opcionais (GTFS): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
 
-Hierarquia geográfica: posição GPS → setor censitário (nome_setor, IBGE) → região climática.
-fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por dia_sk + hora_sk (truncado na hora) + regiao_sk.
+Hierarquia geográfica: posição GPS → setor censitário (IBGE) → dim_regiao_cidade (outrigger).
+fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por dia_sk + hora_sk; região via dim_setor_censitario.regiao_sk.
 
 Fonte dos dados (variável DW_FONTE, padrão "auto"):
   postgres  copia para memória as tabelas do PostgreSQL de DATABASE_URL (somente leitura)
@@ -37,7 +37,7 @@ DIRETORIO_BASE = Path(__file__).resolve().parent.parent
 CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "data" / "raw" / "ibge_sectors" / "setores_sao_carlos.parquet"
 
 OBRIGATORIAS = [
-    "dim_dia_mes_ano", "dim_hora_minuto", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
+    "dim_dia_mes_ano", "dim_hora_minuto", "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
     "dim_flags_veiculo", "dim_condicao_clima",
     "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
 ]
@@ -166,9 +166,12 @@ def _criar_visoes(con: duckdb.DuckDBPyConnection) -> None:
         SELECT v.viagem_sk, p.id_viagem, p.regiao_sk
         FROM fact_viagem v
         JOIN (
-            SELECT veiculo_sk, horario_inicio, dia_sk,
-                   CAST(ANY_VALUE(id_viagem) AS VARCHAR) AS id_viagem, ANY_VALUE(regiao_sk) AS regiao_sk
-            FROM fact_posicao_veiculo GROUP BY ALL
+            SELECT f.veiculo_sk, f.horario_inicio, f.dia_sk,
+                   CAST(ANY_VALUE(f.id_viagem) AS VARCHAR) AS id_viagem,
+                   ANY_VALUE(s.regiao_sk) AS regiao_sk
+            FROM fact_posicao_veiculo f
+            LEFT JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
+            GROUP BY ALL
         ) p USING (veiculo_sk, horario_inicio, dia_sk)
     """)
     tem_rota = con.execute(
@@ -471,14 +474,14 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     pos["flags_sk"] = [flags_idx[(c, bool(h), d)] for c, h, d in chaves]
     pos["atraso_min"] = (pos["atraso_seg"] / 60).round(2)
     fact_posicao = pos[[
-        "dia_sk", "hora_sk", "veiculo_sk", "flags_sk", "setor_sk", "regiao_sk", "horario_inicio",
+        "dia_sk", "hora_sk", "veiculo_sk", "flags_sk", "setor_sk", "horario_inicio",
         "capturado_em", "latitude", "longitude", "direcao_graus", "id_viagem", "perc_percorrido",
         "atraso_seg", "atraso_min", "sequencia",
     ]]
 
     tabelas = {
         "dim_dia_mes_ano": dim_dia_mes_ano, "dim_hora_minuto": dim_hora_minuto,
-        "dim_veiculo": dim_veiculo, "dim_regiao_clima": dim_regiao,
+        "dim_veiculo": dim_veiculo, "dim_regiao_cidade": dim_regiao,
         "dim_setor_censitario": dim_setor, "dim_flags_veiculo": dim_flags,
         "dim_condicao_clima": dim_cond, "dim_rota": dim_rota, "dim_horario": dim_horario,
         "dim_parada": dim_parada, "dim_parada_rota": dim_parada_rota,

@@ -59,7 +59,7 @@ def _(consulta, tem_rotas):
         "UNION SELECT DISTINCT dia_sk FROM fact_clima_horario) ORDER BY 1"
     )
     datas_disponiveis["data"] = datas_disponiveis["data"].dt.date
-    opcoes_regioes = consulta("SELECT regiao_sk, nome_regiao FROM dim_regiao_clima ORDER BY regiao_sk")
+    opcoes_regioes = consulta("SELECT regiao_sk, nome_regiao FROM dim_regiao_cidade ORDER BY regiao_sk")
     opcoes_rotas = consulta(
         "SELECT id_rota, ANY_VALUE(rota || ' — ' || COALESCE(nome_rota, '')) AS rotulo "
         "FROM vw_rota_viagem GROUP BY 1 ORDER BY 2"
@@ -332,7 +332,9 @@ def _(alt, consulta, escala_regioes, filtro_posicao, mo):
     _df = consulta(f"""
         SELECT r.nome_regiao, AVG(f.atraso_seg) / 60.0 AS atraso_medio_min, COUNT(*) AS capturas,
                COUNT(DISTINCT f.setor_sk) AS setores
-        FROM fact_posicao_veiculo f JOIN dim_regiao_clima r ON r.regiao_sk = f.regiao_sk
+        FROM fact_posicao_veiculo f
+        JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
+        JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
         WHERE {filtro_posicao} GROUP BY 1
     """)
     graf_regioes = mo.md("Sem dados") if _df.empty else alt.Chart(
@@ -357,13 +359,13 @@ def _(mo, opcoes_regioes):
 
 @app.cell
 def _(alt, consulta, escala_regioes, filtro_posicao, mo, px, regiao_detalhe):
-    _cond = f" AND f.regiao_sk = {regiao_detalhe.value}" if regiao_detalhe.value else ""
+    _cond = f" AND s.regiao_sk = {regiao_detalhe.value}" if regiao_detalhe.value else ""
     _setores = consulta(f"""
         SELECT s.cd_setor, COALESCE(s.nome_setor, s.cd_setor) AS localidade,
                r.nome_regiao, ROUND(AVG(f.atraso_seg) / 60.0, 2) AS atraso_medio_min, COUNT(*) AS capturas
         FROM fact_posicao_veiculo f
         JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
-        JOIN dim_regiao_clima r ON r.regiao_sk = f.regiao_sk
+        JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
         WHERE {filtro_posicao}{_cond} GROUP BY ALL HAVING COUNT(*) >= 30 ORDER BY 4 DESC LIMIT 20
     """)
     graf_setores = mo.md("Sem dados") if _setores.empty else alt.Chart(
@@ -387,7 +389,7 @@ def _(alt, consulta, escala_regioes, filtro_posicao, mo, px, regiao_detalhe):
                COALESCE(ROUND(dados.atraso_medio_min, 2), 0.0) AS atraso_medio_min,
                COALESCE(dados.capturas, 0) AS capturas
         FROM dim_setor_censitario s
-        JOIN dim_regiao_clima r ON r.regiao_sk = s.regiao_sk
+        JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
         LEFT JOIN (
             SELECT f.setor_sk,
                    AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
@@ -503,7 +505,7 @@ def _(alt, consulta, escala_regioes, filtro_clima, mo):
         FROM vw_clima_hora f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         JOIN dim_hora_minuto h USING (hora_sk)
-        JOIN dim_regiao_clima r USING (regiao_sk)
+        JOIN dim_regiao_cidade r USING (regiao_sk)
         WHERE {filtro_clima}
     """)
     _num = _df.select_dtypes(include="number").columns
@@ -550,11 +552,11 @@ def _(alt, consulta, filtro_clima, mo):
 
 @app.cell
 def _(clima, consulta, mo, px):
-    _reg = consulta("SELECT nome_regiao, descricao, latitude, longitude FROM dim_regiao_clima")
+    _reg = consulta("SELECT nome_regiao, descricao, latitude, longitude FROM dim_regiao_cidade")
     _setores_fundo = consulta("""
         SELECT s.latitude_centroide AS latitude, s.longitude_centroide AS longitude,
                COALESCE(s.nome_setor, s.cd_setor) AS localidade, r.nome_regiao
-        FROM dim_setor_censitario s JOIN dim_regiao_clima r USING (regiao_sk)
+        FROM dim_setor_censitario s JOIN dim_regiao_cidade r USING (regiao_sk)
     """)
     if clima.empty:
         mapa_regioes = mo.md("Sem dados")
@@ -610,10 +612,11 @@ def _(clima, consulta, mo, px):
 def _(consulta, filtro_posicao):
     posicao_clima = consulta(f"""
         WITH p AS (
-            SELECT f.dia_sk, hp.hora, f.regiao_sk,
+            SELECT f.dia_sk, hp.hora, s.regiao_sk,
                    SUM(f.atraso_seg) / 60.0 AS soma_atraso, COUNT(*) AS capturas
             FROM fact_posicao_veiculo f
             JOIN dim_hora_minuto hp ON hp.hora_sk = f.hora_sk
+            LEFT JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
             WHERE {filtro_posicao} GROUP BY ALL
         )
         SELECT (p.dia_sk * 100 + p.hora) AS tempo_hora, p.soma_atraso, p.capturas, r.nome_regiao, p.hora,
@@ -626,7 +629,7 @@ def _(consulta, filtro_posicao):
         JOIN dim_hora_minuto hc ON hc.hora = p.hora AND hc.minuto = 0
         JOIN vw_clima_hora c ON c.dia_sk = p.dia_sk AND c.hora_sk = hc.hora_sk AND c.regiao_sk = p.regiao_sk
         JOIN dim_condicao_clima cc ON cc.condicao_sk = c.condicao_sk
-        JOIN dim_regiao_clima r ON r.regiao_sk = p.regiao_sk
+        JOIN dim_regiao_cidade r ON r.regiao_sk = p.regiao_sk
     """)
     return (posicao_clima,)
 
@@ -1273,7 +1276,7 @@ def _(
         ]),
         "Região → setor censitário": mo.vstack([
             mo.md("Roll-up / drill-down na hierarquia geográfica de **fact_posicao_veiculo**: "
-                  "`dim_regiao_clima` → `dim_setor_censitario`."),
+                  "`dim_regiao_cidade` (outrigger) → `dim_setor_censitario`."),
             mo.hstack([graf_regioes, regiao_detalhe], widths=[3, 1], align="center"),
             mo.hstack([graf_setores, mapa_setores], widths="equal"),
         ]),
@@ -1287,7 +1290,7 @@ def _(
         ]),
         "Clima × atraso": mo.vstack([
             mo.md("Drill-across entre **fact_posicao_veiculo** e **fact_clima_horario** pelas dimensões conformadas "
-                  "`dim_tempo` (hora) e `dim_regiao_clima`."),
+                  "`dim_tempo` (hora) e `dim_regiao_cidade`."),
             mo.hstack([graf_chuva_atraso, graf_condicao_atraso], widths="equal"),
             mo.hstack([graf_dispersao_clima, graf_regiao_chuva], widths="equal"),
         ]),

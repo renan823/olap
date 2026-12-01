@@ -21,7 +21,7 @@ class DimSetorCensitarioProcessor(BaseProcessor):
             tipo_setor          VARCHAR(30),
             area_km2            DOUBLE PRECISION,
             nucleo_urbano       VARCHAR(100),
-            regiao_sk           BIGINT REFERENCES dim_regiao_clima(regiao_sk),
+            regiao_sk           BIGINT REFERENCES dim_regiao_cidade(regiao_sk),
             latitude_centroide  DOUBLE PRECISION,
             longitude_centroide DOUBLE PRECISION,
             geometria_wkt       TEXT
@@ -54,7 +54,7 @@ class DimSetorCensitarioProcessor(BaseProcessor):
         FROM stg_setor_censitario s
         CROSS JOIN LATERAL (
             SELECT regiao_sk
-            FROM dim_regiao_clima rc
+            FROM dim_regiao_cidade rc
             ORDER BY (power(rc.latitude - s.latitude_centroide, 2)
                     + power(rc.longitude - s.longitude_centroide, 2)) ASC
             LIMIT 1
@@ -71,6 +71,6 @@ class DimSetorCensitarioProcessor(BaseProcessor):
         self._con.execute(text("ALTER TABLE dim_setor_censitario ADD PRIMARY KEY (setor_sk)"))
         self._con.execute(text(
             "ALTER TABLE dim_setor_censitario"
-            " ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_clima(regiao_sk)"
+            " ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_cidade(regiao_sk)"
         ))
         self._registrar("dim_setor_censitario")

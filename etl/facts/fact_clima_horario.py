@@ -38,7 +38,7 @@ class FactClimaHorarioProcessor(BaseProcessor):
         self._con.execute(text("ALTER TABLE fact_clima_horario ADD PRIMARY KEY (clima_sk)"))
         self._con.execute(text(
             "ALTER TABLE fact_clima_horario"
-            " ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_clima(regiao_sk)"
+            " ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_cidade(regiao_sk)"
         ))
         self._con.execute(text(
             "ALTER TABLE fact_clima_horario"

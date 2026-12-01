@@ -6,7 +6,10 @@ class DimFlagsVeiculoProcessor(BaseProcessor):
     def execute(self) -> None:
         combos = [
             (c, h, d)
-            for c in ["No horário", "Atraso leve", "Atraso moderado", "Atraso severo"]
+            for c in [
+                "Não informado", "Adiantado",
+                "No horário", "Atraso leve", "Atraso moderado", "Atraso severo",
+            ]
             for h in [True, False]
             for d in ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]
         ]

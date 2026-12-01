@@ -10,11 +10,11 @@ _REGIOES = [
 ]
 
 
-class DimRegiaoClimaProcessor(BaseProcessor):
+class DimRegiaoCidadeProcessor(BaseProcessor):
     @property
     def query(self) -> str:
         return """
-        CREATE TABLE dim_regiao_clima (
+        CREATE TABLE dim_regiao_cidade (
             regiao_sk   BIGINT PRIMARY KEY,
             nome_regiao VARCHAR(20)  NOT NULL,
             descricao   VARCHAR(100) NOT NULL,
@@ -26,7 +26,7 @@ class DimRegiaoClimaProcessor(BaseProcessor):
     def execute(self) -> None:
         self._con.execute(text(self.query))
         self._con.execute(text("""
-        INSERT INTO dim_regiao_clima (regiao_sk, nome_regiao, descricao, latitude, longitude)
+        INSERT INTO dim_regiao_cidade (regiao_sk, nome_regiao, descricao, latitude, longitude)
         VALUES (:sk, :nome, :desc, :lat, :lon)
         """), _REGIOES)
-        self._registrar("dim_regiao_clima")
+        self._registrar("dim_regiao_cidade")

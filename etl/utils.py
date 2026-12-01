@@ -23,10 +23,11 @@ _STAGING = [
 
 def limpar_tabelas(con) -> None:
     for tabela in [
-        "fact_clima_horario", "fact_viagem", "fact_posicao_veiculo",
+        "fact_clima_horario", "fact_parada_itinerario", "fact_partida_programada",
+        "fact_viagem", "fact_posicao_veiculo",
         "dim_flags_veiculo", "dim_condicao_clima",
         "dim_horario", "dim_forma", "dim_parada_rota", "dim_parada", "dim_rota",
-        "dim_veiculo", "dim_setor_censitario", "dim_regiao_clima",
+        "dim_veiculo", "dim_setor_censitario", "dim_regiao_cidade",
         "dim_hora_minuto", "dim_dia_mes_ano",
     ]:
         con.execute(text(f"DROP TABLE IF EXISTS {tabela} CASCADE"))
@@ -40,10 +41,11 @@ def limpar_staging(con) -> None:
 def resumo(con) -> None:
     tabelas = [
         "dim_dia_mes_ano", "dim_hora_minuto",
-        "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
+        "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
         "dim_flags_veiculo", "dim_condicao_clima",
         "dim_rota", "dim_parada", "dim_parada_rota", "dim_horario", "dim_forma",
-        "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
+        "fact_posicao_veiculo", "fact_viagem",
+        "fact_partida_programada", "fact_parada_itinerario", "fact_clima_horario",
     ]
     print(f"\n  {'Tabela':<30} {'Linhas':>8}")
     print(f"  {'-'*30} {'-'*8}")

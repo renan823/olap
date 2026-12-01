@@ -481,7 +481,7 @@ erDiagram
         float     longitude_centroide
         text      geometria_wkt
     }
-    dim_regiao_clima {
+    dim_regiao_cidade {
         bigint    regiao_sk            PK
         string    nome_regiao
         string    descricao
@@ -493,57 +493,6 @@ erDiagram
         int       codigo_wmo
         string    descricao
     }
-    fact_posicao_veiculo {
-        bigint    dia_sk               FK
-        bigint    hora_sk              FK
-        bigint    veiculo_sk           FK
-        bigint    flags_sk             FK
-        bigint    setor_sk             FK
-        bigint    regiao_sk            FK
-        string    horario_inicio       "deg."
-        timestamp capturado_em
-        float     latitude
-        float     longitude
-        int       direcao_graus
-        string    id_viagem            "deg."
-        int       perc_percorrido
-        int       atraso_seg
-        float     atraso_min
-        int       sequencia
-    }
-    fact_viagem {
-        bigint    viagem_sk            PK
-        bigint    veiculo_sk           FK
-        bigint    dia_sk               FK
-        string    horario_inicio       "deg."
-        date      data_completa
-        int       num_capturas
-        float     atraso_medio_seg
-        float     atraso_medio_min
-        int       atraso_minimo_seg
-        int       atraso_maximo_seg
-        int       atraso_final_seg
-        int       perc_inicio
-        int       perc_fim
-    }
-    fact_clima_horario {
-        bigint    clima_sk             PK
-        bigint    dia_sk               FK
-        bigint    hora_sk              FK
-        bigint    regiao_sk            FK
-        bigint    condicao_sk          FK
-        timestamp valido_em_ts
-        timestamp coletado_em
-        float     temperatura_2m
-        float     umidade_relativa_pct
-        float     temperatura_aparente
-        float     precipitacao_mm
-        float     chuva_mm
-        int       codigo_wmo           "deg."
-        float     velocidade_vento_kmh
-        float     direcao_vento_graus
-    }
-
     dim_rota {
         bigint    rota_sk              PK
         string    id_rota
@@ -592,26 +541,104 @@ erDiagram
         int       segundos_intervalo
         int       segundos_espera
     }
+    fact_posicao_veiculo {
+        bigint    dia_sk               FK
+        bigint    hora_sk              FK
+        bigint    veiculo_sk           FK
+        bigint    flags_sk             FK
+        bigint    setor_sk             FK
+        bigint    rota_sk              FK
+        string    horario_inicio       "deg."
+        string    id_viagem            "deg."
+        timestamp capturado_em
+        float     latitude
+        float     longitude
+        int       direcao_graus
+        int       perc_percorrido
+        int       atraso_seg
+        float     atraso_min
+        int       sequencia
+    }
+    fact_viagem {
+        bigint    viagem_sk            PK
+        bigint    veiculo_sk           FK
+        bigint    dia_sk               FK
+        string    horario_inicio       "deg."
+        date      data_completa
+        int       num_capturas
+        float     atraso_medio_seg
+        float     atraso_medio_min
+        int       atraso_minimo_seg
+        int       atraso_maximo_seg
+        int       atraso_final_seg
+        int       perc_inicio
+        int       perc_fim
+    }
+    fact_partida_programada {
+        bigint    dia_sk               FK
+        bigint    hora_sk              FK
+        bigint    horario_sk           FK
+        int       quantidade_partidas
+        float     duracao_prevista_min
+        int       quantidade_partidas_extras
+    }
+    fact_parada_itinerario {
+        bigint    dia_sk               FK
+        bigint    rota_sk              FK
+        int       id_parada            FK
+        bigint    setor_sk             FK
+        int       posicao              "deg."
+        int       quantidade_ocorrencias
+        int       tempo_previsto_acumulado_seg
+    }
+    fact_clima_horario {
+        bigint    clima_sk             PK
+        bigint    dia_sk               FK
+        bigint    hora_sk              FK
+        bigint    regiao_sk            FK
+        bigint    condicao_sk          FK
+        timestamp valido_em_ts
+        timestamp coletado_em
+        float     temperatura_2m
+        float     umidade_relativa_pct
+        float     temperatura_aparente
+        float     precipitacao_mm
+        float     chuva_mm
+        int       codigo_wmo           "deg."
+        float     velocidade_vento_kmh
+        float     direcao_vento_graus
+    }
 
-    dim_dia_mes_ano      ||--o{ fact_posicao_veiculo : ""
-    dim_hora_minuto      ||--o{ fact_posicao_veiculo : ""
-    dim_veiculo          ||--o{ fact_posicao_veiculo : ""
-    dim_flags_veiculo    ||--o{ fact_posicao_veiculo : ""
-    dim_setor_censitario ||--o{ fact_posicao_veiculo : ""
-    dim_regiao_clima     ||--o{ fact_posicao_veiculo : ""
+    dim_dia_mes_ano      ||--o{ fact_posicao_veiculo    : ""
+    dim_hora_minuto      ||--o{ fact_posicao_veiculo    : ""
+    dim_veiculo          ||--o{ fact_posicao_veiculo    : ""
+    dim_flags_veiculo    ||--o{ fact_posicao_veiculo    : ""
+    dim_setor_censitario ||--o{ fact_posicao_veiculo    : ""
+    dim_rota             ||--o{ fact_posicao_veiculo    : ""
 
-    dim_dia_mes_ano      ||--o{ fact_viagem          : ""
-    dim_veiculo          ||--o{ fact_viagem          : ""
+    dim_dia_mes_ano      ||--o{ fact_viagem             : ""
+    dim_veiculo          ||--o{ fact_viagem             : ""
 
-    dim_dia_mes_ano      ||--o{ fact_clima_horario   : ""
-    dim_hora_minuto      ||--o{ fact_clima_horario   : ""
-    dim_regiao_clima     ||--o{ fact_clima_horario   : ""
-    dim_condicao_clima   ||--o{ fact_clima_horario   : ""
+    dim_dia_mes_ano      ||--o{ fact_partida_programada : ""
+    dim_hora_minuto      ||--o{ fact_partida_programada : ""
+    dim_horario          ||--o{ fact_partida_programada : ""
 
-    dim_rota             ||--o{ dim_horario          : ""
-    dim_rota             ||--o{ dim_forma            : ""
-    dim_rota             ||--o{ dim_parada_rota      : ""
-    dim_parada           ||--o{ dim_parada_rota      : ""
+    dim_dia_mes_ano      ||--o{ fact_parada_itinerario  : ""
+    dim_rota             ||--o{ fact_parada_itinerario  : ""
+    dim_parada           ||--o{ fact_parada_itinerario  : ""
+    dim_setor_censitario ||--o{ fact_parada_itinerario  : ""
+
+    dim_dia_mes_ano      ||--o{ fact_clima_horario      : ""
+    dim_hora_minuto      ||--o{ fact_clima_horario      : ""
+    dim_regiao_cidade    ||--o{ fact_clima_horario      : ""
+    dim_condicao_clima   ||--o{ fact_clima_horario      : ""
+
+    dim_regiao_cidade    ||--o{ dim_setor_censitario    : ""
+
+    dim_rota             ||--o{ dim_horario             : ""
+    dim_rota             ||--o{ dim_forma               : ""
+    dim_rota             ||--o{ dim_parada_rota         : ""
+    dim_parada           ||--o{ dim_parada_rota         : ""
 ```
 
 ---
@@ -622,16 +649,16 @@ erDiagram
 
 | Tabela | Teórico | Implementado | Motivo |
 |---|---|---|---|
-| `fato_partida_programada` | ✓ | ✗ | cruzamento horário programado × posição não implementado |
-| `fato_parada_itinerario` | ✓ | ✗ | cruzamento posição × parada não implementado |
+| `fato_partida_programada` | ✓ | ✓ | `rota_sk` e `servico_sk` substituídos por `horario_sk` (ver atributos ausentes) |
+| `fato_parada_itinerario` | ✓ | ✓ | `bairro_sk` substituído por `setor_sk` → `dim_setor_censitario` |
 | `fact_viagem` | ✗ | ✓ | agregação por viagem derivada das posições |
-| `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_clima` |
+| `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_cidade` |
 | `dim_setor_censitario` | ✗ | ✓ | 476 setores IBGE Censo 2022 com geometria WKT |
-| `dim_regiao_clima` | ✗ | ✓ | 5 macrorregiões para coleta ERA5 |
+| `dim_regiao_cidade` | ✗ | ✓ | 5 macrorregiões da cidade; usada como outrigger de `dim_setor_censitario` e FK direta em `fact_clima_horario` (ERA5) |
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
 | `dim_situacao_operacional` | ✓ | ✗ | implementada como `dim_flags_veiculo` (junk) |
 | `dim_flags_veiculo` | ✗ | ✓ | junk dimension — equivalente à `dim_situacao_operacional` |
-| `dim_servico` | ✓ | ✗ | calendário de serviços não implementado |
+| `dim_servico` | ✓ | ✗ | função absorvida por `dim_horario` em `fact_partida_programada` |
 | `dim_parada` | ✓ | ✓ | 1.723 paradas via `sources/bus_routes/` |
 | `dim_horario` | ✗ | ✓ | 3.167 horários programados via `sources/bus_routes/` |
 | `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
@@ -644,13 +671,14 @@ erDiagram
 | `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
 | `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
 | `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
-| `fato_clima_horario` | `probabilidade_precipitacao_pct`, `cobertura_nuvens_pct` |
+| `fato_partida_programada` | `rota_sk` (separado) e `servico_sk` — substituídos por `horario_sk` que agrega rota, serviço e horário numa só FK |
+| `fato_clima_horario` | `probabilidade_precipitacao_pct`, `cobertura_nuvens_pct` (campo ausente na fonte ERA5) |
 
 ---
 
 ### Dimensões
 
-**`dim_regiao_clima`** — 5 Macrorregiões de São Carlos
+**`dim_regiao_cidade`** — 5 Macrorregiões de São Carlos
 
 | Coluna | Descrição |
 |---|---|
@@ -716,15 +744,15 @@ Fonte: Pró-Reitoria de Graduação USP — `calendario2026.pdf` / `calendario20
 | `tipo_setor` | `Regular` / `Aglomerado subnormal` / `Logradouro` / `Área isolada` |
 | `area_km2` | Área do setor em km² |
 | `nucleo_urbano` | Nome do núcleo urbano (22 distintos; NULL para setores rurais) |
-| `regiao_sk` | FK para macrorregião climática mais próxima |
+| `regiao_sk` | FK para macrorregião da cidade mais próxima (outrigger → `dim_regiao_cidade`) |
 | `latitude_centroide` / `longitude_centroide` | Coordenadas do centroide |
 | `geometria_wkt` | Polígono do setor em formato WKT |
 
-**`dim_flags_veiculo`** — junk dimension (64 combinações)
+**`dim_flags_veiculo`** — junk dimension (96 combinações)
 
 | Coluna | Valores |
 |---|---|
-| `categoria_atraso` | No horário / Atraso leve / Atraso moderado / Atraso severo |
+| `categoria_atraso` | Não informado / Adiantado / No horário / Atraso leve / Atraso moderado / Atraso severo |
 | `eh_chegando` | TRUE se `perc_percorrido ≥ 90%` |
 | `direcao_cardinal` | N / NE / L / SE / S / SO / O / NO |
 
@@ -802,8 +830,8 @@ Fonte: Pró-Reitoria de Graduação USP — `calendario2026.pdf` / `calendario20
 | `hora_sk` | FK | Minuto da captura → `dim_hora_minuto` |
 | `veiculo_sk` | FK | Veículo |
 | `flags_sk` | FK | Junk dimension |
-| `setor_sk` | FK | Setor Censitário do IBGE |
-| `regiao_sk` | FK | Macrorregião climática |
+| `setor_sk` | FK | Setor Censitário do IBGE (acesso à região via `dim_setor_censitario.regiao_sk`) |
+| `rota_sk` | FK | Rota → `dim_rota` (opcional; NULL se viagem sem cadastro GTFS) |
 | `horario_inicio` | string | Dimensão degenerada: início da viagem |
 | `capturado_em` | timestamp | Timestamp exato da captura |
 | `latitude` / `longitude` | float | Posição GPS |
@@ -835,7 +863,7 @@ Fonte: Pró-Reitoria de Graduação USP — `calendario2026.pdf` / `calendario20
 | `clima_sk` | PK | Chave substituta |
 | `dia_sk` | FK | Dia da medição → `dim_dia_mes_ano` |
 | `hora_sk` | FK | Hora da medição (minuto=0) → `dim_hora_minuto` |
-| `regiao_sk` | FK | Macrorregião |
+| `regiao_sk` | FK | Macrorregião → `dim_regiao_cidade` |
 | `condicao_sk` | FK | Condição WMO |
 | `valido_em_ts` | timestamp | Timestamp da hora medida |
 | `coletado_em` | timestamp | Timestamp da coleta |

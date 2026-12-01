@@ -12,10 +12,12 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
                 *,
                 (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo') AS capturado_em,
                 CASE
-                    WHEN atraso_seg <= 60  THEN 'No horário'
-                    WHEN atraso_seg <= 180 THEN 'Atraso leve'
-                    WHEN atraso_seg <= 300 THEN 'Atraso moderado'
-                    ELSE 'Atraso severo'
+                    WHEN atraso_seg IS NULL THEN 'Não informado'
+                    WHEN atraso_seg < -60   THEN 'Adiantado'
+                    WHEN atraso_seg <= 60   THEN 'No horário'
+                    WHEN atraso_seg <= 180  THEN 'Atraso leve'
+                    WHEN atraso_seg <= 300  THEN 'Atraso moderado'
+                    ELSE                        'Atraso severo'
                 END AS categoria_atraso,
                 perc_percorrido >= 90 AS eh_chegando,
                 CASE
@@ -36,7 +38,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             v.veiculo_sk,
             f.flags_sk,
             e.setor_sk,
-            sc.regiao_sk,
+            r.rota_sk,
             e.horario_inicio,
             e.capturado_em,
             e.latitude,
@@ -55,7 +57,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
         JOIN  dim_flags_veiculo     f  ON f.categoria_atraso = e.categoria_atraso
                                      AND f.eh_chegando      = e.eh_chegando
                                      AND f.direcao_cardinal = e.direcao_cardinal
-        LEFT JOIN dim_setor_censitario sc ON sc.setor_sk = e.setor_sk
+        LEFT JOIN dim_rota             r  ON r.id_viagem = e.id_viagem
         """
 
     def execute(self) -> None:
