@@ -442,6 +442,7 @@ erDiagram
         string    tipo_dia
         string    nome_feriado
         string    escopo_feriado
+        bool      periodo_letivo
     }
     dim_hora_minuto {
         bigint    hora_sk              PK
@@ -640,7 +641,6 @@ erDiagram
 
 | Tabela do teórico | Atributos não implementados |
 |---|---|
-| `dim_dia_mes_ano` | `periodo_letivo` (requer calendário acadêmico USP — fora de escopo) |
 | `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
 | `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
 | `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
@@ -659,7 +659,7 @@ erDiagram
 | `descricao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
 | `latitude` / `longitude` | Coordenadas centrais da região de medição |
 
-**`dim_dia_mes_ano`** — 1 linha por dia coberto pelos dados
+**`dim_dia_mes_ano`** — 1 linha por dia; range mínimo = menor data nos dados, máximo = 31/12 do ano corrente
 
 | Coluna | Descrição |
 |---|---|
@@ -670,11 +670,15 @@ erDiagram
 | `dia_semana_num` / `dia_semana_nome` | 0=Dom … 6=Sáb |
 | `eh_fim_semana` | Booleano |
 | `tipo_dia` | Feriado / Ponto facultativo / Fim de semana / Dia útil |
-| `nome_feriado` | Nome do feriado (NULL se não for) |
-| `escopo_feriado` | nacional / estadual / municipal (NULL se não for) |
+| `nome_feriado` | Nome do feriado; `'Sem feriado'` se não for |
+| `escopo_feriado` | nacional / estadual / municipal; `'Não se aplica'` se não for |
+| `periodo_letivo` | `true` se o dia cai dentro de um semestre letivo da USP (São Carlos) |
 
 Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo Meeus/Jones/Butcher),
 2 pontos facultativos fixos, 1 estadual (SP — 09/07) e 1 municipal (São Carlos — 04/11).
+
+Períodos letivos cobertos: calendários USP 2026 e 2027 (`etl/periodos_letivos.py`).
+Fonte: Pró-Reitoria de Graduação USP — `calendario2026.pdf` / `calendario2027.pdf`.
 
 **`dim_hora_minuto`** — 1.440 linhas (todos os minutos do dia)
 

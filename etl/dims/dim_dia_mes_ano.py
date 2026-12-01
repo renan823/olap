@@ -3,6 +3,7 @@ from datetime import date
 from sqlalchemy import text
 
 from ..feriados import calcular_feriados
+from ..periodos_letivos import calcular_periodos_letivos
 from ..utils import BaseProcessor
 
 
@@ -22,7 +23,21 @@ class DimDiaMesAnoProcessor(BaseProcessor):
             ) t
         """)).fetchone()
         current = date.today().year
-        return (row[0] or current, row[1] or current)
+        return (row[0] or current, max(row[1] or current, current))
+
+    def _criar_tmp_periodos_letivos(self, periodos: dict) -> None:
+        self._con.execute(text("DROP TABLE IF EXISTS _tmp_periodos_letivos"))
+        self._con.execute(text("""
+            CREATE TEMP TABLE _tmp_periodos_letivos (
+                data_completa DATE PRIMARY KEY
+            )
+        """))
+        if periodos:
+            params = [{"d": str(d)} for d in periodos]
+            self._con.execute(
+                text("INSERT INTO _tmp_periodos_letivos VALUES (:d)"),
+                params,
+            )
 
     def _criar_tmp_feriados(self, feriados: dict) -> None:
         self._con.execute(text("DROP TABLE IF EXISTS _tmp_feriados"))
@@ -78,14 +93,18 @@ class DimDiaMesAnoProcessor(BaseProcessor):
                 CASE WHEN EXTRACT(DOW FROM d)::INT IN (0, 6)
                      THEN 'Fim de semana' ELSE 'Dia útil' END
             )                                                 AS tipo_dia,
-            f.nome_feriado,
-            f.escopo_feriado
+            COALESCE(f.nome_feriado,   'Sem feriado')  AS nome_feriado,
+            COALESCE(f.escopo_feriado, 'Não se aplica') AS escopo_feriado,
+            pl.data_completa IS NOT NULL                      AS periodo_letivo
         FROM (
             SELECT generate_series(min_data, max_data, '1 day')::DATE AS d
             FROM (
                 SELECT
                     COALESCE(MIN(d), CURRENT_DATE) AS min_data,
-                    COALESCE(MAX(d), CURRENT_DATE) AS max_data
+                    GREATEST(
+                        COALESCE(MAX(d), CURRENT_DATE),
+                        MAKE_DATE(EXTRACT(YEAR FROM CURRENT_DATE)::INT, 12, 31)
+                    ) AS max_data
                 FROM (
                     SELECT (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo')::DATE AS d
                     FROM stg_posicao
@@ -96,12 +115,15 @@ class DimDiaMesAnoProcessor(BaseProcessor):
             ) intervalo
         ) datas
         LEFT JOIN _tmp_feriados f ON f.data_completa = d
+        LEFT JOIN _tmp_periodos_letivos pl ON pl.data_completa = d
         """
 
     def execute(self) -> None:
         start_year, end_year = self._intervalo_anos()
         feriados = calcular_feriados(start_year, end_year)
+        periodos = calcular_periodos_letivos(start_year, end_year)
         self._criar_tmp_feriados(feriados)
+        self._criar_tmp_periodos_letivos(periodos)
         self._con.execute(text(self.query))
         self._con.execute(text("ALTER TABLE dim_dia_mes_ano ADD PRIMARY KEY (dia_sk)"))
         self._con.execute(text("CREATE UNIQUE INDEX ON dim_dia_mes_ano (data_completa)"))
