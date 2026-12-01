@@ -21,7 +21,7 @@ class QueryPositionKPIs:
             "veiculos": fmt_num(res["veiculos"][0]),
             "itinerarios": fmt_num(res["itinerarios"][0]),
             "atraso_medio": fmt_num(res["atraso_medio"][0], "{:.2f} min"),
-            "pct_horario": fmt_num(100 * res["pct_horario"][0], "{:.1f}%")
+            "pct_horario": fmt_num(100 * res["pct_horario"][0], "{:.1f}%"),
         }
 
 
