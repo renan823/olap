@@ -8,12 +8,7 @@ class DimTempoProcessor(BaseProcessor):
         return """
         CREATE TABLE dim_tempo AS
         SELECT
-            (
-                EXTRACT(YEAR  FROM d)::BIGINT * 100000000
-                + EXTRACT(MONTH FROM d)::BIGINT * 1000000
-                + EXTRACT(DAY   FROM d)::BIGINT * 10000
-                + h::BIGINT * 100 + m::BIGINT
-            ) AS tempo_sk,
+            ROW_NUMBER() OVER (ORDER BY d, h, m) AS tempo_sk,
             d                                                AS data_completa,
             EXTRACT(YEAR  FROM d)::INT                       AS ano,
             EXTRACT(MONTH FROM d)::INT                       AS mes,

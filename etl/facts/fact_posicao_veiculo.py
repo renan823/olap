@@ -11,13 +11,6 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             SELECT
                 *,
                 (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo') AS capturado_em,
-                (
-                    EXTRACT(YEAR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100000000
-                    + EXTRACT(MONTH  FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 1000000
-                    + EXTRACT(DAY    FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 10000
-                    + EXTRACT(HOUR   FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT * 100
-                    + EXTRACT(MINUTE FROM (coletado_em::TIMESTAMPTZ AT TIME ZONE 'America/Sao_Paulo'))::BIGINT
-                ) AS tempo_sk,
                 CASE
                     WHEN atraso_seg <= 60  THEN 'No horário'
                     WHEN atraso_seg <= 180 THEN 'Atraso leve'
@@ -38,7 +31,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             FROM stg_posicao
         )
         SELECT
-            e.tempo_sk,
+            t.tempo_sk,
             v.veiculo_sk,
             f.flags_sk,
             e.setor_sk,
@@ -54,6 +47,9 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
             e.sequencia
         FROM enriquecido e
+        JOIN  dim_tempo            t  ON t.data_completa = e.capturado_em::DATE
+                                    AND t.hora          = EXTRACT(HOUR   FROM e.capturado_em)::INT
+                                    AND t.minuto        = EXTRACT(MINUTE FROM e.capturado_em)::INT
         JOIN  dim_veiculo          v  ON v.id_veiculo       = e.id_veiculo
         JOIN  dim_flags_veiculo    f  ON f.categoria_atraso = e.categoria_atraso
                                     AND f.eh_chegando      = e.eh_chegando

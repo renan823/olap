@@ -30,10 +30,10 @@ class DimCondicaoClimaProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(text(self.query))
-        linhas = [{"sk": 0, "code": None, "desc": "Não informado"}]
-        linhas.extend(
-            {"sk": code + 1, "code": code, "desc": desc}
-            for code, desc in self._descricoes_wmo.items()
-        )
+        all_items = [(None, "Não informado")] + list(self._descricoes_wmo.items())
+        linhas = [
+            {"sk": sk, "code": code, "desc": desc}
+            for sk, (code, desc) in enumerate(all_items, start=1)
+        ]
         self._con.execute(text("INSERT INTO dim_condicao_clima VALUES (:sk, :code, :desc)"), linhas)
         self._registrar("dim_condicao_clima")
