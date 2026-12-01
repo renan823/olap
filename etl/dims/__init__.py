@@ -6,7 +6,10 @@ from .dim_setor_censitario import DimSetorCensitarioProcessor
 from .dim_situacao_operacional import DimSituacaoOperacionalProcessor
 from .dim_condicao_clima import DimCondicaoClimaProcessor, DESCRICOES_WMO
 from .dim_rota import DimRotaOpcionalProcessor
+from .dim_programacao import DimProgramacaoOpcionalProcessor
+from .dim_formato_rota import DimFormatoRotaOpcionalProcessor
 from .dim_parada import DimParadaOpcionalProcessor
+from .dim_parada_rota import DimParadaRotaOpcionalProcessor
 
 __all__ = [
     "DimDiaMesAnoProcessor",
@@ -18,5 +21,8 @@ __all__ = [
     "DimCondicaoClimaProcessor",
     "DESCRICOES_WMO",
     "DimRotaOpcionalProcessor",
+    "DimProgramacaoOpcionalProcessor",
+    "DimFormatoRotaOpcionalProcessor",
     "DimParadaOpcionalProcessor",
+    "DimParadaRotaOpcionalProcessor",
 ]

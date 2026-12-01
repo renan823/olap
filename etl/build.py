@@ -28,9 +28,12 @@ from .dims import (
     DESCRICOES_WMO,
     DimCondicaoClimaProcessor,
     DimDiaMesAnoProcessor,
+    DimFormatoRotaOpcionalProcessor,
     DimSituacaoOperacionalProcessor,
     DimHoraMinutoProcessor,
     DimParadaOpcionalProcessor,
+    DimParadaRotaOpcionalProcessor,
+    DimProgramacaoOpcionalProcessor,
     DimRegiaoCidadeProcessor,
     DimRotaOpcionalProcessor,
     DimSetorCensitarioProcessor,
@@ -90,7 +93,10 @@ def construir() -> None:
         DimSituacaoOperacionalProcessor(con).execute()
         DimCondicaoClimaProcessor(con, DESCRICOES_WMO).execute()
         DimRotaOpcionalProcessor(con).execute()
+        DimProgramacaoOpcionalProcessor(con).execute()
+        DimFormatoRotaOpcionalProcessor(con).execute()
         DimParadaOpcionalProcessor(con).execute()
+        DimParadaRotaOpcionalProcessor(con).execute()
 
         print("\n=== Fatos ===")
         FactPosicaoVeiculoProcessor(con).execute()
