@@ -44,15 +44,16 @@ from .utils import limpar_tabelas, resumo
 
 DIRETORIO_BASE = Path(__file__).parent.parent
 
-CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "ibge_sectors" / "data" / "setores_sao_carlos.parquet"
+_DATA_RAW = DIRETORIO_BASE / "sources" / "data" / "raw"
 
-_DADOS_ONIBUS = DIRETORIO_BASE / "tools" / "bus" / "data"
+CAMINHO_SETORES = _DATA_RAW / "ibge_sectors" / "setores_sao_carlos.parquet"
+
 _PARQUETS_ONIBUS: dict[str, Path] = {
-    "stg_rotas":         _DADOS_ONIBUS / "routes.parquet",
-    "stg_paradas":       _DADOS_ONIBUS / "stops.parquet",
-    "stg_paradas_rotas": _DADOS_ONIBUS / "route_stops.parquet",
-    "stg_horarios":      _DADOS_ONIBUS / "schedules.parquet",
-    "stg_formas":        _DADOS_ONIBUS / "shapes.parquet",
+    "stg_rotas":         _DATA_RAW / "bus_routes" / "routes.parquet",
+    "stg_paradas":       _DATA_RAW / "bus_routes" / "stops.parquet",
+    "stg_paradas_rotas": _DATA_RAW / "bus_routes" / "route_stops.parquet",
+    "stg_horarios":      _DATA_RAW / "bus_routes" / "schedules.parquet",
+    "stg_formas":        _DATA_RAW / "bus_routes" / "shapes.parquet",
 }
 
 

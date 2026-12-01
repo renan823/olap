@@ -4,6 +4,12 @@ etl:
 dashboard:
 	uv run marimo run tools/dashboard.py
 
+bus-collect:
+	uv run sources/bus_routes/collect.py
+
+routes-map:
+	uv run sources/bus_routes/routes_map.py
+
 # Copia Parquet de sources/data/ e dumpa o warehouse PostgreSQL para backup/
 backup:
 	@set -a && . ./.env && set +a && \
