@@ -41,16 +41,16 @@ class DimRotaOpcionalProcessor(BaseProcessor):
         """
 
     @property
-    def query_forma(self) -> str:
+    def query_formato_rota(self) -> str:
         return """
-        CREATE TABLE dim_forma AS
+        CREATE TABLE dim_formato_rota AS
         SELECT trip_id AS id_viagem, shape_encoded AS geometria_codificada
         FROM stg_formas
         """
 
     def execute(self) -> None:
         if not self._tabela_existe("stg_rotas"):
-            print("  dim_rota / dim_programacao / dim_forma: stg_rotas ausente, pulando")
+            print("  dim_rota / dim_programacao / dim_formato_rota: stg_rotas ausente, pulando")
             return
 
         self._con.execute(text(self.query_rota))
@@ -61,5 +61,5 @@ class DimRotaOpcionalProcessor(BaseProcessor):
             self._registrar("dim_programacao")
 
         if self._tabela_existe("stg_formas"):
-            self._con.execute(text(self.query_forma))
-            self._registrar("dim_forma")
+            self._con.execute(text(self.query_formato_rota))
+            self._registrar("dim_formato_rota")

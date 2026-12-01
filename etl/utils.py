@@ -26,7 +26,7 @@ def limpar_tabelas(con) -> None:
         "fact_clima_horario", "fact_parada_itinerario", "fact_partida_programada",
         "fact_posicao_veiculo",
         "dim_situacao_operacional", "dim_condicao_clima",
-        "dim_programacao", "dim_forma", "dim_parada_rota", "dim_parada", "dim_rota",
+        "dim_programacao", "dim_formato_rota", "dim_parada_rota", "dim_parada", "dim_rota",
         "dim_veiculo", "dim_setor_censitario", "dim_regiao_cidade",
         "dim_hora_minuto", "dim_dia_mes_ano",
     ]:
@@ -43,7 +43,7 @@ def resumo(con) -> None:
         "dim_dia_mes_ano", "dim_hora_minuto",
         "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
         "dim_situacao_operacional", "dim_condicao_clima",
-        "dim_rota", "dim_parada", "dim_parada_rota", "dim_programacao", "dim_forma",
+        "dim_rota", "dim_parada", "dim_parada_rota", "dim_programacao", "dim_formato_rota",
         "fact_posicao_veiculo",
         "fact_partida_programada", "fact_parada_itinerario", "fact_clima_horario",
     ]

@@ -772,15 +772,15 @@ def _(btn_animacao_rota, consulta, disponiveis, mo, selector_rotas, tem_paradas)
         _ids_in = ", ".join(f"'{r}'" for r in _ids)
         _cor_map = {rid: _CORES_ROTAS[i % len(_CORES_ROTAS)] for i, rid in enumerate(_ids)}
         _traces = []
-        _tem_forma = "dim_forma" in disponiveis
+        _tem_forma = "dim_formato_rota" in disponiveis
 
-        # Geometria precisa via dim_forma (encoded polylines por viagem/direção)
+        # Geometria precisa via dim_formato_rota (encoded polylines por viagem/direção)
         if _tem_forma:
             _formas = consulta(f"""
                 SELECT r.id_rota, r.nome_curto, r.nome_rota, r.id_direcao, r.descricao_direcao,
                        f.geometria_codificada
                 FROM dim_rota r
-                JOIN dim_forma f ON f.id_viagem = r.id_viagem
+                JOIN dim_formato_rota f ON f.id_viagem = r.id_viagem
                 WHERE r.id_rota IN ({_ids_in})
                 QUALIFY ROW_NUMBER() OVER (PARTITION BY r.id_rota, r.id_direcao ORDER BY r.rota_sk) = 1
                 ORDER BY r.nome_curto, r.id_direcao
@@ -802,7 +802,7 @@ def _(btn_animacao_rota, consulta, disponiveis, mo, selector_rotas, tem_paradas)
                     showlegend=True,
                 ))
 
-        # Paradas e (se sem dim_forma) polylines via stops
+        # Paradas e (se sem dim_formato_rota) polylines via stops
         if tem_paradas:
             _paradas_ord = consulta(f"""
                 SELECT p.latitude, p.longitude, p.nome AS parada,

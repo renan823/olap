@@ -4,7 +4,7 @@ Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/da
 Constelação de fatos do ETL:
   fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_situacao_operacional, dim_setor_censitario
   fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
-Dimensões estáticas opcionais (GTFS): dim_rota, dim_programacao, dim_parada, dim_parada_rota, dim_forma
+Dimensões estáticas opcionais (GTFS): dim_rota, dim_programacao, dim_parada, dim_parada_rota, dim_formato_rota
 
 Hierarquia geográfica: posição GPS → setor censitário (IBGE) → dim_regiao_cidade (outrigger).
 fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por dia_sk + hora_sk; região via dim_setor_censitario.regiao_sk.
@@ -39,7 +39,7 @@ OBRIGATORIAS = [
     "dim_situacao_operacional", "dim_condicao_clima",
     "fact_posicao_veiculo", "fact_clima_horario",
 ]
-OPCIONAIS = ["dim_rota", "dim_programacao", "dim_parada", "dim_parada_rota", "dim_forma"]
+OPCIONAIS = ["dim_rota", "dim_programacao", "dim_parada", "dim_parada_rota", "dim_formato_rota"]
 TABELAS = OBRIGATORIAS + OPCIONAIS
 
 REGIOES = [

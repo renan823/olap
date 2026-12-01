@@ -568,7 +568,7 @@ erDiagram
         string    horario_chegada
         bool      viagem_extra
     }
-    dim_forma {
+    dim_formato_rota {
         string    id_viagem            PK
         string    geometria_codificada
     }
@@ -611,7 +611,7 @@ erDiagram
     dim_regiao_cidade    ||--o{ dim_setor_censitario    : ""
 
     dim_rota             ||--o{ dim_programacao             : ""
-    dim_rota             ||--o{ dim_forma               : ""
+    dim_rota             ||--o{ dim_formato_rota               : ""
     dim_rota             ||--o{ dim_parada_rota         : ""
     dim_parada           ||--o{ dim_parada_rota         : ""
 ```
@@ -625,7 +625,7 @@ erDiagram
 | Tabela | Teórico | Implementado | Motivo |
 |---|---|---|---|
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
-| `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
+| `dim_formato_rota` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
 | `dim_parada_rota` | ✗ | ✓ | 12.664 registros de sequência rota×parada via `sources/bus_routes/` |
 
 #### Atributos ausentes na implementação
@@ -750,7 +750,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `horario_partida` / `horario_chegada` | HH:MM |
 | `viagem_extra` | TRUE para partidas extras |
 
-**`dim_forma`** — fonte: `sources/data/raw/bus_routes/shapes.parquet`
+**`dim_formato_rota`** — fonte: `sources/data/raw/bus_routes/shapes.parquet`
 
 | Coluna | Descrição |
 |---|---|
@@ -794,7 +794,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `capturado_em` | timestamp | Timestamp exato da captura |
 | `latitude` / `longitude` | float | Posição GPS |
 | `direcao_graus` | int | Direção em graus (0–359) |
-| `id_viagem` | string | Liga a `dim_rota` e `dim_forma` (opcional) |
+| `id_viagem` | string | Liga a `dim_rota` e `dim_formato_rota` (opcional) |
 | `perc_percorrido` | int | Semiaditivo (0–100) |
 | `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso em segundos e minutos |
 | `sequencia` | int | Número de sequência da leitura |
