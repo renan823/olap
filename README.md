@@ -31,7 +31,7 @@ olap/
 
 ```mermaid
 flowchart LR
-    subgraph col["sources/"]
+    subgraph col["sources/collectors/"]
         V["vehicles\n(Redpanda Connect)"]
         W["weather/collect.py"]
     end
