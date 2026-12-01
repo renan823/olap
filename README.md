@@ -76,6 +76,17 @@ flowchart LR
 
 ---
 
+## Início rápido
+
+```bash
+source ./setup.sh   # cria .venv, sobe o banco PostgreSQL (Docker) e instala dependências
+make etl            # popula o warehouse
+make dashboard      # abre o dashboard interativo
+make psql           # abre o psql no banco do warehouse
+```
+
+---
+
 ## Módulos
 
 ### `sources/collectors/` — Coletores contínuos
@@ -158,7 +169,6 @@ Lê os dados locais e materializa a constelação de fatos no PostgreSQL.
 
 ```bash
 make etl
-# equivalente a: uv run etl/build.py
 ```
 
 Ver seção [Modelo de Dados](#modelo-de-dados) para o schema completo.
@@ -186,7 +196,6 @@ Os arquivos já estão commitados — re-executar apenas se as rotas forem alter
 
 ```bash
 make bus-collect
-# equivalente a: uv run sources/bus_routes/collect.py
 ```
 
 Dois endpoints utilizados:
@@ -210,7 +219,6 @@ Para visualizar o mapa de todas as linhas com seus shapes:
 
 ```bash
 make routes-map
-# equivalente a: uv run sources/bus_routes/routes_map.py
 ```
 
 ---
@@ -225,7 +233,6 @@ cobertura espacial, correlação com clima e animação de rotas.
 
 ```bash
 make dashboard
-# equivalente a: uv run marimo run tools/dashboard.py
 ```
 
 ---
@@ -634,7 +641,6 @@ erDiagram
 | Tabela do teórico | Atributos não implementados |
 |---|---|
 | `dim_dia_mes_ano` | `periodo_letivo` (requer calendário acadêmico USP — fora de escopo) |
-| `dim_hora_minuto` | `hora_minuto` (string HH:MM — coberto por `bucket_15min_rotulo`) |
 | `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
 | `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
 | `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
@@ -677,10 +683,12 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `hora_sk` | Chave substituta sequencial (1–1440) |
 | `hora` | 0–23 |
 | `minuto` | 0–59 |
-| `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min (0–95) |
+| `hora_minuto` | Horário no formato HH:MM (ex: `07:16`) |
+| `bucket_15min_id` | Identificador da faixa de 15 min (0–95) |
+| `bucket_15min_rotulo` | Rótulo da faixa (ex: `07:15-07:29`) |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
-| `eh_pico` | TRUE para horas 7–8 e 17–18; filtrar com `tipo_dia = 'Dia útil'` para pico efetivo |
-| `faixa_pico` | '07:00–09:00' / '17:00–19:00' / NULL |
+| `faixa_pico` | `Pico manhã` (06:00–08:59) / `Pico tarde` (17:00–19:29) / `Fora do pico` |
+| `eh_pico` | TRUE nos períodos de pico |
 
 **`dim_veiculo`**
 
