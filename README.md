@@ -509,7 +509,8 @@ erDiagram
     fact_partida_programada {
         bigint    dia_sk               FK
         bigint    hora_sk              FK
-        bigint    programacao_sk           FK
+        bigint    rota_sk              FK
+        bigint    programacao_sk       FK
         int       quantidade_partidas
         float     duracao_prevista_min
         int       quantidade_partidas_extras
@@ -627,7 +628,6 @@ erDiagram
 
 | Tabela | Atributos ausentes | Viável sem nova fonte? |
 |---|---|---|
-| `fato_partida_programada` | `rota_sk` separado | Diferença de design: consolidado em `programacao_sk` de `dim_programacao`, que já carrega `id_rota`; impede drill-across direto por rota sem passar pela dimensão |
 
 #### Atributos simplificados em `dim_parada`
 
@@ -812,7 +812,8 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 |---|---|---|
 | `dia_sk` | FK | Dia → `dim_dia_mes_ano` |
 | `hora_sk` | FK | Hora da partida → `dim_hora_minuto` |
-| `programacao_sk` | FK | Horário programado → `dim_programacao` (agrega rota, serviço e hora) |
+| `rota_sk` | FK | Rota → `dim_rota` (dimensão conformada, acesso direto sem passar por `dim_programacao`) |
+| `programacao_sk` | FK | Horário programado → `dim_programacao` (serviço, vigência e dias de operação) |
 | `quantidade_partidas` | int | 1 por linha (aditivo) |
 | `duracao_prevista_min` | float | Duração prevista da viagem em minutos |
 | `quantidade_partidas_extras` | int | 1 se viagem extra, 0 caso contrário |

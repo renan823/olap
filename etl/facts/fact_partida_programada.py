@@ -9,6 +9,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         WITH horarios_datas AS (
             SELECT
                 h.programacao_sk,
+                h.id_rota,
                 d.dia_sk,
                 SPLIT_PART(h.horario_partida, ':', 1)::INT AS hora_dep,
                 SPLIT_PART(h.horario_partida, ':', 2)::INT AS minuto_dep,
@@ -39,6 +40,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         SELECT
             hd.dia_sk,
             dt.hora_sk,
+            r.rota_sk,
             hd.programacao_sk,
             1                              AS quantidade_partidas,
             hd.duracao_prevista_min,
@@ -47,6 +49,8 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         JOIN dim_hora_minuto dt
             ON dt.hora   = hd.hora_dep
            AND dt.minuto = hd.minuto_dep
+        LEFT JOIN dim_rota r
+            ON r.id_rota = hd.id_rota
         """
 
     def execute(self) -> None:
