@@ -5,10 +5,9 @@ ETL: dados locais (JSONL + Parquet) + sources/ibge_sectors/ (IBGE) → PostgreSQ
 
 Constelação de Fatos:
   1. fact_posicao_veiculo    → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_rota, dim_setor_censitario, dim_regiao_cidade, dim_flags_veiculo
-  2. fact_viagem             → dim_dia_mes_ano, dim_veiculo  (agregação de fact_posicao_veiculo)
-  3. fact_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_horario
-  4. fact_parada_itinerario  → dim_dia_mes_ano, dim_rota, dim_parada, dim_setor_censitario
-  5. fact_clima_horario      → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
+  2. fact_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_horario
+  3. fact_parada_itinerario  → dim_dia_mes_ano, dim_rota, dim_parada, dim_setor_censitario
+  4. fact_clima_horario      → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
 
 Hierarquia Geográfica e Climática:
   Posição GPS (lat, lon) → Setor Censitário IBGE (nome_setor) → Região Climática (5 Macrorregiões)
@@ -42,7 +41,6 @@ from .facts import (
     FactParadaItinerarioProcessor,
     FactPartidaProgramadaProcessor,
     FactPosicaoVeiculoProcessor,
-    FactViagemProcessor,
 )
 from .staging import carregar_staging, carregar_staging_onibus
 from .utils import limpar_tabelas, limpar_staging, resumo
@@ -96,7 +94,6 @@ def construir() -> None:
 
         print("\n=== Fatos ===")
         FactPosicaoVeiculoProcessor(con).execute()
-        FactViagemProcessor(con).execute()
         FactPartidaProgramadaProcessor(con).execute()
         FactParadaItinerarioProcessor(con).execute()
         FactClimaHorarioProcessor(con).execute()

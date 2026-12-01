@@ -3,7 +3,6 @@ Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/da
 
 Constelação de fatos do ETL:
   fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_flags_veiculo, dim_setor_censitario
-  fact_viagem          → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo (agregação de fact_posicao_veiculo)
   fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
 Dimensões estáticas opcionais (GTFS): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
 
@@ -19,7 +18,6 @@ Fonte dos dados (variável DW_FONTE, padrão "auto"):
 Visões auxiliares criadas no DuckDB (o warehouse não é alterado):
   vw_clima_hora     fact_clima_horario sem duplicatas (1 leitura por região e hora, a mais recente)
   vw_rota_viagem    id_viagem → rota (requer dim_rota)
-  vw_viagem_contexto viagem_sk → id_viagem e região da primeira captura da viagem
 """
 
 from __future__ import annotations
@@ -39,7 +37,7 @@ CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "data" / "raw" / "ibge_sectors" /
 OBRIGATORIAS = [
     "dim_dia_mes_ano", "dim_hora_minuto", "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
     "dim_flags_veiculo", "dim_condicao_clima",
-    "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
+    "fact_posicao_veiculo", "fact_clima_horario",
 ]
 OPCIONAIS = ["dim_rota", "dim_horario", "dim_parada", "dim_parada_rota", "dim_forma"]
 TABELAS = OBRIGATORIAS + OPCIONAIS
@@ -160,19 +158,6 @@ def _criar_visoes(con: duckdb.DuckDBPyConnection) -> None:
         CREATE OR REPLACE VIEW vw_clima_hora AS
         SELECT * FROM fact_clima_horario
         QUALIFY ROW_NUMBER() OVER (PARTITION BY dia_sk, hora_sk, regiao_sk ORDER BY coletado_em DESC) = 1
-    """)
-    con.execute("""
-        CREATE OR REPLACE VIEW vw_viagem_contexto AS
-        SELECT v.viagem_sk, p.id_viagem, p.regiao_sk
-        FROM fact_viagem v
-        JOIN (
-            SELECT f.veiculo_sk, f.horario_inicio, f.dia_sk,
-                   CAST(ANY_VALUE(f.id_viagem) AS VARCHAR) AS id_viagem,
-                   ANY_VALUE(s.regiao_sk) AS regiao_sk
-            FROM fact_posicao_veiculo f
-            LEFT JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
-            GROUP BY ALL
-        ) p USING (veiculo_sk, horario_inicio, dia_sk)
     """)
     tem_rota = con.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'dim_rota'"
@@ -492,31 +477,6 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
         con.execute(f"CREATE OR REPLACE TABLE {nome} AS SELECT * FROM _tmp")
         con.unregister("_tmp")
 
-    # fact_viagem com a mesma agregação do ETL
-    con.execute("""
-        CREATE OR REPLACE TABLE fact_viagem AS
-        WITH ultimo_atraso AS (
-            SELECT p.veiculo_sk, d.data_completa, p.horario_inicio,
-                   ARG_MAX(p.atraso_seg, p.capturado_em) AS atraso_final_seg
-            FROM fact_posicao_veiculo p JOIN dim_dia_mes_ano d USING (dia_sk) GROUP BY ALL
-        ),
-        viagens AS (
-            SELECT p.veiculo_sk, d.data_completa, p.horario_inicio,
-                   MIN(p.dia_sk) AS dia_sk, MIN(p.hora_sk) AS hora_sk,
-                   COUNT(*) AS num_capturas,
-                   ROUND(AVG(p.atraso_seg), 1) AS atraso_medio_seg,
-                   MIN(p.atraso_seg) AS atraso_minimo_seg, MAX(p.atraso_seg) AS atraso_maximo_seg,
-                   MIN(p.perc_percorrido) AS perc_inicio, MAX(p.perc_percorrido) AS perc_fim
-            FROM fact_posicao_veiculo p JOIN dim_dia_mes_ano d USING (dia_sk) GROUP BY ALL
-        )
-        SELECT ROW_NUMBER() OVER (ORDER BY v.veiculo_sk, v.data_completa, v.horario_inicio) AS viagem_sk,
-               v.veiculo_sk, v.dia_sk, v.hora_sk, v.horario_inicio, v.data_completa, v.num_capturas,
-               v.atraso_medio_seg, v.atraso_minimo_seg, v.atraso_maximo_seg, u.atraso_final_seg,
-               ROUND(v.atraso_medio_seg / 60.0, 2) AS atraso_medio_min,
-               ROUND(v.atraso_maximo_seg / 60.0, 2) AS atraso_maximo_min,
-               v.perc_inicio, v.perc_fim
-        FROM viagens v JOIN ultimo_atraso u USING (veiculo_sk, data_completa, horario_inicio)
-    """)
 
 
 if __name__ == "__main__":
