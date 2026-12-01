@@ -1,14 +1,18 @@
+PYTHON ?= .venv/bin/python
+
+.PHONY: etl dashboard bus-collect routes-map backup
+
 etl:
-	uv run etl/build.py
+	$(PYTHON) -m etl.build
 
 dashboard:
-	uv run marimo run tools/dashboard.py
+	$(PYTHON) -m marimo run tools/dashboard.py
 
 bus-collect:
-	uv run sources/bus_routes/collect.py
+	$(PYTHON) sources/bus_routes/collect.py
 
 routes-map:
-	uv run sources/bus_routes/routes_map.py
+	$(PYTHON) sources/bus_routes/routes_map.py
 
 # Copia Parquet de sources/data/ e dumpa o warehouse PostgreSQL para backup/
 backup:

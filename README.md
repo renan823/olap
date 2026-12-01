@@ -618,8 +618,6 @@ erDiagram
 | `fato_parada_itinerario` | ✓ | ✗ | cruzamento posição × parada não implementado |
 | `fact_viagem` | ✗ | ✓ | agregação por viagem derivada das posições |
 | `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_clima` |
-| `dim_dia_mes_ano` | ✓ | ✓ | alinhado — data com feriados (18 regras: nacionais, SP, São Carlos) |
-| `dim_hora_minuto` | ✓ | ✓ | alinhado — horário com `eh_pico` e `faixa_pico` |
 | `dim_setor_censitario` | ✗ | ✓ | 476 setores IBGE Censo 2022 com geometria WKT |
 | `dim_regiao_clima` | ✗ | ✓ | 5 macrorregiões para coleta ERA5 |
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
@@ -627,7 +625,6 @@ erDiagram
 | `dim_flags_veiculo` | ✗ | ✓ | junk dimension — equivalente à `dim_situacao_operacional` |
 | `dim_servico` | ✓ | ✗ | calendário de serviços não implementado |
 | `dim_parada` | ✓ | ✓ | 1.723 paradas via `sources/bus_routes/` |
-| `dim_rota` | ✓ | ✓ | 328 trips × 49 rotas via `sources/bus_routes/` |
 | `dim_horario` | ✗ | ✓ | 3.167 horários programados via `sources/bus_routes/` |
 | `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
 | `dim_parada_rota` | ✗ | ✓ | 12.664 registros de sequência rota×parada via `sources/bus_routes/` |

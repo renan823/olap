@@ -4,9 +4,9 @@ DW OLAP — Mobilidade Urbana em São Carlos SP
 ETL: dados locais (JSONL + Parquet) + sources/ibge_sectors/ (IBGE) → PostgreSQL
 
 Constelação de Fatos:
-  1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_setor_censitario, dim_regiao_clima, dim_flags_veiculo
-  2. fact_viagem          → dim_tempo, dim_veiculo  (agregação de fact_posicao_veiculo)
-  3. fact_clima_horario   → dim_tempo, dim_regiao_clima, dim_condicao_clima
+  1. fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_setor_censitario, dim_regiao_clima, dim_flags_veiculo
+  2. fact_viagem          → dim_dia_mes_ano, dim_veiculo  (agregação de fact_posicao_veiculo)
+  3. fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_clima, dim_condicao_clima
 
 Hierarquia Geográfica e Climática:
   Posição GPS (lat, lon) → Setor Censitário IBGE (nome_setor) → Região Climática (5 Macrorregiões)
