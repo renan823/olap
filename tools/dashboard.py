@@ -642,12 +642,12 @@ def _(alt, consulta, dias_filtro, disponiveis, filtro_posicao, filtro_rota_id, m
             FROM r JOIN p USING (id_rota) ORDER BY atraso_medio_min DESC
         """)
         tabela_rotas = mo.ui.table(_rotas, selection=None, label="Resumo por rota (fact_posicao_veiculo × dim_rota)")
-    if "dim_servico" in disponiveis and dias_filtro:
+    if "dim_programacao" in disponiveis and dias_filtro:
         _df = consulta(f"""
             WITH d AS (SELECT DISTINCT data_completa::DATE AS data, dia_semana_num FROM dim_dia_mes_ano WHERE dia_sk IN ({dias_filtro})),
             prog AS (
                 SELECT CAST(SUBSTR(h.horario_partida, 1, 2) AS INT) AS hora, COUNT(*) AS partidas
-                FROM dim_servico h JOIN d ON d.data BETWEEN COALESCE(h.vigente_de, DATE '1900-01-01') AND COALESCE(h.vigente_ate, DATE '2999-12-31')
+                FROM dim_programacao h JOIN d ON d.data BETWEEN COALESCE(h.vigente_de, DATE '1900-01-01') AND COALESCE(h.vigente_ate, DATE '2999-12-31')
                  AND CASE d.dia_semana_num WHEN 0 THEN h.domingo WHEN 1 THEN h.segunda WHEN 2 THEN h.terca
                      WHEN 3 THEN h.quarta WHEN 4 THEN h.quinta WHEN 5 THEN h.sexta ELSE h.sabado END
                 WHERE {filtro_rota_id.replace("id_rota", "h.id_rota")} GROUP BY 1
@@ -657,7 +657,7 @@ def _(alt, consulta, dias_filtro, disponiveis, filtro_posicao, filtro_rota_id, m
                        COUNT(DISTINCT (f.veiculo_sk, f.horario_inicio, f.dia_sk)) AS partidas
                 FROM fact_posicao_veiculo f WHERE {filtro_posicao} GROUP BY 1
             )
-            SELECT hora, 'Programadas (dim_servico)' AS tipo, partidas FROM prog
+            SELECT hora, 'Programadas (dim_programacao)' AS tipo, partidas FROM prog
             UNION ALL SELECT hora, 'Observadas por GPS' AS tipo, partidas FROM obs
         """)
         graf_prog_obs = alt.Chart(_df, title="Partidas por hora: programadas × observadas").mark_line(point=True).encode(
@@ -1239,7 +1239,7 @@ def _(
         ])
     else:
         _abas["Rotas e itinerários"] = mo.callout(
-            mo.md("`dim_rota`, `dim_servico`, `dim_parada` e `dim_parada_rota` não foram carregadas. "
+            mo.md("`dim_rota`, `dim_programacao`, `dim_parada` e `dim_parada_rota` não foram carregadas. "
                   "Gere os Parquets com `tools/bus` (pasta `tools/bus/data/`) e rode `make etl`."),
             kind="info",
         )

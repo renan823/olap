@@ -4,7 +4,7 @@ Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/da
 Constelação de fatos do ETL:
   fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_situacao_operacional, dim_setor_censitario
   fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
-Dimensões estáticas opcionais (GTFS): dim_rota, dim_servico, dim_parada, dim_parada_rota, dim_forma
+Dimensões estáticas opcionais (GTFS): dim_rota, dim_programacao, dim_parada, dim_parada_rota, dim_forma
 
 Hierarquia geográfica: posição GPS → setor censitário (IBGE) → dim_regiao_cidade (outrigger).
 fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por dia_sk + hora_sk; região via dim_setor_censitario.regiao_sk.
@@ -39,7 +39,7 @@ OBRIGATORIAS = [
     "dim_situacao_operacional", "dim_condicao_clima",
     "fact_posicao_veiculo", "fact_clima_horario",
 ]
-OPCIONAIS = ["dim_rota", "dim_servico", "dim_parada", "dim_parada_rota", "dim_forma"]
+OPCIONAIS = ["dim_rota", "dim_programacao", "dim_parada", "dim_parada_rota", "dim_forma"]
 TABELAS = OBRIGATORIAS + OPCIONAIS
 
 REGIOES = [
@@ -352,8 +352,8 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     dim_parada = pd.DataFrame(paradas)
     dim_parada_rota = pd.DataFrame(paradas_rota)
     horarios_df = pd.DataFrame(horarios)
-    dim_servico = horarios_df.drop(columns="_minuto")
-    dim_servico.insert(0, "servico_sk", np.arange(1, len(dim_servico) + 1))
+    dim_programacao = horarios_df.drop(columns="_minuto")
+    dim_programacao.insert(0, "programacao_sk", np.arange(1, len(dim_programacao) + 1))
 
     # --- clima horário por macrorregião --------------------------------------
     n_h, n_r = dias * 24, len(dim_regiao)
@@ -468,7 +468,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
         "dim_dia_mes_ano": dim_dia_mes_ano, "dim_hora_minuto": dim_hora_minuto,
         "dim_veiculo": dim_veiculo, "dim_regiao_cidade": dim_regiao,
         "dim_setor_censitario": dim_setor, "dim_situacao_operacional": dim_flags,
-        "dim_condicao_clima": dim_cond, "dim_rota": dim_rota, "dim_servico": dim_servico,
+        "dim_condicao_clima": dim_cond, "dim_rota": dim_rota, "dim_programacao": dim_programacao,
         "dim_parada": dim_parada, "dim_parada_rota": dim_parada_rota,
         "fact_posicao_veiculo": fact_posicao, "fact_clima_horario": fact_clima,
     }

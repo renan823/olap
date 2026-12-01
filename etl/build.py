@@ -5,7 +5,7 @@ ETL: dados locais (JSONL + Parquet) + sources/ibge_sectors/ (IBGE) → PostgreSQ
 
 Constelação de Fatos:
   1. fact_posicao_veiculo    → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_rota, dim_setor_censitario, dim_regiao_cidade, dim_situacao_operacional
-  2. fact_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_servico
+  2. fact_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_programacao
   3. fact_parada_itinerario  → dim_dia_mes_ano, dim_rota, dim_parada, dim_setor_censitario
   4. fact_clima_horario      → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
 
