@@ -13,7 +13,7 @@ fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por tempo_sk 
 Fonte dos dados (variável DW_FONTE, padrão "auto"):
   postgres  copia para memória as tabelas do PostgreSQL de DATABASE_URL (somente leitura)
   parquet   lê <DW_PARQUET_DIR>/<tabela>.parquet (padrão: tools/dw_parquet/)
-  exemplo   gera dados sintéticos no formato do ETL (setores reais de sources/census_sectors/data)
+  exemplo   gera dados sintéticos no formato do ETL (setores reais de sources/ibge_sectors/data)
   auto      tenta postgres → parquet → exemplo
 
 Visões auxiliares criadas no DuckDB (o warehouse não é alterado):
@@ -34,7 +34,7 @@ import pandas as pd
 from etl.dims import DESCRICOES_WMO
 
 DIRETORIO_BASE = Path(__file__).resolve().parent.parent
-CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "census_sectors" / "data" / "setores_sao_carlos.parquet"
+CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "ibge_sectors" / "data" / "setores_sao_carlos.parquet"
 
 OBRIGATORIAS = [
     "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",

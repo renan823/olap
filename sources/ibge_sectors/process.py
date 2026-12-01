@@ -7,8 +7,8 @@ Objetivo:
   - Gerar arquivos leves (< 2MB) que podem ser commitados e enviados ao GitHub (limite de 100MB).
 
 Entrada : SP_setores_CD2022.shp, SP_setores_CD2022.dbf, SP_setores_CD2022.shx
-Saídas  : sources/census_sectors/data/setores_sao_carlos.parquet
-          sources/census_sectors/data/setores_sao_carlos.shp (e .dbf, .shx)
+Saídas  : sources/ibge_sectors/data/setores_sao_carlos.parquet
+          sources/ibge_sectors/data/setores_sao_carlos.shp (e .dbf, .shx)
 """
 
 import struct

@@ -100,7 +100,7 @@ def carregar_staging(
         setor_df.to_sql("stg_setor_censitario", motor, if_exists="replace", index=False)
         print(f"  stg_setor_censitario           {len(setor_df):>6} linhas")
     else:
-        print("  stg_setor_censitario                 — (gerar com sources/census_sectors/process.py)")
+        print("  stg_setor_censitario                 — (gerar com sources/ibge_sectors/process.py)")
 
 
 def carregar_staging_onibus(motor, parquets: dict) -> None:

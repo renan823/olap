@@ -19,7 +19,7 @@ olap/
 │   │   ├── weather/         clima ERA5 (Python batch → Parquet)
 │   │   ├── discovery/       descoberta de trip_ids
 │   │   └── monitor/         monitoramento dos coletores
-│   ├── census_sectors/    setores censitários IBGE Censo 2022 (setup único)
+│   ├── ibge_sectors/    setores censitários IBGE Censo 2022 (setup único)
 │   └── data/raw/          saída dos coletores (não versionado)
 ├── etl/                   sources/ → PostgreSQL (constelação de fatos)
 └── tools/                 acesso ao warehouse (dw.py) + dashboard (dashboard.py)
@@ -41,7 +41,7 @@ flowchart LR
         P["clima_horaria/**/*.parquet"]
     end
 
-    subgraph geo_["sources/census_sectors/"]
+    subgraph geo_["sources/ibge_sectors/"]
         S["setores_sao_carlos.parquet"]
     end
 
@@ -156,15 +156,15 @@ Ver seção [Modelo de Dados](#modelo-de-dados) para o schema completo.
 
 ---
 
-### `sources/census_sectors/` — Dados geográficos estáticos
+### `sources/ibge_sectors/` — Dados geográficos estáticos
 
 Script Python que recorta os 476 setores censitários de São Carlos do shapefile
-estadual do IBGE (Censo 2022) e grava `sources/census_sectors/data/setores_sao_carlos.parquet`.
+estadual do IBGE (Censo 2022) e grava `sources/ibge_sectors/data/setores_sao_carlos.parquet`.
 O arquivo já está commitado — só é necessário re-executar se atualizar a base do IBGE.
 
 ```bash
 # Requer SP_setores_CD2022.zip extraído na raiz do projeto
-python sources/census_sectors/process.py
+python sources/ibge_sectors/process.py
 ```
 
 ---

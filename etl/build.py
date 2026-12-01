@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 DW OLAP — Mobilidade Urbana em São Carlos SP
-ETL: dados locais (JSONL + Parquet) + sources/census_sectors/ (IBGE) → PostgreSQL
+ETL: dados locais (JSONL + Parquet) + sources/ibge_sectors/ (IBGE) → PostgreSQL
 
 Constelação de Fatos:
   1. fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_setor_censitario, dim_regiao_clima, dim_flags_veiculo
@@ -44,7 +44,7 @@ from .utils import limpar_tabelas, resumo
 
 DIRETORIO_BASE = Path(__file__).parent.parent
 
-CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "census_sectors" / "data" / "setores_sao_carlos.parquet"
+CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "ibge_sectors" / "data" / "setores_sao_carlos.parquet"
 
 _DADOS_ONIBUS = DIRETORIO_BASE / "tools" / "bus" / "data"
 _PARQUETS_ONIBUS: dict[str, Path] = {
