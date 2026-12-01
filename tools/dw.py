@@ -2,13 +2,13 @@
 Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/dashboard.py).
 
 Constelação de fatos do ETL:
-  fact_posicao_veiculo → dim_tempo, dim_veiculo, dim_flags_veiculo, dim_setor_censitario, dim_regiao_clima
-  fact_viagem          → dim_tempo, dim_veiculo (agregação de fact_posicao_veiculo)
-  fact_clima_horario   → dim_tempo, dim_regiao_clima, dim_condicao_clima
+  fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_flags_veiculo, dim_setor_censitario, dim_regiao_clima
+  fact_viagem          → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo (agregação de fact_posicao_veiculo)
+  fact_clima_horario   → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_clima, dim_condicao_clima
 Dimensões estáticas opcionais (GTFS): dim_rota, dim_horario, dim_parada, dim_parada_rota, dim_forma
 
 Hierarquia geográfica: posição GPS → setor censitário (nome_setor, IBGE) → região climática.
-fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por tempo_sk truncado na hora + regiao_sk.
+fact_posicao_veiculo e fact_clima_horario se cruzam (drill-across) por dia_sk + hora_sk (truncado na hora) + regiao_sk.
 
 Fonte dos dados (variável DW_FONTE, padrão "auto"):
   postgres  copia para memória as tabelas do PostgreSQL de DATABASE_URL (somente leitura)
@@ -37,7 +37,7 @@ DIRETORIO_BASE = Path(__file__).resolve().parent.parent
 CAMINHO_SETORES = DIRETORIO_BASE / "sources" / "data" / "raw" / "ibge_sectors" / "setores_sao_carlos.parquet"
 
 OBRIGATORIAS = [
-    "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
+    "dim_dia_mes_ano", "dim_hora_minuto", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
     "dim_flags_veiculo", "dim_condicao_clima",
     "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",
 ]
@@ -159,17 +159,17 @@ def _criar_visoes(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("""
         CREATE OR REPLACE VIEW vw_clima_hora AS
         SELECT * FROM fact_clima_horario
-        QUALIFY ROW_NUMBER() OVER (PARTITION BY tempo_sk, regiao_sk ORDER BY coletado_em DESC) = 1
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY dia_sk, hora_sk, regiao_sk ORDER BY coletado_em DESC) = 1
     """)
     con.execute("""
         CREATE OR REPLACE VIEW vw_viagem_contexto AS
         SELECT v.viagem_sk, p.id_viagem, p.regiao_sk
         FROM fact_viagem v
         JOIN (
-            SELECT veiculo_sk, horario_inicio, tempo_sk,
+            SELECT veiculo_sk, horario_inicio, dia_sk, hora_sk,
                    CAST(ANY_VALUE(id_viagem) AS VARCHAR) AS id_viagem, ANY_VALUE(regiao_sk) AS regiao_sk
             FROM fact_posicao_veiculo GROUP BY ALL
-        ) p USING (veiculo_sk, horario_inicio, tempo_sk)
+        ) p USING (veiculo_sk, horario_inicio, dia_sk, hora_sk)
     """)
     tem_rota = con.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'dim_rota'"
@@ -250,29 +250,41 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     datas = [date.today() - timedelta(days=dias - i) for i in range(dias)]
     nomes_semana = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"]
 
-    # --- dim_tempo (grão de 1 minuto) ---------------------------------------
-    minuto_dia = np.arange(24 * 60)
-    tempo = pd.DataFrame({
-        "data_completa": np.repeat(pd.to_datetime(datas), len(minuto_dia)),
-        "hora": np.tile(minuto_dia // 60, dias),
-        "minuto": np.tile(minuto_dia % 60, dias),
+    # --- dim_dia_mes_ano (1 linha por dia) ------------------------------------
+    dias_ts = pd.to_datetime(sorted(datas))
+    dim_dia_mes_ano = pd.DataFrame({"data_completa": dias_ts})
+    dt = dim_dia_mes_ano["data_completa"].dt
+    dim_dia_mes_ano["ano"] = dt.year
+    dim_dia_mes_ano["mes"] = dt.month
+    dim_dia_mes_ano["dia"] = dt.day
+    dim_dia_mes_ano["dia_semana_num"] = (dt.dayofweek + 1) % 7
+    dim_dia_mes_ano["dia_semana_nome"] = np.array(nomes_semana)[dim_dia_mes_ano["dia_semana_num"]]
+    dim_dia_mes_ano["eh_fim_semana"] = dim_dia_mes_ano["dia_semana_num"].isin([0, 6])
+    dim_dia_mes_ano["data_completa"] = dim_dia_mes_ano["data_completa"].dt.date
+    dim_dia_mes_ano.insert(0, "dia_sk", np.arange(1, len(dim_dia_mes_ano) + 1))
+    dia_idx = {d: i + 1 for i, d in enumerate(sorted(datas))}
+
+    # --- dim_hora_minuto (1440 linhas fixas, independente de datas) -----------
+    _hora = np.arange(24 * 60) // 60
+    _minuto = np.arange(24 * 60) % 60
+    _bm = (_minuto // 15) * 15
+    dim_hora_minuto = pd.DataFrame({
+        "hora_sk": np.arange(1, 1441),
+        "hora": _hora,
+        "minuto": _minuto,
+        "hora_minuto": [f"{h:02d}:{m:02d}" for h, m in zip(_hora, _minuto)],
+        "bucket_15min_id": _hora * 4 + _minuto // 15,
+        "bucket_15min_rotulo": [f"{h:02d}:{b:02d}-{h:02d}:{b + 14:02d}" for h, b in zip(_hora, _bm)],
+        "periodo_dia": np.select(
+            [_hora < 6, _hora < 12, _hora < 18], ["Madrugada", "Manhã", "Tarde"], "Noite"
+        ),
+        "faixa_pico": np.select(
+            [(_hora >= 6) & (_hora <= 8),
+             ((_hora >= 17) & (_hora <= 18)) | ((_hora == 19) & (_minuto <= 29))],
+            ["Pico manhã", "Pico tarde"], "Fora do pico"
+        ),
     })
-    dt = tempo["data_completa"].dt
-    tempo["ano"], tempo["mes"], tempo["dia"] = dt.year, dt.month, dt.day
-    tempo["dia_semana_num"] = (dt.dayofweek + 1) % 7
-    tempo["dia_semana_nome"] = np.array(nomes_semana)[tempo["dia_semana_num"]]
-    tempo["eh_fim_semana"] = tempo["dia_semana_num"].isin([0, 6])
-    tempo["tempo_sk"] = pd.to_datetime(tempo["data_completa"]).dt.strftime("%Y%m%d").astype("int64") * 10000 \
-        + tempo["hora"] * 100 + tempo["minuto"]
-    tempo["bucket_15min_id"] = tempo["hora"] * 4 + tempo["minuto"] // 15
-    tempo["bucket_15min_rotulo"] = (tempo["hora"].astype(str).str.zfill(2) + ":"
-                                    + ((tempo["minuto"] // 15) * 15).astype(str).str.zfill(2))
-    tempo["periodo_dia"] = np.select(
-        [tempo["hora"] < 6, tempo["hora"] < 12, tempo["hora"] < 18], ["Madrugada", "Manhã", "Tarde"], "Noite"
-    )
-    tempo["data_completa"] = tempo["data_completa"].dt.date
-    dim_tempo = tempo[["tempo_sk", "data_completa", "ano", "mes", "dia", "dia_semana_num", "dia_semana_nome",
-                       "eh_fim_semana", "hora", "minuto", "bucket_15min_id", "bucket_15min_rotulo", "periodo_dia"]]
+    dim_hora_minuto["eh_pico"] = dim_hora_minuto["faixa_pico"] != "Fora do pico"
 
     # --- dimensões geográficas, junk e clima --------------------------------
     dim_regiao, dim_setor = _dimensoes_geo()
@@ -374,8 +386,11 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
                     [65, 63, 61, 3, 2, 1], 0)
     wmo = np.where((chuva >= 7.6) & (rng.random((n_h, n_r)) < 0.4), 95, wmo)
     ts = pd.Timestamp(datas[0]) + pd.to_timedelta(np.arange(n_h), unit="h")
+    _clima_dia_sk = np.repeat([dia_idx[ts[i].date()] for i in range(n_h)], n_r)
+    _clima_hora_sk = np.repeat(ts.hour * 60 + 1, n_r)  # minuto 0 de cada hora → hora_sk = hora*60+1
     fact_clima = pd.DataFrame({
-        "tempo_sk": np.repeat(ts.strftime("%Y%m%d%H").astype("int64") * 100, n_r),
+        "dia_sk": _clima_dia_sk,
+        "hora_sk": _clima_hora_sk,
         "regiao_sk": np.tile(dim_regiao["regiao_sk"].to_numpy(), n_h),
         "condicao_sk": (wmo + 1).ravel(),
         "valido_em_ts": np.repeat(ts.tz_localize("America/Sao_Paulo"), n_r),
@@ -396,7 +411,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     pico = lambda h: 1 + 0.9 * np.exp(-((h - 7.5) ** 2) / 1.5) + 1.1 * np.exp(-((h - 17.8) ** 2) / 2)
     nomes_dias = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"]
     posicoes = []
-    for dia_idx, d in enumerate(datas):
+    for _di, d in enumerate(datas):
         coluna_dia = nomes_dias[(d.weekday() + 1) % 7]
         do_dia = horarios_df[horarios_df[coluna_dia]]
         for v in viagens_info:
@@ -410,7 +425,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
                 h = s // 60
                 minutos_v = np.arange(0, dur + 1, 2)
                 frac = minutos_v / dur
-                hora_abs = np.minimum(dia_idx * 24 + (s + minutos_v) // 60, n_h - 1)
+                hora_abs = np.minimum(_di * 24 + (s + minutos_v) // 60, n_h - 1)
                 chuva_h = chuva[hora_abs, regiao_idx]
                 atraso = (rng.normal(30, 60) + 220 * (pico(h) - 1) * frac + 110 * chuva_h * frac
                           + rng.normal(0, 30, len(minutos_v)))
@@ -434,7 +449,8 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     pos = pos.merge(dim_veiculo, on="id_veiculo")
     pos["capturado_em"] = (pd.to_datetime(pos["data"]) + pd.to_timedelta(pos["minuto_abs"], unit="m")
                            + pd.to_timedelta(pos["segundo"], unit="s"))
-    pos["tempo_sk"] = pos["capturado_em"].dt.strftime("%Y%m%d%H%M").astype("int64")
+    pos["dia_sk"] = pos["data"].map(dia_idx)
+    pos["hora_sk"] = (pos["minuto_abs"] % (24 * 60)) + 1
     pos = pos.sort_values(["veiculo_sk", "data", "horario_inicio", "capturado_em"]).reset_index(drop=True)
     grupos = pos.groupby(["veiculo_sk", "data", "horario_inicio"])
     dlat, dlon = grupos["latitude"].diff().bfill().fillna(0), grupos["longitude"].diff().bfill().fillna(0)
@@ -455,13 +471,14 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     pos["flags_sk"] = [flags_idx[(c, bool(h), d)] for c, h, d in chaves]
     pos["atraso_min"] = (pos["atraso_seg"] / 60).round(2)
     fact_posicao = pos[[
-        "tempo_sk", "veiculo_sk", "flags_sk", "setor_sk", "regiao_sk", "horario_inicio",
+        "dia_sk", "hora_sk", "veiculo_sk", "flags_sk", "setor_sk", "regiao_sk", "horario_inicio",
         "capturado_em", "latitude", "longitude", "direcao_graus", "id_viagem", "perc_percorrido",
         "atraso_seg", "atraso_min", "sequencia",
     ]]
 
     tabelas = {
-        "dim_tempo": dim_tempo, "dim_veiculo": dim_veiculo, "dim_regiao_clima": dim_regiao,
+        "dim_dia_mes_ano": dim_dia_mes_ano, "dim_hora_minuto": dim_hora_minuto,
+        "dim_veiculo": dim_veiculo, "dim_regiao_clima": dim_regiao,
         "dim_setor_censitario": dim_setor, "dim_flags_veiculo": dim_flags,
         "dim_condicao_clima": dim_cond, "dim_rota": dim_rota, "dim_horario": dim_horario,
         "dim_parada": dim_parada, "dim_parada_rota": dim_parada_rota,
@@ -476,20 +493,21 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
     con.execute("""
         CREATE OR REPLACE TABLE fact_viagem AS
         WITH ultimo_atraso AS (
-            SELECT p.veiculo_sk, t.data_completa, p.horario_inicio,
+            SELECT p.veiculo_sk, d.data_completa, p.horario_inicio,
                    ARG_MAX(p.atraso_seg, p.capturado_em) AS atraso_final_seg
-            FROM fact_posicao_veiculo p JOIN dim_tempo t USING (tempo_sk) GROUP BY ALL
+            FROM fact_posicao_veiculo p JOIN dim_dia_mes_ano d USING (dia_sk) GROUP BY ALL
         ),
         viagens AS (
-            SELECT p.veiculo_sk, t.data_completa, p.horario_inicio,
-                   MIN(p.tempo_sk) AS tempo_sk, COUNT(*) AS num_capturas,
+            SELECT p.veiculo_sk, d.data_completa, p.horario_inicio,
+                   MIN(p.dia_sk) AS dia_sk, MIN(p.hora_sk) AS hora_sk,
+                   COUNT(*) AS num_capturas,
                    ROUND(AVG(p.atraso_seg), 1) AS atraso_medio_seg,
                    MIN(p.atraso_seg) AS atraso_minimo_seg, MAX(p.atraso_seg) AS atraso_maximo_seg,
                    MIN(p.perc_percorrido) AS perc_inicio, MAX(p.perc_percorrido) AS perc_fim
-            FROM fact_posicao_veiculo p JOIN dim_tempo t USING (tempo_sk) GROUP BY ALL
+            FROM fact_posicao_veiculo p JOIN dim_dia_mes_ano d USING (dia_sk) GROUP BY ALL
         )
         SELECT ROW_NUMBER() OVER (ORDER BY v.veiculo_sk, v.data_completa, v.horario_inicio) AS viagem_sk,
-               v.veiculo_sk, v.tempo_sk, v.horario_inicio, v.data_completa, v.num_capturas,
+               v.veiculo_sk, v.dia_sk, v.hora_sk, v.horario_inicio, v.data_completa, v.num_capturas,
                v.atraso_medio_seg, v.atraso_minimo_seg, v.atraso_maximo_seg, u.atraso_final_seg,
                ROUND(v.atraso_medio_seg / 60.0, 2) AS atraso_medio_min,
                ROUND(v.atraso_maximo_seg / 60.0, 2) AS atraso_maximo_min,

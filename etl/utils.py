@@ -16,6 +16,11 @@ class BaseProcessor:
         ), {"t": tabela}).scalar() > 0
 
 
+_STAGING = [
+    "stg_posicao", "stg_clima_horaria", "stg_setor_censitario",
+    "stg_rotas", "stg_paradas", "stg_paradas_rotas", "stg_horarios", "stg_formas",
+]
+
 def limpar_tabelas(con) -> None:
     for tabela in [
         "fact_clima_horario", "fact_viagem", "fact_posicao_veiculo",
@@ -24,6 +29,11 @@ def limpar_tabelas(con) -> None:
         "dim_veiculo", "dim_setor_censitario", "dim_regiao_clima",
         "dim_hora_minuto", "dim_dia_mes_ano",
     ]:
+        con.execute(text(f"DROP TABLE IF EXISTS {tabela} CASCADE"))
+
+
+def limpar_staging(con) -> None:
+    for tabela in _STAGING:
         con.execute(text(f"DROP TABLE IF EXISTS {tabela} CASCADE"))
 
 

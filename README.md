@@ -76,6 +76,17 @@ flowchart LR
 
 ---
 
+## Início rápido
+
+```bash
+source ./setup.sh   # cria .venv, sobe o banco PostgreSQL (Docker) e instala dependências
+make etl            # popula o warehouse
+make dashboard      # abre o dashboard interativo
+make psql           # abre o psql no banco do warehouse
+```
+
+---
+
 ## Módulos
 
 ### `sources/collectors/` — Coletores contínuos
@@ -158,7 +169,6 @@ Lê os dados locais e materializa a constelação de fatos no PostgreSQL.
 
 ```bash
 make etl
-# equivalente a: uv run etl/build.py
 ```
 
 Ver seção [Modelo de Dados](#modelo-de-dados) para o schema completo.
@@ -186,7 +196,6 @@ Os arquivos já estão commitados — re-executar apenas se as rotas forem alter
 
 ```bash
 make bus-collect
-# equivalente a: uv run sources/bus_routes/collect.py
 ```
 
 Dois endpoints utilizados:
@@ -210,7 +219,6 @@ Para visualizar o mapa de todas as linhas com seus shapes:
 
 ```bash
 make routes-map
-# equivalente a: uv run sources/bus_routes/routes_map.py
 ```
 
 ---
@@ -225,7 +233,6 @@ cobertura espacial, correlação com clima e animação de rotas.
 
 ```bash
 make dashboard
-# equivalente a: uv run marimo run tools/dashboard.py
 ```
 
 ---
@@ -435,6 +442,7 @@ erDiagram
         string    tipo_dia
         string    nome_feriado
         string    escopo_feriado
+        bool      periodo_letivo
     }
     dim_hora_minuto {
         bigint    hora_sk              PK
@@ -618,8 +626,6 @@ erDiagram
 | `fato_parada_itinerario` | ✓ | ✗ | cruzamento posição × parada não implementado |
 | `fact_viagem` | ✗ | ✓ | agregação por viagem derivada das posições |
 | `dim_bairro` | ✓ | ✗ | substituída por `dim_setor_censitario` (IBGE) + `dim_regiao_clima` |
-| `dim_dia_mes_ano` | ✓ | ✓ | alinhado — data com feriados (18 regras: nacionais, SP, São Carlos) |
-| `dim_hora_minuto` | ✓ | ✓ | alinhado — horário com `eh_pico` e `faixa_pico` |
 | `dim_setor_censitario` | ✗ | ✓ | 476 setores IBGE Censo 2022 com geometria WKT |
 | `dim_regiao_clima` | ✗ | ✓ | 5 macrorregiões para coleta ERA5 |
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
@@ -627,7 +633,6 @@ erDiagram
 | `dim_flags_veiculo` | ✗ | ✓ | junk dimension — equivalente à `dim_situacao_operacional` |
 | `dim_servico` | ✓ | ✗ | calendário de serviços não implementado |
 | `dim_parada` | ✓ | ✓ | 1.723 paradas via `sources/bus_routes/` |
-| `dim_rota` | ✓ | ✓ | 328 trips × 49 rotas via `sources/bus_routes/` |
 | `dim_horario` | ✗ | ✓ | 3.167 horários programados via `sources/bus_routes/` |
 | `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
 | `dim_parada_rota` | ✗ | ✓ | 12.664 registros de sequência rota×parada via `sources/bus_routes/` |
@@ -636,8 +641,6 @@ erDiagram
 
 | Tabela do teórico | Atributos não implementados |
 |---|---|
-| `dim_dia_mes_ano` | `periodo_letivo` (requer calendário acadêmico USP — fora de escopo) |
-| `dim_hora_minuto` | `hora_minuto` (string HH:MM — coberto por `bucket_15min_rotulo`) |
 | `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
 | `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
 | `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
@@ -656,7 +659,7 @@ erDiagram
 | `descricao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
 | `latitude` / `longitude` | Coordenadas centrais da região de medição |
 
-**`dim_dia_mes_ano`** — 1 linha por dia coberto pelos dados
+**`dim_dia_mes_ano`** — 1 linha por dia; range mínimo = menor data nos dados, máximo = 31/12 do ano corrente
 
 | Coluna | Descrição |
 |---|---|
@@ -667,11 +670,15 @@ erDiagram
 | `dia_semana_num` / `dia_semana_nome` | 0=Dom … 6=Sáb |
 | `eh_fim_semana` | Booleano |
 | `tipo_dia` | Feriado / Ponto facultativo / Fim de semana / Dia útil |
-| `nome_feriado` | Nome do feriado (NULL se não for) |
-| `escopo_feriado` | nacional / estadual / municipal (NULL se não for) |
+| `nome_feriado` | Nome do feriado; `'Sem feriado'` se não for |
+| `escopo_feriado` | nacional / estadual / municipal; `'Não se aplica'` se não for |
+| `periodo_letivo` | `true` se o dia cai dentro de um semestre letivo da USP (São Carlos) |
 
 Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo Meeus/Jones/Butcher),
 2 pontos facultativos fixos, 1 estadual (SP — 09/07) e 1 municipal (São Carlos — 04/11).
+
+Períodos letivos cobertos: calendários USP 2026 e 2027 (`etl/periodos_letivos.py`).
+Fonte: Pró-Reitoria de Graduação USP — `calendario2026.pdf` / `calendario2027.pdf`.
 
 **`dim_hora_minuto`** — 1.440 linhas (todos os minutos do dia)
 
@@ -680,10 +687,12 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `hora_sk` | Chave substituta sequencial (1–1440) |
 | `hora` | 0–23 |
 | `minuto` | 0–59 |
-| `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min (0–95) |
+| `hora_minuto` | Horário no formato HH:MM (ex: `07:16`) |
+| `bucket_15min_id` | Identificador da faixa de 15 min (0–95) |
+| `bucket_15min_rotulo` | Rótulo da faixa (ex: `07:15-07:29`) |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
-| `eh_pico` | TRUE para horas 7–8 e 17–18; filtrar com `tipo_dia = 'Dia útil'` para pico efetivo |
-| `faixa_pico` | '07:00–09:00' / '17:00–19:00' / NULL |
+| `faixa_pico` | `Pico manhã` (06:00–08:59) / `Pico tarde` (17:00–19:29) / `Fora do pico` |
+| `eh_pico` | TRUE nos períodos de pico |
 
 **`dim_veiculo`**
 
