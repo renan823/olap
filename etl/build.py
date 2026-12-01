@@ -41,7 +41,7 @@ from .facts import (
     FactViagemProcessor,
 )
 from .staging import carregar_staging, carregar_staging_onibus
-from .utils import limpar_tabelas, resumo
+from .utils import limpar_tabelas, limpar_staging, resumo
 
 DIRETORIO_BASE = Path(__file__).parent.parent
 
@@ -97,6 +97,8 @@ def construir() -> None:
 
         print("\n=== Resumo ===")
         resumo(con)
+
+        limpar_staging(con)
 
     print("\nWarehouse salvo no PostgreSQL")
 
