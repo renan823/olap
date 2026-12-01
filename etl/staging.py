@@ -1,12 +1,10 @@
 from pathlib import Path
 
 import duckdb
-import pandas as pd
 
 
 def carregar_staging(
     duck: duckdb.DuckDBPyConnection,
-    motor,
     data_dir: Path,
     caminho_setores: Path,
 ) -> None:
@@ -16,7 +14,8 @@ def carregar_staging(
         FROM read_parquet('{caminho_setores}')
     """)
 
-    posicao_df = duck.execute(f"""
+    duck.execute(f"""
+        CREATE OR REPLACE TABLE stg_posicao AS
         WITH veiculos AS (
             SELECT
                 vehicleId        AS id_veiculo,
@@ -52,12 +51,13 @@ def carregar_staging(
         LEFT JOIN setor_por_grade g
             ON g.lat_r = ROUND(v.latitude::DOUBLE,  3)
            AND g.lon_r = ROUND(v.longitude::DOUBLE, 3)
-    """).df()
-    posicao_df.to_sql("stg_posicao", motor, if_exists="replace", index=False, chunksize=10_000)
-    print(f"  stg_posicao                    {len(posicao_df):>6} linhas")
+    """)
+    n = duck.execute("SELECT COUNT(*) FROM stg_posicao").fetchone()[0]
+    print(f"  stg_posicao                    {n:>6} linhas")
 
     try:
-        clima_df = duck.execute(f"""
+        duck.execute(f"""
+            CREATE OR REPLACE TABLE stg_clima_horaria AS
             SELECT
                 regiao_sk,
                 valid_at             AS valido_em,
@@ -73,41 +73,43 @@ def carregar_staging(
                 wind_speed_10m       AS velocidade_vento_kmh,
                 wind_direction_10m   AS direcao_vento_graus
             FROM read_parquet('{data_dir}/clima_horaria/**/*.parquet', hive_partitioning=true)
-        """).df()
+        """)
     except Exception as exc:
         if "No files found" not in str(exc):
             raise
-        clima_df = pd.DataFrame({
-            "regiao_sk":  pd.array([], dtype="int64"),
-            "valido_em":  pd.array([], dtype="int64"),
-            "coletado_em": pd.array([], dtype="str"),
-            "latitude_consultada": pd.array([], dtype="float64"),
-            "longitude_consultada": pd.array([], dtype="float64"),
-            "temperatura_2m": pd.array([], dtype="float64"),
-            "umidade_relativa_pct": pd.array([], dtype="float64"),
-            "temperatura_aparente": pd.array([], dtype="float64"),
-            "precipitacao_mm": pd.array([], dtype="float64"),
-            "chuva_mm": pd.array([], dtype="float64"),
-            "codigo_wmo": pd.array([], dtype="int64"),
-            "velocidade_vento_kmh": pd.array([], dtype="float64"),
-            "direcao_vento_graus": pd.array([], dtype="float64"),
-        })
-    clima_df.to_sql("stg_clima_horaria", motor, if_exists="replace", index=False, chunksize=10_000)
-    print(f"  stg_clima_horaria              {len(clima_df):>6} linhas")
+        duck.execute("""
+            CREATE OR REPLACE TABLE stg_clima_horaria (
+                regiao_sk            BIGINT,
+                valido_em            BIGINT,
+                coletado_em          VARCHAR,
+                latitude_consultada  DOUBLE,
+                longitude_consultada DOUBLE,
+                temperatura_2m       DOUBLE,
+                umidade_relativa_pct DOUBLE,
+                temperatura_aparente DOUBLE,
+                precipitacao_mm      DOUBLE,
+                chuva_mm             DOUBLE,
+                codigo_wmo           BIGINT,
+                velocidade_vento_kmh DOUBLE,
+                direcao_vento_graus  DOUBLE
+            )
+        """)
+    n = duck.execute("SELECT COUNT(*) FROM stg_clima_horaria").fetchone()[0]
+    print(f"  stg_clima_horaria              {n:>6} linhas")
 
     if caminho_setores.exists():
-        setor_df = pd.read_parquet(caminho_setores)
-        setor_df.to_sql("stg_setor_censitario", motor, if_exists="replace", index=False)
-        print(f"  stg_setor_censitario           {len(setor_df):>6} linhas")
+        duck.execute(f"CREATE OR REPLACE TABLE stg_setor_censitario AS SELECT * FROM read_parquet('{caminho_setores}')")
+        n = duck.execute("SELECT COUNT(*) FROM stg_setor_censitario").fetchone()[0]
+        print(f"  stg_setor_censitario           {n:>6} linhas")
     else:
         print("  stg_setor_censitario                 — (gerar com sources/ibge_sectors/process.py)")
 
 
-def carregar_staging_onibus(motor, parquets: dict) -> None:
+def carregar_staging_onibus(duck: duckdb.DuckDBPyConnection, parquets: dict) -> None:
     for tabela, caminho in parquets.items():
         if caminho.exists():
-            df = pd.read_parquet(caminho)
-            df.to_sql(tabela, motor, if_exists="replace", index=False)
-            print(f"  {tabela:<30} {len(df):>6} linhas")
+            duck.execute(f"CREATE OR REPLACE TABLE {tabela} AS SELECT * FROM read_parquet('{caminho}')")
+            n = duck.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
+            print(f"  {tabela:<30} {n:>6} linhas")
         else:
             print(f"  {tabela:<30}        — (gerar com tools/bus)")

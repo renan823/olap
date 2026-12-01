@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -21,7 +20,7 @@ class DimSetorCensitarioProcessor(BaseProcessor):
             tipo_setor          VARCHAR(30),
             area_km2            DOUBLE PRECISION,
             nucleo_urbano       VARCHAR(100),
-            regiao_sk           BIGINT REFERENCES dim_regiao_cidade(regiao_sk),
+            regiao_sk           BIGINT,
             latitude_centroide  DOUBLE PRECISION,
             longitude_centroide DOUBLE PRECISION,
             geometria_wkt       TEXT
@@ -63,14 +62,9 @@ class DimSetorCensitarioProcessor(BaseProcessor):
 
     def execute(self) -> None:
         if not self._tabela_existe("stg_setor_censitario"):
-            self._con.execute(text(self.query_vazio))
+            self._con.execute(self.query_vazio)
             print("  dim_setor_censitario           (tabela criada vazia — aguardando dados)")
             return
 
-        self._con.execute(text(self.query))
-        self._con.execute(text("ALTER TABLE dim_setor_censitario ADD PRIMARY KEY (setor_sk)"))
-        self._con.execute(text(
-            "ALTER TABLE dim_setor_censitario"
-            " ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_cidade(regiao_sk)"
-        ))
+        self._con.execute(self.query)
         self._registrar("dim_setor_censitario")

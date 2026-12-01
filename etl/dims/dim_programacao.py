@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -27,5 +26,5 @@ class DimProgramacaoOpcionalProcessor(BaseProcessor):
         if not self._tabela_existe("stg_horarios"):
             print("  dim_programacao: stg_horarios ausente, pulando")
             return
-        self._con.execute(text(self.query))
+        self._con.execute(self.query)
         self._registrar("dim_programacao")

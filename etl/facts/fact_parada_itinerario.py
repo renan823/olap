@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -49,5 +48,5 @@ class FactParadaItinerarioProcessor(BaseProcessor):
         if not self._tabela_existe("dim_parada_rota"):
             print("  fact_parada_itinerario: dim_parada_rota ausente, pulando")
             return
-        self._con.execute(text(self.query))
+        self._con.execute(self.query)
         self._registrar("fact_parada_itinerario")

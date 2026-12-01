@@ -484,6 +484,8 @@ erDiagram
         bigint    condicao_sk          PK
         int       codigo_wmo
         string    descricao
+        string    grupo_climatico
+        string    severidade_climatica
     }
     fact_posicao_veiculo {
         bigint    dia_sk               FK
@@ -502,6 +504,7 @@ erDiagram
         int       atraso_seg
         float     atraso_min
         int       sequencia
+        int       quantidade_capturas
     }
     fact_partida_programada {
         bigint    dia_sk               FK
@@ -620,23 +623,24 @@ erDiagram
 
 ### Divergências entre modelo teórico e implementação
 
-#### Tabelas
-
-| Tabela | Teórico | Implementado | Motivo |
-|---|---|---|---|
-| `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
-| `dim_formato_rota` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
-| `dim_parada_rota` | ✗ | ✓ | 12.664 registros de sequência rota×parada via `sources/bus_routes/` |
-
 #### Atributos ausentes na implementação
 
-| Tabela do teórico | Atributos não implementados |
+| Tabela | Atributos ausentes | Viável sem nova fonte? |
+|---|---|---|
+| `fato_partida_programada` | `rota_sk` separado | Diferença de design: consolidado em `programacao_sk` de `dim_programacao`, que já carrega `id_rota`; impede drill-across direto por rota sem passar pela dimensão |
+
+#### Atributos simplificados em `dim_parada`
+
+A API Mobilibus não expõe dados de endereço estruturado para as paradas. O modelo teórico prevê os seguintes atributos que não puderam ser implementados:
+
+| Atributo teórico | Motivo da ausência |
 |---|---|
-| `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
-| `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
-| `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
-| `fato_partida_programada` | `rota_sk` (separado) e `programacao_sk` (separado) — substituídos por `programacao_sk` de `dim_programacao` que agrega rota, serviço e horário numa só FK |
-| `fato_clima_horario` | `probabilidade_precipitacao_pct`, `cobertura_nuvens_pct` (campo ausente na fonte ERA5) |
+| `endereco` / `via_principal` | API retorna apenas nome da parada, sem endereço |
+| `tipo_parada` | Campo não disponível na API Mobilibus |
+| `cidade` / `estado` | Inferível (São Carlos/SP), mas não coletado |
+| `dist_centroide_bairro_km` | Calculável via haversine com `dim_setor_censitario`, mas não materializado |
+
+A implementação atual (`id_parada`, `nome`, `latitude`, `longitude`) cobre o mínimo necessário para as consultas de cobertura.
 
 ---
 
@@ -721,6 +725,8 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `condicao_sk` | Chave substituta |
 | `codigo_wmo` | Código numérico WMO |
 | `descricao` | Ex: "Chuva leve", "Trovoada" |
+| `grupo_climatico` | Claro / Nublado / Neblina / Chuva / Neve / Tempestade / Não informado |
+| `severidade_climatica` | Normal / Leve / Moderado / Severo / Extremo / Não informado |
 
 **`dim_rota`** — fonte: `sources/data/raw/bus_routes/routes.parquet`
 
@@ -798,6 +804,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `perc_percorrido` | int | Semiaditivo (0–100) |
 | `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso em segundos e minutos |
 | `sequencia` | int | Número de sequência da leitura |
+| `quantidade_capturas` | int | Sempre 1 — permite `SUM()` para contar capturas sem `COUNT(*)` |
 
 **`fact_partida_programada`** — grão: partida programada (horário × dia)
 

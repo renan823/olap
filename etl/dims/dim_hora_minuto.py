@@ -1,5 +1,3 @@
-from sqlalchemy import text
-
 from ..utils import BaseProcessor
 
 
@@ -38,7 +36,6 @@ class DimHoraMinutoProcessor(BaseProcessor):
         """
 
     def execute(self) -> None:
-        self._con.execute(text(self.query))
-        self._con.execute(text("ALTER TABLE dim_hora_minuto ADD PRIMARY KEY (hora_sk)"))
-        self._con.execute(text("CREATE UNIQUE INDEX ON dim_hora_minuto (hora, minuto)"))
+        self._con.execute(self.query)
+        self._con.execute("CREATE UNIQUE INDEX idx_dim_hora_minuto_hm ON dim_hora_minuto (hora, minuto)")
         self._registrar("dim_hora_minuto")

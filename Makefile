@@ -17,6 +17,3 @@ bus-collect:
 routes-map:
 	$(PYTHON) sources/bus_routes/routes_map.py
 
-psql:
-	@set -a && . ./.env && set +a && \
-	docker exec -it warehouse-db psql -U $${WAREHOUSE_DB_USER:-warehouse} $${WAREHOUSE_DB:-warehousedb}

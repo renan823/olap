@@ -1,27 +1,28 @@
-from sqlalchemy import text
+import duckdb
 
 
 class BaseProcessor:
-    def __init__(self, con):
+    def __init__(self, con: duckdb.DuckDBPyConnection):
         self._con = con
 
     def _registrar(self, tabela: str) -> None:
-        n = self._con.execute(text(f"SELECT COUNT(*) FROM {tabela}")).scalar()
+        n = self._con.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
         print(f"  {tabela:<30} {n:>6} linhas")
 
     def _tabela_existe(self, tabela: str) -> bool:
-        return self._con.execute(text(
-            "SELECT COUNT(*) FROM information_schema.tables"
-            " WHERE table_schema = 'public' AND table_name = :t"
-        ), {"t": tabela}).scalar() > 0
+        return self._con.execute(
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
+            [tabela],
+        ).fetchone()[0] > 0
 
 
 _STAGING = [
     "stg_posicao", "stg_clima_horaria", "stg_setor_censitario",
     "stg_rotas", "stg_paradas", "stg_paradas_rotas", "stg_horarios", "stg_formas",
+    "_setores",
 ]
 
-def limpar_tabelas(con) -> None:
+def limpar_tabelas(con: duckdb.DuckDBPyConnection) -> None:
     for tabela in [
         "fact_clima_horario", "fact_parada_itinerario", "fact_partida_programada",
         "fact_posicao_veiculo",
@@ -30,15 +31,15 @@ def limpar_tabelas(con) -> None:
         "dim_veiculo", "dim_setor_censitario", "dim_regiao_cidade",
         "dim_hora_minuto", "dim_dia_mes_ano",
     ]:
-        con.execute(text(f"DROP TABLE IF EXISTS {tabela} CASCADE"))
+        con.execute(f"DROP TABLE IF EXISTS {tabela}")
 
 
-def limpar_staging(con) -> None:
+def limpar_staging(con: duckdb.DuckDBPyConnection) -> None:
     for tabela in _STAGING:
-        con.execute(text(f"DROP TABLE IF EXISTS {tabela} CASCADE"))
+        con.execute(f"DROP TABLE IF EXISTS {tabela}")
 
 
-def resumo(con) -> None:
+def resumo(con: duckdb.DuckDBPyConnection) -> None:
     tabelas = [
         "dim_dia_mes_ano", "dim_hora_minuto",
         "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
@@ -51,13 +52,13 @@ def resumo(con) -> None:
     print(f"  {'-'*30} {'-'*8}")
     total = 0
     for t in tabelas:
-        existe = con.execute(text(
-            "SELECT COUNT(*) FROM information_schema.tables"
-            " WHERE table_schema = 'public' AND table_name = :t"
-        ), {"t": t}).scalar() > 0
+        existe = con.execute(
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
+            [t],
+        ).fetchone()[0] > 0
         if not existe:
             continue
-        n = con.execute(text(f"SELECT COUNT(*) FROM {t}")).scalar()
+        n = con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         total += n
         print(f"  {t:<30} {n:>8}")
     print(f"  {'TOTAL':<30} {total:>8}")

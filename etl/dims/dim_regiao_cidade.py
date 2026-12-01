@@ -1,4 +1,5 @@
-from sqlalchemy import text
+import duckdb
+
 from ..utils import BaseProcessor
 
 _REGIOES = [
@@ -24,9 +25,10 @@ class DimRegiaoCidadeProcessor(BaseProcessor):
         """
 
     def execute(self) -> None:
-        self._con.execute(text(self.query))
-        self._con.execute(text("""
-        INSERT INTO dim_regiao_cidade (regiao_sk, nome_regiao, descricao, latitude, longitude)
-        VALUES (:sk, :nome, :desc, :lat, :lon)
-        """), _REGIOES)
+        self._con.execute(self.query)
+        rows = [(r["sk"], r["nome"], r["desc"], r["lat"], r["lon"]) for r in _REGIOES]
+        self._con.executemany(
+            "INSERT INTO dim_regiao_cidade (regiao_sk, nome_regiao, descricao, latitude, longitude) VALUES (?, ?, ?, ?, ?)",
+            rows,
+        )
         self._registrar("dim_regiao_cidade")

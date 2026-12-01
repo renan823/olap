@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -54,5 +53,5 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         if not self._tabela_existe("dim_programacao"):
             print("  fact_partida_programada: dim_programacao ausente, pulando")
             return
-        self._con.execute(text(self.query))
+        self._con.execute(self.query)
         self._registrar("fact_partida_programada")

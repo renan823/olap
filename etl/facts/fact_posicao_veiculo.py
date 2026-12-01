@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -48,7 +47,8 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             e.perc_percorrido,
             e.atraso_seg,
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
-            e.sequencia
+            e.sequencia,
+            1 AS quantidade_capturas
         FROM enriquecido e
         JOIN  dim_dia_mes_ano       dd ON dd.data_completa = e.capturado_em::DATE
         JOIN  dim_hora_minuto       dt ON dt.hora   = EXTRACT(HOUR   FROM e.capturado_em)::INT
@@ -61,5 +61,5 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
         """
 
     def execute(self) -> None:
-        self._con.execute(text(self.query))
+        self._con.execute(self.query)
         self._registrar("fact_posicao_veiculo")

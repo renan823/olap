@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -34,25 +33,6 @@ class FactClimaHorarioProcessor(BaseProcessor):
         """
 
     def execute(self) -> None:
-        self._con.execute(text(self.query))
-        self._con.execute(text("ALTER TABLE fact_clima_horario ADD PRIMARY KEY (clima_sk)"))
-        self._con.execute(text(
-            "ALTER TABLE fact_clima_horario"
-            " ADD FOREIGN KEY (regiao_sk) REFERENCES dim_regiao_cidade(regiao_sk)"
-        ))
-        self._con.execute(text(
-            "ALTER TABLE fact_clima_horario"
-            " ADD FOREIGN KEY (condicao_sk) REFERENCES dim_condicao_clima(condicao_sk)"
-        ))
-        self._con.execute(text(
-            "ALTER TABLE fact_clima_horario"
-            " ADD FOREIGN KEY (dia_sk) REFERENCES dim_dia_mes_ano(dia_sk)"
-        ))
-        self._con.execute(text(
-            "ALTER TABLE fact_clima_horario"
-            " ADD FOREIGN KEY (hora_sk) REFERENCES dim_hora_minuto(hora_sk)"
-        ))
-        self._con.execute(text(
-            "CREATE INDEX ON fact_clima_horario (regiao_sk, valido_em_ts)"
-        ))
+        self._con.execute(self.query)
+        self._con.execute("CREATE INDEX idx_fact_clima_horario_regiao ON fact_clima_horario (regiao_sk, valido_em_ts)")
         self._registrar("fact_clima_horario")

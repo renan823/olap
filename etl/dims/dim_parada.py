@@ -1,4 +1,3 @@
-from sqlalchemy import text
 from ..utils import BaseProcessor
 
 
@@ -20,5 +19,5 @@ class DimParadaOpcionalProcessor(BaseProcessor):
         if not self._tabela_existe("stg_paradas"):
             print("  dim_parada: stg_paradas ausente, pulando")
             return
-        self._con.execute(text(self.query))
+        self._con.execute(self.query)
         self._registrar("dim_parada")
