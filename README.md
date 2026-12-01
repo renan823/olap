@@ -506,7 +506,7 @@ erDiagram
     fact_partida_programada {
         bigint    dia_sk               FK
         bigint    hora_sk              FK
-        bigint    horario_sk           FK
+        bigint    servico_sk           FK
         int       quantidade_partidas
         float     duracao_prevista_min
         int       quantidade_partidas_extras
@@ -549,8 +549,8 @@ erDiagram
         string    descricao_direcao
         bool      ar_condicionado
     }
-    dim_horario {
-        bigint    horario_sk           PK
+    dim_servico {
+        bigint    servico_sk           PK
         string    id_rota              FK
         int       id_direcao
         int       id_servico
@@ -596,7 +596,7 @@ erDiagram
 
     dim_dia_mes_ano      ||--o{ fact_partida_programada : ""
     dim_hora_minuto      ||--o{ fact_partida_programada : ""
-    dim_horario          ||--o{ fact_partida_programada : ""
+    dim_servico          ||--o{ fact_partida_programada : ""
 
     dim_dia_mes_ano      ||--o{ fact_parada_itinerario  : ""
     dim_rota             ||--o{ fact_parada_itinerario  : ""
@@ -610,7 +610,7 @@ erDiagram
 
     dim_regiao_cidade    ||--o{ dim_setor_censitario    : ""
 
-    dim_rota             ||--o{ dim_horario             : ""
+    dim_rota             ||--o{ dim_servico             : ""
     dim_rota             ||--o{ dim_forma               : ""
     dim_rota             ||--o{ dim_parada_rota         : ""
     dim_parada           ||--o{ dim_parada_rota         : ""
@@ -625,8 +625,6 @@ erDiagram
 | Tabela | Teórico | Implementado | Motivo |
 |---|---|---|---|
 | `dim_veiculo` | degenerate | ✓ | promovida a dimensão própria |
-| `dim_servico` | ✓ | ✗ | função absorvida por `dim_horario` em `fact_partida_programada` |
-| `dim_horario` | ✗ | ✓ | 3.167 horários programados via `sources/bus_routes/` |
 | `dim_forma` | ✗ | ✓ | 328 shapes (Google Encoded Polyline) via `sources/bus_routes/` |
 | `dim_parada_rota` | ✗ | ✓ | 12.664 registros de sequência rota×parada via `sources/bus_routes/` |
 
@@ -637,7 +635,7 @@ erDiagram
 | `dim_situacao_operacional` | `conformidade_contrato`, `estagio_percurso` |
 | `dim_condicao_clima` | `grupo_climatico`, `severidade_climatica` |
 | `fato_posicao_veiculo` | `distancia_bairro_km`, `quantidade_capturas` |
-| `fato_partida_programada` | `rota_sk` (separado) e `servico_sk` — substituídos por `horario_sk` que agrega rota, serviço e horário numa só FK |
+| `fato_partida_programada` | `rota_sk` (separado) e `servico_sk` (separado) — substituídos por `servico_sk` de `dim_servico` que agrega rota, serviço e horário numa só FK |
 | `fato_clima_horario` | `probabilidade_precipitacao_pct`, `cobertura_nuvens_pct` (campo ausente na fonte ERA5) |
 
 ---
@@ -738,11 +736,11 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `descricao_direcao` | "Ida" / "Volta" |
 | `ar_condicionado` | Booleano |
 
-**`dim_horario`** — fonte: `sources/data/raw/bus_routes/schedules.parquet`
+**`dim_servico`** — fonte: `sources/data/raw/bus_routes/schedules.parquet`
 
 | Coluna | Descrição |
 |---|---|
-| `horario_sk` | Chave substituta |
+| `servico_sk` | Chave substituta |
 | `id_rota` | FK natural para `dim_rota` |
 | `id_direcao` | 0 = Ida, 1 = Volta |
 | `id_servico` | ID do calendário de serviço |
@@ -807,7 +805,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 |---|---|---|
 | `dia_sk` | FK | Dia → `dim_dia_mes_ano` |
 | `hora_sk` | FK | Hora da partida → `dim_hora_minuto` |
-| `horario_sk` | FK | Horário programado → `dim_horario` (agrega rota, serviço e hora) |
+| `servico_sk` | FK | Horário programado → `dim_servico` (agrega rota, serviço e hora) |
 | `quantidade_partidas` | int | 1 por linha (aditivo) |
 | `duracao_prevista_min` | float | Duração prevista da viagem em minutos |
 | `quantidade_partidas_extras` | int | 1 se viagem extra, 0 caso contrário |

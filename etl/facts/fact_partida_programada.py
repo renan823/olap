@@ -9,7 +9,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         CREATE TABLE fact_partida_programada AS
         WITH horarios_datas AS (
             SELECT
-                h.horario_sk,
+                h.servico_sk,
                 d.dia_sk,
                 SPLIT_PART(h.horario_partida, ':', 1)::INT AS hora_dep,
                 SPLIT_PART(h.horario_partida, ':', 2)::INT AS minuto_dep,
@@ -19,7 +19,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
                     + SPLIT_PART(h.horario_partida, ':', 2)::INT)
                     AS duracao_prevista_min,
                 h.viagem_extra::INT AS quantidade_partidas_extras
-            FROM dim_horario h
+            FROM dim_servico h
             CROSS JOIN dim_dia_mes_ano d
             WHERE d.data_completa BETWEEN h.vigente_de AND h.vigente_ate
               AND (
@@ -40,7 +40,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         SELECT
             hd.dia_sk,
             dt.hora_sk,
-            hd.horario_sk,
+            hd.servico_sk,
             1                              AS quantidade_partidas,
             hd.duracao_prevista_min,
             hd.quantidade_partidas_extras
@@ -51,8 +51,8 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         """
 
     def execute(self) -> None:
-        if not self._tabela_existe("dim_horario"):
-            print("  fact_partida_programada: dim_horario ausente, pulando")
+        if not self._tabela_existe("dim_servico"):
+            print("  fact_partida_programada: dim_servico ausente, pulando")
             return
         self._con.execute(text(self.query))
         self._registrar("fact_partida_programada")

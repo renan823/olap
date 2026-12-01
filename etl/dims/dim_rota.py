@@ -21,11 +21,11 @@ class DimRotaOpcionalProcessor(BaseProcessor):
         """
 
     @property
-    def query_horario(self) -> str:
+    def query_servico(self) -> str:
         return """
-        CREATE TABLE dim_horario AS
+        CREATE TABLE dim_servico AS
         SELECT
-            ROW_NUMBER() OVER (ORDER BY route_id, direction_id, service_id, dep_time) AS horario_sk,
+            ROW_NUMBER() OVER (ORDER BY route_id, direction_id, service_id, dep_time) AS servico_sk,
             route_id     AS id_rota,
             direction_id AS id_direcao,
             service_id   AS id_servico,
@@ -50,15 +50,15 @@ class DimRotaOpcionalProcessor(BaseProcessor):
 
     def execute(self) -> None:
         if not self._tabela_existe("stg_rotas"):
-            print("  dim_rota / dim_horario / dim_forma: stg_rotas ausente, pulando")
+            print("  dim_rota / dim_servico / dim_forma: stg_rotas ausente, pulando")
             return
 
         self._con.execute(text(self.query_rota))
         self._registrar("dim_rota")
 
         if self._tabela_existe("stg_horarios"):
-            self._con.execute(text(self.query_horario))
-            self._registrar("dim_horario")
+            self._con.execute(text(self.query_servico))
+            self._registrar("dim_servico")
 
         if self._tabela_existe("stg_formas"):
             self._con.execute(text(self.query_forma))
