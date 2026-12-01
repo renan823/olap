@@ -5,7 +5,7 @@ Disciplina **SCC0245 – Processamento Analítico de Dados** · ICMC/USP
 
 Coleta posições de ônibus em tempo real via API Mobilibus, enriquece com dados
 geográficos do IBGE (Censo 2022) e clima histórico real (ERA5) da Open-Meteo, e
-materializa uma constelação de fatos no PostgreSQL.
+materializa uma constelação de fatos em `datawarehouse/warehouse.duckdb`.
 
 ---
 
@@ -22,12 +22,14 @@ olap/
 │   ├── ibge_sectors/      setores censitários IBGE Censo 2022 (setup único)
 │   ├── bus_routes/        rotas, paradas, horários e shapes Mobilibus (setup único)
 │   └── data/raw/          saída de todos os coletores e setups únicos
-│       ├── vehicles/        posições em tempo real (versionado)
-│       ├── clima_horaria/   clima ERA5 (versionado)
-│       ├── ibge_sectors/    setores censitários (versionado)
-│       └── bus_routes/      dados estáticos de rotas (versionado)
-├── etl/                   sources/data/raw/ → PostgreSQL (constelação de fatos)
-└── tools/                 acesso ao warehouse (dw.py) + dashboard (dashboard.py)
+│       ├── vehicles/        posições em tempo real (particionado por data)
+│       ├── clima_horaria/   clima ERA5 (particionado por data)
+│       ├── ibge_sectors/    setores censitários
+│       └── bus_routes/      dados estáticos de rotas
+├── etl/                   sources/data/raw/ → datawarehouse/warehouse.duckdb
+├── datawarehouse/         warehouse.duckdb gerado pelo ETL
+├── tools/                 utilitários de acesso ao warehouse (dw.py)
+└── web/                   dashboard Streamlit
 ```
 
 ---
@@ -58,9 +60,8 @@ flowchart LR
         F["facts/"]
     end
 
-    PG[(PostgreSQL)]
-    DW["tools/dw.py"]
-    DASH["tools/dashboard.py\n(marimo)"]
+    DW[("datawarehouse/\nwarehouse.duckdb")]
+    DASH["web/\n(Streamlit)"]
 
     V --> J
     W --> P
@@ -70,8 +71,8 @@ flowchart LR
     R --> ST
     S --> ST
     ST --> D & F
-    D & F --> PG
-    PG --> DW --> DASH
+    D & F --> DW
+    DW --> DASH
 ```
 
 ---
@@ -154,7 +155,7 @@ no endpoint `/v1/archive` da Open-Meteo (dados ERA5 reais, granularidade horári
 
 ### `etl/` — ETL OLAP
 
-Lê os dados locais e materializa a constelação de fatos no PostgreSQL.
+Lê os dados locais e materializa a constelação de fatos em `datawarehouse/warehouse.duckdb`.
 
 ```bash
 make etl
@@ -202,7 +203,7 @@ Dois endpoints utilizados:
 |---|---|---|
 | `routes.parquet` | 328 | Trips × rotas (49 rotas, ~6 trips/rota por sentido) |
 | `schedules.parquet` | 3.167 | Horários programados por rota/sentido/serviço |
-| `stops.parquet` | 1.723 | Paradas únicas com coordenadas e nome |
+| `stops.parquet` | 1.723 | Paradas únicas com coordenadas e endereço |
 | `route_stops.parquet` | 12.664 | Sequência de paradas por trip |
 | `shapes.parquet` | 328 | Geometria de cada trip (polyline codificada) |
 
@@ -215,392 +216,218 @@ make routes-map
 
 ---
 
-### `tools/` — Acesso ao warehouse e dashboard
+### `tools/` — Utilitários de acesso ao warehouse
 
-**`dw.py`** — abre uma conexão DuckDB com as tabelas do warehouse. Detecta
-automaticamente a fonte disponível: PostgreSQL → Parquet exportado → dados sintéticos.
+**`dw.py`** — abre uma conexão DuckDB com o arquivo `datawarehouse/warehouse.duckdb`.
+Detecta automaticamente a fonte disponível: arquivo DuckDB → Parquet exportado → dados sintéticos.
 
-**`dashboard.py`** — dashboard interativo (marimo) com visualizações de atraso,
-cobertura espacial, correlação com clima e animação de rotas.
+---
+
+### `web/` — Dashboard Streamlit
+
+Dashboard interativo com visualizações de movimentação de ônibus, atrasos, cobertura
+espacial e correlação com clima.
 
 ```bash
-make dashboard
-# equivalente a: uv run marimo run tools/dashboard.py
+make web
+# equivalente a: uv run streamlit run web/main.py
 ```
 
 ---
 
 ## Modelo de Dados
 
-### Constelação de fatos — modelo teórico (relatório)
+### Constelação de fatos
 
 ```mermaid
 erDiagram
-    dim_programacao {
-        int     id_servico          PK
-        string  cod_servico
-        string  desc_servico
-        string  categoria_agenda
-        date    vigencia_inicio
-        date    vigencia_fim
-        bool    opera_dom_a_sab
-        string  versao
-        date    data_inicio_registro
-        date    data_fim_registro
-        bool    registro_atual
-    }
-
-    dim_rota {
-        int     id_rota             PK
-        string  cod_variante
-        string  desc_variante
-        string  cod_sentido
-        string  desc_sentido
-        string  cod_linha
-        string  codigo_curto_linha
-        string  nome_linha
-        string  tipo_linha
-        bool    possui_ar_condicionado
-    }
-
-    dim_parada {
-        int     id_parada           PK
-        string  cod_parada
-        string  endereco
-        string  via_principal
-        string  tipo_parada
-        string  cidade
-        string  estado
-        float   latitude
-        float   longitude
-        float   dist_centroide_bairro_km
-    }
-
     dim_dia_mes_ano {
-        int     id_data             PK
+        bigint  dia_sk              PK
         date    data_completa
-        int     dia
+        int     ano
+        int     trimestre
         int     mes
         string  nome_mes
-        int     trimestre
+        int     dia
         int     semestre
-        int     ano
-        int     num_dia_semana
-        string  nome_dia_semana
+        int     dia_semana_num
+        string  dia_semana_nome
         bool    eh_fim_semana
         string  tipo_dia
         string  nome_feriado
         string  escopo_feriado
-        string  periodo_letivo
+        bool    periodo_letivo
     }
-
     dim_hora_minuto {
-        int     id_horario          PK
-        string  hora_minuto
+        bigint  hora_sk             PK
         int     hora
         int     minuto
-        int     faixa_15min_cod
-        string  faixa_15min_rotulo
+        string  hora_minuto
+        int     bucket_15min_id
+        string  bucket_15min_rotulo
         string  periodo_dia
         string  faixa_pico
         bool    eh_pico
     }
-
-    dim_bairro {
-        int     id_bairro           PK
-        string  cod_osm
-        string  nome_bairro
-        string  tipo_localidade
-        string  regiao_urbana
-        string  cidade
-        string  estado
-        string  regiao_pais
+    dim_veiculo {
+        bigint  veiculo_sk          PK
+        string  id_veiculo
+    }
+    dim_situacao_operacional {
+        int     situacao_sk         PK
+        string  categoria_atraso
+        bool    eh_chegando
+        string  direcao_cardinal
+    }
+    dim_setor_censitario {
+        bigint  setor_sk            PK
+        string  cd_setor
+        string  cd_mun
+        string  nome_municipio
+        string  cd_dist
+        string  nome_distrito
+        string  cd_subdist
+        string  nome_subdist
+        string  nome_setor
+        string  situacao
+        string  tipo_situacao
+        string  tipo_setor
+        float   area_km2
+        string  nucleo_urbano
+        bigint  regiao_sk           FK
+        float   latitude_centroide
+        float   longitude_centroide
+        string  geometria_wkt
+    }
+    dim_regiao_cidade {
+        bigint  regiao_sk           PK
+        string  nome_regiao
+        string  descricao
         float   latitude
         float   longitude
     }
-
-    dim_situacao_operacional {
-        int     id_situacao         PK
-        string  categoria_atraso
-        string  conformidade_contrato
-        string  estagio_percurso
-        string  direcao_cardinal
-    }
-
     dim_condicao_clima {
-        int     id_condicao_clima   PK
-        int     cod_wmo
-        string  descricao_clima
+        bigint  condicao_sk         PK
+        int     codigo_wmo
+        string  descricao
         string  grupo_climatico
         string  severidade_climatica
     }
-
-    fato_partida_programada {
-        int     id_data             PK
-        int     id_horario          PK
-        int     id_rota             PK
-        int     id_servico          PK
-        int     quantidade_partidas
-        float   duracao_prevista_min
-        int     quantidade_partidas_extras
+    dim_rota {
+        bigint  rota_sk             PK
+        string  id_rota
+        string  nome_curto
+        string  nome_rota
+        string  id_viagem           "deg."
+        string  descricao_viagem
+        int     id_direcao
+        string  descricao_direcao
+        bool    ar_condicionado
     }
-
-    fato_posicao_veiculo {
-        int     id_data             PK
-        int     id_horario          PK
-        int     id_rota             PK
-        int     id_bairro           PK
-        int     id_situacao         PK
-        string  num_veiculo         "deg."
-        string  horario_partida     "deg."
+    dim_programacao {
+        bigint  programacao_sk      PK
+        string  id_rota             FK
+        int     id_direcao
+        int     id_servico
+        string  descricao_servico
+        date    vigente_de
+        date    vigente_ate
+        bool    domingo
+        bool    segunda
+        bool    terca
+        bool    quarta
+        bool    quinta
+        bool    sexta
+        bool    sabado
+        string  horario_partida
+        string  horario_chegada
+        bool    viagem_extra
+    }
+    dim_formato_rota {
+        string  id_viagem           PK
+        string  geometria_codificada
+    }
+    dim_parada {
+        bigint  id_parada           PK
+        string  endereco
         float   latitude
         float   longitude
-        int     rumo_graus
-        int     quantidade_capturas
-        int     atraso_seg
-        float   atraso_min
-        int     percentual_percorrido
-        float   distancia_bairro_km
+    }
+    dim_parada_rota {
+        string  id_rota             PK
+        string  id_viagem           PK
+        bigint  id_parada           PK
+        int     posicao
+        int     segundos_intervalo
+        int     segundos_espera
     }
 
-    fato_parada_itinerario {
-        int     id_data             PK
-        int     id_rota             PK
-        int     id_parada           PK
-        int     id_bairro           PK
-        int     posicao_itinerario  PK "deg."
+    fact_posicao_veiculo {
+        bigint  dia_sk              PK
+        bigint  hora_sk             PK
+        bigint  veiculo_sk          PK
+        int     situacao_sk         PK
+        bigint  setor_sk            PK
+        bigint  rota_sk             PK
+        time    horario_inicio           "deg."
+        string  id_viagem                "deg."
+        timestamp capturado_em
+        float   latitude
+        float   longitude
+        int     direcao_graus
+        int     perc_percorrido
+        int     atraso_seg
+        float   atraso_min
+        int     sequencia
+        int     quantidade_capturas
+    }
+    fact_partida_programada {
+        bigint  dia_sk              PK
+        bigint  hora_sk             PK
+        bigint  rota_sk             PK
+        bigint  programacao_sk      PK
+        int     quantidade_partidas
+        int     duracao_prevista_min
+        int     quantidade_partidas_extras
+    }
+    fact_parada_itinerario {
+        bigint  dia_sk              PK
+        bigint  rota_sk             PK
+        bigint  id_parada           PK
+        bigint  setor_sk            PK
+        int     posicao                  "deg."
         int     quantidade_ocorrencias
         int     tempo_previsto_acumulado_seg
     }
-
-    fato_clima_horario {
-        int     id_data                     PK
-        int     id_horario                  PK
-        int     id_bairro                   PK
-        int     id_condicao_clima           PK
-        timestamp instante_coleta
-        float   temperatura_c
-        float   sensacao_termica_c
-        float   umidade_relativa_pct
-        float   precipitacao_mm
-        float   chuva_mm
-        float   probabilidade_precipitacao_pct
-        float   velocidade_vento_kmh
-        float   cobertura_nuvens_pct
-    }
-
-    dim_programacao        ||--o{ fato_partida_programada  : ""
-    dim_rota           ||--o{ fato_partida_programada  : ""
-    dim_dia_mes_ano    ||--o{ fato_partida_programada  : ""
-    dim_hora_minuto    ||--o{ fato_partida_programada  : ""
-
-    dim_rota           ||--o{ fato_posicao_veiculo     : ""
-    dim_dia_mes_ano    ||--o{ fato_posicao_veiculo     : ""
-    dim_hora_minuto    ||--o{ fato_posicao_veiculo     : ""
-    dim_bairro         ||--o{ fato_posicao_veiculo     : ""
-    dim_situacao_operacional ||--o{ fato_posicao_veiculo : ""
-
-    dim_rota           ||--o{ fato_parada_itinerario   : ""
-    dim_dia_mes_ano    ||--o{ fato_parada_itinerario   : ""
-    dim_parada         ||--o{ fato_parada_itinerario   : ""
-    dim_bairro         ||--o{ fato_parada_itinerario   : ""
-
-    dim_dia_mes_ano    ||--o{ fato_clima_horario       : ""
-    dim_hora_minuto    ||--o{ fato_clima_horario       : ""
-    dim_bairro         ||--o{ fato_clima_horario       : ""
-    dim_condicao_clima ||--o{ fato_clima_horario       : ""
-```
-
-As dimensões `dim_rota`, `dim_dia_mes_ano`, `dim_hora_minuto` e `dim_bairro` são **conformadas** —
-aparecem em múltiplos fatos e habilitam consultas **drill-across** entre mobilidade, agenda e clima.
-
----
-
-### Constelação de fatos — implementação atual (`etl/`)
-
-```mermaid
-erDiagram
-    dim_dia_mes_ano {
-        bigint    dia_sk               PK
-        date      data_completa
-        int       ano
-        int       trimestre
-        int       mes
-        string    nome_mes
-        int       dia
-        int       semestre
-        int       dia_semana_num
-        string    dia_semana_nome
-        bool      eh_fim_semana
-        string    tipo_dia
-        string    nome_feriado
-        string    escopo_feriado
-    }
-    dim_hora_minuto {
-        bigint    hora_sk              PK
-        int       hora
-        int       minuto
-        int       bucket_15min_id
-        string    bucket_15min_rotulo
-        string    periodo_dia
-        bool      eh_pico
-        string    faixa_pico
-    }
-    dim_veiculo {
-        bigint    veiculo_sk           PK
-        string    id_veiculo
-    }
-    dim_situacao_operacional {
-        bigint    situacao_sk             PK
-        string    categoria_atraso
-        bool      eh_chegando
-        string    direcao_cardinal
-    }
-    dim_setor_censitario {
-        bigint    setor_sk             PK
-        string    cd_setor
-        string    nome_municipio
-        string    nome_distrito
-        string    nome_subdist
-        string    nome_setor
-        string    situacao
-        string    tipo_situacao
-        string    tipo_setor
-        float     area_km2
-        string    nucleo_urbano
-        bigint    regiao_sk            FK
-        float     latitude_centroide
-        float     longitude_centroide
-        text      geometria_wkt
-    }
-    dim_regiao_cidade {
-        bigint    regiao_sk            PK
-        string    nome_regiao
-        string    descricao
-        float     latitude
-        float     longitude
-    }
-    dim_condicao_clima {
-        bigint    condicao_sk          PK
-        int       codigo_wmo
-        string    descricao
-        string    grupo_climatico
-        string    severidade_climatica
-    }
-    fact_posicao_veiculo {
-        bigint    dia_sk               FK
-        bigint    hora_sk              FK
-        bigint    veiculo_sk           FK
-        bigint    situacao_sk             FK
-        bigint    setor_sk             FK
-        bigint    rota_sk              FK
-        string    horario_inicio       "deg."
-        string    id_viagem            "deg."
-        timestamp capturado_em
-        float     latitude
-        float     longitude
-        int       direcao_graus
-        int       perc_percorrido
-        int       atraso_seg
-        float     atraso_min
-        int       sequencia
-        int       quantidade_capturas
-    }
-    fact_partida_programada {
-        bigint    dia_sk               FK
-        bigint    hora_sk              FK
-        bigint    rota_sk              FK
-        bigint    programacao_sk       FK
-        int       quantidade_partidas
-        float     duracao_prevista_min
-        int       quantidade_partidas_extras
-    }
-    fact_parada_itinerario {
-        bigint    dia_sk               FK
-        bigint    rota_sk              FK
-        int       id_parada            FK
-        bigint    setor_sk             FK
-        int       posicao              "deg."
-        int       quantidade_ocorrencias
-        int       tempo_previsto_acumulado_seg
-    }
     fact_clima_horario {
-        bigint    clima_sk             PK
-        bigint    dia_sk               FK
-        bigint    hora_sk              FK
-        bigint    regiao_sk            FK
-        bigint    condicao_sk          FK
+        bigint    clima_sk          PK
+        bigint    dia_sk            FK
+        bigint    hora_sk           FK
+        bigint    regiao_sk         FK
+        bigint    condicao_sk       FK
         timestamp valido_em_ts
-        timestamp coletado_em
+        string    coletado_em
         float     temperatura_2m
         float     umidade_relativa_pct
         float     temperatura_aparente
         float     precipitacao_mm
         float     chuva_mm
-        int       codigo_wmo           "deg."
+        int       codigo_wmo             "deg."
         float     velocidade_vento_kmh
         float     direcao_vento_graus
-    }
-
-    dim_rota {
-        bigint    rota_sk              PK
-        string    id_rota
-        string    nome_curto
-        string    nome_rota
-        string    id_viagem            "deg."
-        string    descricao_viagem
-        int       id_direcao
-        string    descricao_direcao
-        bool      ar_condicionado
-    }
-    dim_programacao {
-        bigint    programacao_sk           PK
-        string    id_rota              FK
-        int       id_direcao
-        int       id_servico
-        string    descricao_servico
-        date      vigente_de
-        date      vigente_ate
-        bool      domingo
-        bool      segunda
-        bool      terca
-        bool      quarta
-        bool      quinta
-        bool      sexta
-        bool      sabado
-        string    horario_partida
-        string    horario_chegada
-        bool      viagem_extra
-    }
-    dim_formato_rota {
-        string    id_viagem            PK
-        string    geometria_codificada
-    }
-    dim_parada {
-        int       id_parada            PK
-        string    endereco
-        float     latitude
-        float     longitude
-    }
-    dim_parada_rota {
-        string    id_rota              FK
-        string    id_viagem            FK
-        int       id_parada            FK
-        int       posicao
-        int       segundos_intervalo
-        int       segundos_espera
     }
 
     dim_dia_mes_ano      ||--o{ fact_posicao_veiculo    : ""
     dim_hora_minuto      ||--o{ fact_posicao_veiculo    : ""
     dim_veiculo          ||--o{ fact_posicao_veiculo    : ""
-    dim_situacao_operacional    ||--o{ fact_posicao_veiculo    : ""
+    dim_situacao_operacional ||--o{ fact_posicao_veiculo : ""
     dim_setor_censitario ||--o{ fact_posicao_veiculo    : ""
     dim_rota             ||--o{ fact_posicao_veiculo    : ""
 
     dim_dia_mes_ano      ||--o{ fact_partida_programada : ""
     dim_hora_minuto      ||--o{ fact_partida_programada : ""
-    dim_programacao          ||--o{ fact_partida_programada : ""
+    dim_rota             ||--o{ fact_partida_programada : ""
+    dim_programacao      ||--o{ fact_partida_programada : ""
 
     dim_dia_mes_ano      ||--o{ fact_parada_itinerario  : ""
     dim_rota             ||--o{ fact_parada_itinerario  : ""
@@ -613,22 +440,28 @@ erDiagram
     dim_condicao_clima   ||--o{ fact_clima_horario      : ""
 
     dim_regiao_cidade    ||--o{ dim_setor_censitario    : ""
-
-    dim_rota             ||--o{ dim_programacao             : ""
-    dim_rota             ||--o{ dim_formato_rota               : ""
+    dim_rota             ||--o{ dim_programacao         : ""
+    dim_rota             ||--o{ dim_formato_rota        : ""
     dim_rota             ||--o{ dim_parada_rota         : ""
     dim_parada           ||--o{ dim_parada_rota         : ""
 ```
 
+As dimensões `dim_dia_mes_ano`, `dim_hora_minuto`, `dim_rota` e `dim_setor_censitario` são **conformadas** —
+aparecem em múltiplos fatos e habilitam consultas **drill-across** entre mobilidade, agenda e clima.
+
 ---
 
-### Divergências entre modelo teórico e implementação
+### Views auxiliares
 
-#### Atributos ausentes na implementação
+Criadas pelo ETL e persistidas em `warehouse.duckdb`:
 
-| Tabela | Atributos ausentes | Viável sem nova fonte? |
-|---|---|---|
+**`vw_clima_hora`** — desduplicação de `fact_clima_horario`. Para cada combinação
+`(dia_sk, hora_sk, regiao_sk)` mantém apenas a leitura mais recente por `coletado_em`.
+Usada em qualquer consulta climática para evitar `QUALIFY` inline.
 
+**`vw_rota_viagem`** — lookup `id_viagem → rota` derivado de `dim_rota`. Inclui
+`rota` (número curto com fallback para `id_rota`), `nome_rota`, `id_direcao`,
+`descricao_direcao` e `descricao_viagem`. Requer `dim_rota` disponível.
 
 ---
 
@@ -656,6 +489,7 @@ erDiagram
 | `tipo_dia` | Feriado / Ponto facultativo / Fim de semana / Dia útil |
 | `nome_feriado` | Nome do feriado (NULL se não for) |
 | `escopo_feriado` | nacional / estadual / municipal (NULL se não for) |
+| `periodo_letivo` | TRUE se a data cai em período letivo da USP/UFSCar |
 
 Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo Meeus/Jones/Butcher),
 2 pontos facultativos fixos, 1 estadual (SP — 09/07) e 1 municipal (São Carlos — 04/11).
@@ -667,10 +501,11 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `hora_sk` | Chave substituta sequencial (1–1440) |
 | `hora` | 0–23 |
 | `minuto` | 0–59 |
+| `hora_minuto` | Rótulo formatado "HH:MM" |
 | `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min (0–95) |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
 | `eh_pico` | TRUE para horas 7–8 e 17–18; filtrar com `tipo_dia = 'Dia útil'` para pico efetivo |
-| `faixa_pico` | '07:00–09:00' / '17:00–19:00' / NULL |
+| `faixa_pico` | Pico manhã / Pico tarde / Fora do pico |
 
 **`dim_veiculo`**
 
@@ -688,20 +523,21 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `cd_mun` / `nome_municipio` | Código e nome do município |
 | `cd_dist` / `nome_distrito` | Código e nome do distrito |
 | `cd_subdist` / `nome_subdist` | Código e nome do subdistrito |
-| `nome_setor` | Rótulo legível (distrito · últimos 6 dígitos do setor) |
+| `nome_setor` | Rótulo legível (distrito · últimos 6 dígitos do código) |
 | `situacao` | `Urbana` / `Rural` |
 | `tipo_situacao` | `Área urbana` / `Expansão urbana` / `Área urbana isolada` / `Área rural` |
 | `tipo_setor` | `Regular` / `Aglomerado subnormal` / `Logradouro` / `Área isolada` |
 | `area_km2` | Área do setor em km² |
 | `nucleo_urbano` | Nome do núcleo urbano (22 distintos; NULL para setores rurais) |
-| `regiao_sk` | FK para macrorregião da cidade mais próxima (outrigger → `dim_regiao_cidade`) |
+| `regiao_sk` | FK → macrorregião mais próxima (`dim_regiao_cidade`) |
 | `latitude_centroide` / `longitude_centroide` | Coordenadas do centroide |
 | `geometria_wkt` | Polígono do setor em formato WKT |
 
-**`dim_situacao_operacional`** — junk dimension: combinação de indicadores de estado da posição capturada (96 combinações)
+**`dim_situacao_operacional`** — junk dimension: 96 combinações de indicadores de estado
 
 | Coluna | Valores |
 |---|---|
+| `situacao_sk` | Chave substituta (1–96) |
 | `categoria_atraso` | Não informado / Adiantado / No horário / Atraso leve / Atraso moderado / Atraso severo |
 | `eh_chegando` | TRUE se `perc_percorrido ≥ 90%` |
 | `direcao_cardinal` | N / NE / L / SE / S / SO / O / NO |
@@ -711,7 +547,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | Coluna | Descrição |
 |---|---|
 | `condicao_sk` | Chave substituta |
-| `codigo_wmo` | Código numérico WMO |
+| `codigo_wmo` | Código numérico WMO (NULL para "não informado") |
 | `descricao` | Ex: "Chuva leve", "Trovoada" |
 | `grupo_climatico` | Claro / Nublado / Neblina / Chuva / Neve / Tempestade / Não informado |
 | `severidade_climatica` | Normal / Leve / Moderado / Severo / Extremo / Não informado |
@@ -724,7 +560,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `id_rota` | ID da rota na API Mobilibus |
 | `nome_curto` | Número da linha (ex: "06") |
 | `nome_rota` | Nome completo (ex: "Cardinalli x Vila São José") |
-| `id_viagem` | ID da trip (dimensão degenerada na fato) |
+| `id_viagem` | ID da trip (dimensão degenerada nas fatos) |
 | `descricao_viagem` | Descrição do sentido/horário |
 | `id_direcao` | 0 = Ida, 1 = Volta |
 | `descricao_direcao` | "Ida" / "Volta" |
@@ -738,7 +574,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `id_rota` | FK natural para `dim_rota` |
 | `id_direcao` | 0 = Ida, 1 = Volta |
 | `id_servico` | ID do calendário de serviço |
-| `descricao_servico` | "Dias úteis" / "Sábado" / "Domingo" |
+| `descricao_servico` | "Dias úteis" / "Sábados" / "Domingos e feriados" |
 | `vigente_de` / `vigente_ate` | Período de vigência |
 | `domingo` … `sabado` | Booleanos de dias de operação |
 | `horario_partida` / `horario_chegada` | HH:MM |
@@ -756,7 +592,7 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | Coluna | Descrição |
 |---|---|
 | `id_parada` | ID da parada na API Mobilibus |
-| `endereco` | Endereço completo retornado pela API (rua, bairro, cidade, CEP) |
+| `endereco` | Endereço retornado pela API |
 | `latitude` / `longitude` | Coordenadas GPS |
 
 **`dim_parada_rota`** — fonte: `sources/data/raw/bus_routes/route_stops.parquet`
@@ -778,44 +614,44 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
-| `dia_sk` | FK | Dia da captura → `dim_dia_mes_ano` |
-| `hora_sk` | FK | Minuto da captura → `dim_hora_minuto` |
-| `veiculo_sk` | FK | Veículo |
-| `situacao_sk` | FK | Estado operacional da posição → `dim_situacao_operacional` |
-| `setor_sk` | FK | Setor Censitário do IBGE (acesso à região via `dim_setor_censitario.regiao_sk`) |
-| `rota_sk` | FK | Rota → `dim_rota` (NULL se viagem sem cadastro GTFS) |
-| `horario_inicio` | string | Dimensão degenerada: início da viagem |
-| `capturado_em` | timestamp | Timestamp exato da captura |
+| `dia_sk` | PK/FK | Dia da captura → `dim_dia_mes_ano` |
+| `hora_sk` | PK/FK | Minuto da captura → `dim_hora_minuto` |
+| `veiculo_sk` | PK/FK | Veículo → `dim_veiculo` |
+| `situacao_sk` | PK/FK | Estado operacional → `dim_situacao_operacional` |
+| `setor_sk` | PK/FK | Setor Censitário IBGE → `dim_setor_censitario` (acessa região via `.regiao_sk`) |
+| `rota_sk` | PK/FK | Rota → `dim_rota` (NULL se viagem sem cadastro GTFS) |
+| `horario_inicio` | time | Dimensão degenerada: início da viagem |
+| `id_viagem` | string | Dimensão degenerada: liga a `dim_rota` e `dim_formato_rota` |
+| `capturado_em` | timestamp | Timestamp exato da captura (America/Sao_Paulo) |
 | `latitude` / `longitude` | float | Posição GPS |
 | `direcao_graus` | int | Direção em graus (0–359) |
-| `id_viagem` | string | Liga a `dim_rota` e `dim_formato_rota` (opcional) |
-| `perc_percorrido` | int | Semiaditivo (0–100) |
-| `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso em segundos e minutos |
+| `perc_percorrido` | int | Semiaditivo (0–100%) |
+| `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso (negativo = adiantado) |
 | `sequencia` | int | Número de sequência da leitura |
-| `quantidade_capturas` | int | Sempre 1 — permite `SUM()` para contar capturas sem `COUNT(*)` |
+| `quantidade_capturas` | int | Sempre 1 — permite `SUM()` para contar sem `COUNT(*)` |
 
-**`fact_partida_programada`** — grão: partida programada (horário × dia)
+**`fact_partida_programada`** — grão: partida programada (horário × dia × rota)
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
-| `dia_sk` | FK | Dia → `dim_dia_mes_ano` |
-| `hora_sk` | FK | Hora da partida → `dim_hora_minuto` |
-| `rota_sk` | FK | Rota → `dim_rota` (dimensão conformada, acesso direto sem passar por `dim_programacao`) |
-| `programacao_sk` | FK | Horário programado → `dim_programacao` (serviço, vigência e dias de operação) |
+| `dia_sk` | PK/FK | Dia → `dim_dia_mes_ano` |
+| `hora_sk` | PK/FK | Hora da partida → `dim_hora_minuto` |
+| `rota_sk` | PK/FK | Rota → `dim_rota` (acesso direto sem passar por `dim_programacao`) |
+| `programacao_sk` | PK/FK | Horário programado → `dim_programacao` (serviço, vigência, dias) |
 | `quantidade_partidas` | int | 1 por linha (aditivo) |
-| `duracao_prevista_min` | float | Duração prevista da viagem em minutos |
+| `duracao_prevista_min` | int | Duração prevista em minutos |
 | `quantidade_partidas_extras` | int | 1 se viagem extra, 0 caso contrário |
 
 **`fact_parada_itinerario`** — grão: parada dentro de um itinerário (snapshot diário)
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
-| `dia_sk` | FK | Data do snapshot → `dim_dia_mes_ano` |
-| `rota_sk` | FK | Rota → `dim_rota` |
-| `id_parada` | FK | Parada → `dim_parada` |
-| `setor_sk` | FK | Setor censitário mais próximo → `dim_setor_censitario` |
+| `dia_sk` | PK/FK | Data do snapshot → `dim_dia_mes_ano` |
+| `rota_sk` | PK/FK | Rota → `dim_rota` |
+| `id_parada` | PK/FK | Parada → `dim_parada` |
+| `setor_sk` | PK/FK | Setor censitário mais próximo → `dim_setor_censitario` |
 | `posicao` | int | Dimensão degenerada: posição na sequência |
-| `quantidade_ocorrencias` | int | Sempre 1 (grão único por parada×rota) |
+| `quantidade_ocorrencias` | int | Sempre 1 |
 | `tempo_previsto_acumulado_seg` | int | Tempo acumulado desde a primeira parada |
 
 **`fact_clima_horario`** — grão: leitura climática por região por hora
@@ -826,37 +662,35 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `dia_sk` | FK | Dia da medição → `dim_dia_mes_ano` |
 | `hora_sk` | FK | Hora da medição (minuto=0) → `dim_hora_minuto` |
 | `regiao_sk` | FK | Macrorregião → `dim_regiao_cidade` |
-| `condicao_sk` | FK | Condição WMO |
-| `valido_em_ts` | timestamp | Timestamp da hora medida |
-| `coletado_em` | timestamp | Timestamp da coleta |
+| `condicao_sk` | FK | Condição WMO → `dim_condicao_clima` |
+| `valido_em_ts` | timestamp | Timestamp da hora medida (com fuso) |
+| `coletado_em` | string | Timestamp UTC da coleta (ISO 8601) |
 | `temperatura_2m` | float | Temperatura (°C) |
 | `umidade_relativa_pct` | float | Umidade relativa (%) |
 | `temperatura_aparente` | float | Sensação térmica (°C) |
 | `precipitacao_mm` | float | Precipitação acumulada (mm) |
 | `chuva_mm` | float | Chuva (mm) |
-| `codigo_wmo` | int | Código WMO |
+| `codigo_wmo` | int | Dimensão degenerada: código WMO bruto |
 | `velocidade_vento_kmh` | float | Velocidade do vento (km/h) |
 | `direcao_vento_graus` | float | Direção do vento (graus) |
 
 ---
 
-## Quick start completo
+## Quick start
 
 ```bash
-# 1. Infraestrutura (PostgreSQL)
-docker compose up -d
-
-# 2. Coletores contínuos
+# 1. Coletores contínuos (fontes de dados em tempo real)
 cd sources/collectors && make up
 
-# 3. Dados estáticos de rotas (setup único — já commitado)
+# 2. Dados estáticos de rotas (setup único — já commitado)
 make bus-collect
 
-# 4. ETL (após coletar dados suficientes)
+# 3. ETL (após coletar dados suficientes)
 make etl
+# → gera datawarehouse/warehouse.duckdb
 
-# 5. Dashboard
-make dashboard
+# 4. Dashboard
+make web
 
 # (opcional) Mapa interativo de todas as linhas
 make routes-map
