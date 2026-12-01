@@ -399,10 +399,20 @@ erDiagram
         int     quantidade_ocorrencias
         int     tempo_previsto_acumulado_seg
     }
+    dim_bucket_15min {
+        bigint  bucket_sk           PK
+        int     bucket_15min_id
+        int     hora_inicio
+        int     minuto_inicio
+        string  bucket_rotulo
+        string  periodo_dia
+        string  faixa_pico
+        bool    eh_pico
+    }
     fact_clima_horario {
         bigint    clima_sk          PK
         bigint    dia_sk            FK
-        bigint    hora_sk           FK
+        bigint    bucket_sk         FK
         bigint    regiao_sk         FK
         bigint    condicao_sk       FK
         timestamp valido_em_ts
@@ -435,7 +445,7 @@ erDiagram
     dim_setor_censitario ||--o{ fact_parada_itinerario  : ""
 
     dim_dia_mes_ano      ||--o{ fact_clima_horario      : ""
-    dim_hora_minuto      ||--o{ fact_clima_horario      : ""
+    dim_bucket_15min     ||--o{ fact_clima_horario      : ""
     dim_regiao_cidade    ||--o{ fact_clima_horario      : ""
     dim_condicao_clima   ||--o{ fact_clima_horario      : ""
 
@@ -456,7 +466,7 @@ aparecem em múltiplos fatos e habilitam consultas **drill-across** entre mobili
 Criadas pelo ETL e persistidas em `warehouse.duckdb`:
 
 **`vw_clima_hora`** — desduplicação de `fact_clima_horario`. Para cada combinação
-`(dia_sk, hora_sk, regiao_sk)` mantém apenas a leitura mais recente por `coletado_em`.
+`(dia_sk, bucket_sk, regiao_sk)` mantém apenas a leitura mais recente por `coletado_em`.
 Usada em qualquer consulta climática para evitar `QUALIFY` inline.
 
 **`vw_rota_viagem`** — lookup `id_viagem → rota` derivado de `dim_rota`. Inclui
@@ -493,6 +503,20 @@ Usada em qualquer consulta climática para evitar `QUALIFY` inline.
 
 Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo Meeus/Jones/Butcher),
 2 pontos facultativos fixos, 1 estadual (SP — 09/07) e 1 municipal (São Carlos — 04/11).
+
+**`dim_bucket_15min`** — 96 linhas (janelas de 15 min do dia) · dimensão conformada exclusiva de `fact_clima_horario`
+
+| Coluna | Descrição |
+|---|---|
+| `bucket_sk` | Chave substituta (1–96) |
+| `bucket_15min_id` | Identificador do bucket (0–95), compatível com `dim_hora_minuto.bucket_15min_id` |
+| `hora_inicio` / `minuto_inicio` | Hora e minuto de início da janela (minuto ∈ {0, 15, 30, 45}) |
+| `bucket_rotulo` | Ex: "07:00–07:14", "17:30–17:44" |
+| `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
+| `faixa_pico` | Pico manhã / Pico tarde / Fora do pico |
+| `eh_pico` | TRUE para buckets dentro do horário de pico |
+
+Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posicao_veiculo` referencia `dim_hora_minuto` (grão fino, 1 min) e `fact_clima_horario` referencia `dim_bucket_15min` (grão do dado climático, 15 min). O drill-across entre os dois fatos é feito via `dim_hora_minuto.bucket_15min_id = dim_bucket_15min.bucket_15min_id`.
 
 **`dim_hora_minuto`** — 1.440 linhas (todos os minutos do dia)
 
@@ -654,13 +678,13 @@ Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo 
 | `quantidade_ocorrencias` | int | Sempre 1 |
 | `tempo_previsto_acumulado_seg` | int | Tempo acumulado desde a primeira parada |
 
-**`fact_clima_horario`** — grão: leitura climática por região por hora
+**`fact_clima_horario`** — grão: leitura climática por região a cada 15 minutos
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `clima_sk` | PK | Chave substituta |
 | `dia_sk` | FK | Dia da medição → `dim_dia_mes_ano` |
-| `hora_sk` | FK | Hora da medição (minuto=0) → `dim_hora_minuto` |
+| `bucket_sk` | FK | Janela de 15 min → `dim_bucket_15min` |
 | `regiao_sk` | FK | Macrorregião → `dim_regiao_cidade` |
 | `condicao_sk` | FK | Condição WMO → `dim_condicao_clima` |
 | `valido_em_ts` | timestamp | Timestamp da hora medida (com fuso) |

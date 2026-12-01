@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 
 from .dims import (
     DESCRICOES_WMO,
+    DimBucket15minProcessor,
     DimCondicaoClimaProcessor,
     DimDiaMesAnoProcessor,
     DimFormatoRotaOpcionalProcessor,
@@ -80,6 +81,7 @@ def construir() -> None:
     limpar_tabelas(con)
     DimDiaMesAnoProcessor(con).execute()
     DimHoraMinutoProcessor(con).execute()
+    DimBucket15minProcessor(con).execute()
     DimVeiculoProcessor(con).execute()
     DimRegiaoCidadeProcessor(con).execute()
     DimSetorCensitarioProcessor(con).execute()
@@ -102,7 +104,7 @@ def construir() -> None:
         CREATE OR REPLACE VIEW vw_clima_hora AS
         SELECT * FROM fact_clima_horario
         QUALIFY ROW_NUMBER() OVER (
-            PARTITION BY dia_sk, hora_sk, regiao_sk
+            PARTITION BY dia_sk, bucket_sk, regiao_sk
             ORDER BY coletado_em DESC
         ) = 1
     """)

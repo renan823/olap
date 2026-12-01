@@ -1,3 +1,4 @@
+from .dim_bucket_15min import DimBucket15minProcessor
 from .dim_dia_mes_ano import DimDiaMesAnoProcessor
 from .dim_hora_minuto import DimHoraMinutoProcessor
 from .dim_veiculo import DimVeiculoProcessor
@@ -12,6 +13,7 @@ from .dim_parada import DimParadaOpcionalProcessor
 from .dim_parada_rota import DimParadaRotaOpcionalProcessor
 
 __all__ = [
+    "DimBucket15minProcessor",
     "DimDiaMesAnoProcessor",
     "DimHoraMinutoProcessor",
     "DimVeiculoProcessor",
