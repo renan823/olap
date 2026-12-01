@@ -97,6 +97,33 @@ def construir() -> None:
     FactParadaItinerarioProcessor(con).execute()
     FactClimaHorarioProcessor(con).execute()
 
+    print("\n=== Views ===")
+    con.execute("""
+        CREATE OR REPLACE VIEW vw_clima_hora AS
+        SELECT * FROM fact_clima_horario
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY dia_sk, hora_sk, regiao_sk
+            ORDER BY coletado_em DESC
+        ) = 1
+    """)
+    print("  vw_clima_hora                  OK")
+    if con.execute(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'dim_rota'"
+    ).fetchone()[0]:
+        con.execute("""
+            CREATE OR REPLACE VIEW vw_rota_viagem AS
+            SELECT
+                id_viagem,
+                id_rota,
+                COALESCE(nome_curto, id_rota) AS rota,
+                nome_rota,
+                id_direcao,
+                descricao_direcao,
+                descricao_viagem
+            FROM dim_rota
+        """)
+        print("  vw_rota_viagem                 OK")
+
     print("\n=== Resumo ===")
     resumo(con)
 
