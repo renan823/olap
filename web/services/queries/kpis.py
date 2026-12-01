@@ -23,19 +23,3 @@ class QueryPositionKPIs:
             "atraso_medio": fmt_num(res["atraso_medio"][0], "{:.2f} min"),
             "pct_horario": fmt_num(100 * res["pct_horario"][0], "{:.1f}%"),
         }
-
-
-class QueryVehicleKPIs:
-    @staticmethod
-    def execute() -> dict[str, str]:
-        res = run_query("""
-            SELECT
-                COUNT(*) AS viagens,
-                AVG(atraso_final_seg) / 60.0 AS atraso_final
-            FROM fact_viagem f
-        """)
-
-        return {
-            "viagens": fmt_num(res["viagens"][0]),
-            "atraso_final": fmt_num(res["atraso_final"][0], "{:.2f} min"),
-        }

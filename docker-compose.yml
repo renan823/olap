@@ -1,2 +1,0 @@
-# PostgreSQL removido — o warehouse agora é um arquivo DuckDB em datawarehouse/warehouse.duckdb
-# Para os coletores de dados, ver sources/collectors/docker-compose.yml
