@@ -31,7 +31,8 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             FROM stg_posicao
         )
         SELECT
-            t.tempo_sk,
+            dd.dia_sk,
+            dt.hora_sk,
             v.veiculo_sk,
             f.flags_sk,
             e.setor_sk,
@@ -47,13 +48,13 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
             e.sequencia
         FROM enriquecido e
-        JOIN  dim_tempo            t  ON t.data_completa = e.capturado_em::DATE
-                                    AND t.hora          = EXTRACT(HOUR   FROM e.capturado_em)::INT
-                                    AND t.minuto        = EXTRACT(MINUTE FROM e.capturado_em)::INT
-        JOIN  dim_veiculo          v  ON v.id_veiculo       = e.id_veiculo
-        JOIN  dim_flags_veiculo    f  ON f.categoria_atraso = e.categoria_atraso
-                                    AND f.eh_chegando      = e.eh_chegando
-                                    AND f.direcao_cardinal = e.direcao_cardinal
+        JOIN  dim_dia_mes_ano       dd ON dd.data_completa = e.capturado_em::DATE
+        JOIN  dim_hora_minuto       dt ON dt.hora   = EXTRACT(HOUR   FROM e.capturado_em)::INT
+                                     AND dt.minuto  = EXTRACT(MINUTE FROM e.capturado_em)::INT
+        JOIN  dim_veiculo           v  ON v.id_veiculo       = e.id_veiculo
+        JOIN  dim_flags_veiculo     f  ON f.categoria_atraso = e.categoria_atraso
+                                     AND f.eh_chegando      = e.eh_chegando
+                                     AND f.direcao_cardinal = e.direcao_cardinal
         LEFT JOIN dim_setor_censitario sc ON sc.setor_sk = e.setor_sk
         """
 

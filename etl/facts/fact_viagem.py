@@ -16,9 +16,9 @@ class FactViagemProcessor(BaseProcessor):
         viagens AS (
             SELECT
                 p.veiculo_sk,
-                t.data_completa,
+                p.dia_sk,
+                dd.data_completa,
                 p.horario_inicio,
-                MIN(p.tempo_sk)                              AS tempo_sk,
                 COUNT(*)                                     AS num_capturas,
                 ROUND(AVG(p.atraso_seg)::NUMERIC, 1)        AS atraso_medio_seg,
                 MIN(p.atraso_seg)                            AS atraso_minimo_seg,
@@ -26,13 +26,13 @@ class FactViagemProcessor(BaseProcessor):
                 MIN(p.perc_percorrido)                       AS perc_inicio,
                 MAX(p.perc_percorrido)                       AS perc_fim
             FROM fact_posicao_veiculo p
-            JOIN dim_tempo t ON t.tempo_sk = p.tempo_sk
-            GROUP BY p.veiculo_sk, t.data_completa, p.horario_inicio
+            JOIN dim_dia_mes_ano dd ON dd.dia_sk = p.dia_sk
+            GROUP BY p.veiculo_sk, p.dia_sk, dd.data_completa, p.horario_inicio
         )
         SELECT
             ROW_NUMBER() OVER (ORDER BY v.veiculo_sk, v.data_completa, v.horario_inicio) AS viagem_sk,
             v.veiculo_sk,
-            v.tempo_sk,
+            v.dia_sk,
             v.horario_inicio,
             v.data_completa,
             v.num_capturas,
