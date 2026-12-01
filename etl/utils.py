@@ -21,14 +21,16 @@ def limpar_tabelas(con) -> None:
         "fact_clima_horario", "fact_viagem", "fact_posicao_veiculo",
         "dim_flags_veiculo", "dim_condicao_clima",
         "dim_horario", "dim_forma", "dim_parada_rota", "dim_parada", "dim_rota",
-        "dim_veiculo", "dim_setor_censitario", "dim_regiao_clima", "dim_tempo",
+        "dim_veiculo", "dim_setor_censitario", "dim_regiao_clima",
+        "dim_hora_minuto", "dim_dia_mes_ano",
     ]:
         con.execute(text(f"DROP TABLE IF EXISTS {tabela} CASCADE"))
 
 
 def resumo(con) -> None:
     tabelas = [
-        "dim_tempo", "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
+        "dim_dia_mes_ano", "dim_hora_minuto",
+        "dim_veiculo", "dim_regiao_clima", "dim_setor_censitario",
         "dim_flags_veiculo", "dim_condicao_clima",
         "dim_rota", "dim_parada", "dim_parada_rota", "dim_horario", "dim_forma",
         "fact_posicao_veiculo", "fact_viagem", "fact_clima_horario",

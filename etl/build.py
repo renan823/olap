@@ -26,12 +26,13 @@ from sqlalchemy import create_engine
 from .dims import (
     DESCRICOES_WMO,
     DimCondicaoClimaProcessor,
+    DimDiaMesAnoProcessor,
     DimFlagsVeiculoProcessor,
+    DimHoraMinutoProcessor,
     DimParadaOpcionalProcessor,
     DimRegiaoClimaProcessor,
     DimRotaOpcionalProcessor,
     DimSetorCensitarioProcessor,
-    DimTempoProcessor,
     DimVeiculoProcessor,
 )
 from .facts import (
@@ -79,7 +80,8 @@ def construir() -> None:
     print("\n=== Dimensões ===")
     with motor.begin() as con:
         limpar_tabelas(con)
-        DimTempoProcessor(con).execute()
+        DimDiaMesAnoProcessor(con).execute()
+        DimHoraMinutoProcessor(con).execute()
         DimVeiculoProcessor(con).execute()
         DimRegiaoClimaProcessor(con).execute()
         DimSetorCensitarioProcessor(con).execute()
