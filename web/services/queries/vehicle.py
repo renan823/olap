@@ -18,8 +18,7 @@ class QueryVehiclePositionsByRoute:
         WITH posicoes_deduplicadas AS (
             SELECT
                 f.id_viagem,
-                f.veiculo_sk,
-                v.id_veiculo,
+                f.id_veiculo,
                 f.dia_sk,
                 f.hora_sk,
                 f.situacao_sk,
@@ -41,14 +40,12 @@ class QueryVehiclePositionsByRoute:
                     ELSE 'Atraso severo'
                 END AS categoria_atraso,
                 ROW_NUMBER() OVER (
-                    PARTITION BY f.id_viagem, f.veiculo_sk, f.horario_inicio, f.hora_sk
+                    PARTITION BY f.id_viagem, f.id_veiculo, f.horario_inicio, f.hora_sk
                     ORDER BY f.capturado_em DESC, f.sequencia DESC
                 ) AS rn
             FROM fact_posicao_veiculo f
             JOIN dim_dia_mes_ano dd
               ON dd.dia_sk = f.dia_sk
-            JOIN dim_veiculo v
-              ON v.veiculo_sk = f.veiculo_sk
             WHERE dd.data_completa = ?
               AND f.id_viagem IN ({placeholders})
               AND f.latitude IS NOT NULL
@@ -57,7 +54,6 @@ class QueryVehiclePositionsByRoute:
         posicoes_ordenadas AS (
             SELECT
                 id_viagem,
-                veiculo_sk,
                 id_veiculo,
                 dia_sk,
                 hora_sk,
@@ -80,7 +76,7 @@ class QueryVehiclePositionsByRoute:
             FROM posicoes_deduplicadas
             WHERE rn = 1
             WINDOW w AS (
-                PARTITION BY id_viagem, veiculo_sk, horario_inicio
+                PARTITION BY id_viagem, id_veiculo, horario_inicio
                 ORDER BY capturado_em ASC, sequencia ASC
             )
         ),
@@ -105,7 +101,6 @@ class QueryVehiclePositionsByRoute:
         )
         SELECT
             id_viagem,
-            veiculo_sk,
             id_veiculo,
             situacao_sk,
             setor_sk,

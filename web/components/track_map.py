@@ -166,10 +166,10 @@ class _MapComponent:
 
             # Posição mais recente de cada veículo até o frame atual
             up_to_now = df[df["janela_minuto"] <= current_frame].sort_values(
-                ["id_viagem", "veiculo_sk", "capturado_em", "sequencia"]
+                ["id_viagem", "id_veiculo", "capturado_em", "sequencia"]
             )
             latest_vehicles_df = up_to_now.groupby(
-                ["id_viagem", "veiculo_sk"], as_index=False
+                ["id_viagem", "id_veiculo"], as_index=False
             ).last()
 
             # KPIs do frame atual
@@ -230,7 +230,7 @@ class _MapComponent:
 
             tooltip = {
                 "html": (
-                    "<b>Viagem:</b> {id_viagem} | <b>Veículo SK:</b> {veiculo_sk}<br/>"
+                    "<b>Viagem:</b> {id_viagem} | <b>Veículo:</b> {id_veiculo}<br/>"
                     "<b>Horário:</b> {capturado_fmt} (Início: {horario_inicio_fmt})<br/>"
                     "<b>Velocidade média:</b> {velocidade_fmt}<br/>"
                     "<b>Atraso:</b> {atraso_min_fmt} ({categoria_atraso})<br/>"

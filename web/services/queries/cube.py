@@ -218,7 +218,7 @@ def kpis(sub: Subcubo | None = None) -> Consulta:
     where, params = ("TRUE", []) if sub is None else clausula(sub)
     sql = f"""
         SELECT COUNT(*) AS capturas,
-               COUNT(DISTINCT f.veiculo_sk) AS veiculos,
+               COUNT(DISTINCT f.id_veiculo) AS veiculos,
                COUNT(DISTINCT f.id_viagem) AS itinerarios,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio,
                100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) AS pct_horario
