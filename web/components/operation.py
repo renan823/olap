@@ -1,14 +1,12 @@
-import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-
+from services.queries.cube import Subcubo
 from services.queries.operation import (
     aderencia_programacao,
-    impacto_viagens_extras,
+    conformidade_por_estagio,
     ranking_criticidade_linhas,
 )
-from services.queries.cube import Subcubo
 
 
 def render_aderencia_programacao(sub: Subcubo) -> None:
@@ -65,10 +63,9 @@ def render_aderencia_programacao(sub: Subcubo) -> None:
     st.plotly_chart(fig, use_container_width=True)
 
     with st.expander("Detalhamento por linha e sentido (menores aderências)"):
-        resumo_linha = (
-            df.groupby(["linha", "sentido"], as_index=False)[["previstas", "realizadas"]]
-            .sum()
-        )
+        resumo_linha = df.groupby(["linha", "sentido"], as_index=False)[
+            ["previstas", "realizadas"]
+        ].sum()
         resumo_linha = resumo_linha[resumo_linha["previstas"] > 0]
         resumo_linha["pct_aderencia"] = (
             100.0 * resumo_linha["realizadas"] / resumo_linha["previstas"]
@@ -95,7 +92,11 @@ def render_ranking_criticidade(sub: Subcubo) -> None:
 
     col_ctrl, _ = st.columns([1, 2])
     min_cap = col_ctrl.number_input(
-        "Mínimo de capturas GPS por linha", min_value=10, max_value=500, value=50, step=10
+        "Mínimo de capturas GPS por linha",
+        min_value=10,
+        max_value=500,
+        value=50,
+        step=10,
     )
 
     consulta = ranking_criticidade_linhas(sub, min_capturas=int(min_cap))
@@ -132,7 +133,15 @@ def render_ranking_criticidade(sub: Subcubo) -> None:
 
     with col_tab:
         st.dataframe(
-            df[["linha", "sentido", "atraso_medio_min", "desvio_padrao_min", "pct_no_horario"]],
+            df[
+                [
+                    "linha",
+                    "sentido",
+                    "atraso_medio_min",
+                    "desvio_padrao_min",
+                    "pct_no_horario",
+                ]
+            ],
             use_container_width=True,
             height=400,
             hide_index=True,
@@ -152,38 +161,62 @@ def render_ranking_criticidade(sub: Subcubo) -> None:
         )
 
 
-def render_impacto_viagens_extras(sub: Subcubo) -> None:
-    """Componente 3: Comparativo de atraso com e sem viagens extras por faixa de pico."""
-    st.subheader("Impacto das Viagens Extras na Pontualidade")
-    consulta = impacto_viagens_extras(sub)
+def render_conformidade_contratual(sub: Subcubo) -> None:
+    """Componente 3: Distribuição da conformidade contratual por estágio do percurso."""
+    st.subheader("Conformidade Contratual ao Longo do Percurso")
+    consulta = conformidade_por_estagio(sub)
     df = consulta.dados
 
-    if df.empty or df["regime"].nunique() < 2:
-        st.info(
-            "Não há registros suficientes comparando operação regular e viagens extras neste recorte."
-        )
+    if df.empty:
+        st.info("Sem registros de conformidade contratual para o recorte selecionado.")
         return
 
-    fig = px.bar(
-        df,
-        x="faixa_pico",
-        y="atraso_medio_min",
-        color="regime",
-        barmode="group",
-        text_auto=".1f",
-        color_discrete_map={
-            "Operação regular": "#e63946",
-            "Com viagem extra": "#2a9d8f",
-        },
-        labels={
-            "faixa_pico": "Faixa horária",
-            "atraso_medio_min": "Atraso médio (min)",
-            "regime": "Regime operacional",
-        },
-    )
-    fig.update_layout(
-        height=340,
-        margin=dict(l=10, r=10, t=20, b=10),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-    )
-    st.plotly_chart(fig, use_container_width=True)
+    col_esq, col_dir = st.columns(2)
+
+    with col_esq:
+        por_estagio = df.groupby(["estagio_percurso", "conformidade"], as_index=False)[
+            "capturas"
+        ].sum()
+        fig_estagio = px.bar(
+            por_estagio,
+            x="estagio_percurso",
+            y="capturas",
+            color="conformidade",
+            barmode="stack",
+            title="Proporção por Estágio do Percurso",
+            labels={
+                "estagio_percurso": "Estágio do percurso",
+                "capturas": "% das capturas",
+                "conformidade": "Conformidade",
+            },
+        )
+        fig_estagio.update_layout(
+            height=350,
+            margin=dict(l=10, r=10, t=40, b=10),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+        )
+        st.plotly_chart(fig_estagio, use_container_width=True)
+
+    with col_dir:
+        por_pico = df.groupby(["faixa_pico", "conformidade"], as_index=False)[
+            "capturas"
+        ].sum()
+        fig_pico = px.bar(
+            por_pico,
+            x="faixa_pico",
+            y="capturas",
+            color="conformidade",
+            barmode="group",
+            title="Volume por Faixa Horária",
+            labels={
+                "faixa_pico": "Faixa horária",
+                "capturas": "Capturas GPS",
+                "conformidade": "Conformidade",
+            },
+        )
+        fig_pico.update_layout(
+            height=350,
+            margin=dict(l=10, r=10, t=40, b=10),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+        )
+        st.plotly_chart(fig_pico, use_container_width=True)

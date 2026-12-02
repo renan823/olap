@@ -112,7 +112,7 @@ def _existe(nome: str) -> bool:
     return int(df["total"].iloc[0]) > 0
 
 
-def _join_rota() -> tuple[str, str | None]:
+def join_rota() -> tuple[str, str | None]:
     if "rota_sk" in _colunas("fact_posicao_veiculo") and _existe("dim_rota"):
         return "LEFT JOIN dim_rota rt ON rt.rota_sk = f.rota_sk", "rt.nome_curto"
     if _existe("vw_rota_viagem"):
@@ -124,7 +124,7 @@ def _join_rota() -> tuple[str, str | None]:
 
 
 def from_tables() -> tuple[str, str | None]:
-    rota_join, rota_col = _join_rota()
+    rota_join, rota_col = join_rota()
     sql = f"""
         FROM fact_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
@@ -165,7 +165,7 @@ def periodo_disponivel() -> tuple[date, date]:
 
 
 def clausula(sub: Subcubo) -> tuple[str, list]:
-    _, rota_col = _join_rota()
+    _, rota_col = join_rota()
     partes = ["d.data_completa BETWEEN ? AND ?"]
     params: list = [sub.inicio, sub.fim]
     if sub.tipos_dia:
@@ -195,13 +195,13 @@ def membros(dimensao: str) -> list[str]:
 
 
 def coluna_rota() -> str | None:
-    _, rota_col = _join_rota()
+    _, rota_col = join_rota()
     return rota_col
 
 
 def opcoes(expr: str) -> list[str]:
     permitidas = {"d.tipo_dia", "r.nome_regiao", "h.periodo_dia"}
-    _, rota_col = _join_rota()
+    _, rota_col = join_rota()
     if rota_col:
         permitidas.add(rota_col)
     if expr not in permitidas:
