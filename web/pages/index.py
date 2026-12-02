@@ -1,25 +1,110 @@
+import pydeck as pdk
 import streamlit as st
-from services.queries.cube import drill_across_chuva, kpis
-from services.ui import barras_faixa, pagina, sql
+
+from services.queries.cube import kpis_home, rotas_mapa
+from services.ui import pagina
 from utils.format import fmt_num
 
-pagina("Mobilidade Urbana")
+pagina("Mobilidade Urbana · São Carlos")
 
-cubo = kpis()
-linha = cubo.dados.iloc[0]
+# ── KPIs ──────────────────────────────────────────────────────────────────────
+kpis = kpis_home()
 
-coluna1, coluna2 = st.columns(2)
-coluna1.metric("Capturas de posição", fmt_num(linha["capturas"]))
-coluna2.metric("Veículos", fmt_num(linha["veiculos"]))
-coluna1.metric("Atraso médio", fmt_num(linha["atraso_medio"], "{:.2f} min"))
-coluna2.metric("No horário", fmt_num(linha["pct_horario"], "{:.1f}%"))
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Capturas de posição", fmt_num(kpis["capturas"]), border = True)
+c2.metric("Veículos rastreados", str(kpis["veiculos"]), border = True)
+c3.metric("Linhas analisadas", str(kpis["linhas"]), border = True)
+c4.metric("Paradas no sistema", fmt_num(kpis["paradas"]), border = True)
 
-cruzamento = drill_across_chuva()
-if cruzamento is None or cruzamento.dados.empty:
-    st.info("Não há interseção entre posição e clima neste warehouse.")
-else:
-    barras_faixa(
-        cruzamento.dados,
-        "Atraso médio por intensidade de chuva no mesmo bucket e região",
-    )
-    sql(cruzamento)
+c5, c6, c7, c8 = st.columns(4)
+c5.metric("Atraso médio", fmt_num(kpis["atraso_medio"], "{:.2f} min"), border = True)
+c6.metric("No horário", fmt_num(kpis["pct_horario"], "{:.1f}%"), border = True)
+c7.metric("Viagens rastreadas", fmt_num(kpis["viagens"]), border = True)
+_periodo = f"{kpis['inicio'].strftime('%d/%m/%y')} – {kpis['fim'].strftime('%d/%m/%y')}"
+c8.metric("Período coberto", _periodo, border = True)
+
+# ── Mapa estático ──────────────────────────────────────────────────────────────
+paths, pontos = rotas_mapa()
+
+deck = pdk.Deck(
+    layers=[
+        pdk.Layer(
+            "PathLayer",
+            data=paths,
+            get_path="path",
+            get_color="cor",
+            width_min_pixels=1,
+            width_scale=2,
+            pickable=True,
+        ),
+        pdk.Layer(
+            "ScatterplotLayer",
+            data=pontos,
+            get_position=["longitude", "latitude"],
+            get_fill_color=[90, 90, 90, 180],
+            get_radius=40,
+            radius_min_pixels=2,
+            radius_max_pixels=5,
+        ),
+    ],
+    initial_view_state=pdk.ViewState(
+        latitude=-22.0175, longitude=-47.8908, zoom=12
+    ),
+    map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    tooltip={"html": "<b>Linha {linha}</b>"},
+)
+st.pydeck_chart(deck, width="stretch")
+
+# ── Questões norteadoras ───────────────────────────────────────────────────────
+st.markdown("### Questões norteadoras")
+
+_CONSULTAS = [
+    {
+        "id": "C1",
+        "operacao": "Drill-down · Oferta",
+        "pergunta": "Quantas partidas cada linha oferece em cada período do dia? Como se distribuem por hora e por janela de 15 minutos?",
+        "pagina": None,
+    },
+    {
+        "id": "C2",
+        "operacao": "Drill-down · Cobertura",
+        "pergunta": "Quantas paradas e linhas distintas atendem a cidade? Como se distribuem por setor censitário? Quais paradas concentram mais linhas?",
+        "pagina": None,
+    },
+    {
+        "id": "C3",
+        "operacao": "Slice + Dice · Pontualidade",
+        "pergunta": "Nos dias úteis em horários de pico, qual é o atraso médio e a proporção de leituras com atraso severo em um conjunto de linhas e setores censitários?",
+        "pagina": "pages/slice.py",
+    },
+    {
+        "id": "C4",
+        "operacao": "Pivot · Pontualidade",
+        "pergunta": "Como o atraso médio e o percentual no horário se distribuem ao longo da semana e do dia?",
+        "pagina": "pages/pivot.py",
+    },
+    {
+        "id": "C5",
+        "operacao": "Drill-across · Oferta e Pontualidade",
+        "pergunta": "Como a oferta programada e a pontualidade observada se relacionam por linha e período do dia?",
+        "pagina": None,
+    },
+    {
+        "id": "C6",
+        "operacao": "Drill-across · Pontualidade e Clima",
+        "pergunta": "Condições meteorológicas adversas como chuva intensa estão associadas a maiores atrasos operacionais?",
+        "pagina": None,
+    },
+]
+
+for i in range(0, 6, 2):
+    col_a, col_b = st.columns(2)
+    for col, c in zip([col_a, col_b], _CONSULTAS[i : i + 2]):
+        with col:
+            with st.container(border=True):
+                with st.container(height=120, border=False):
+                    st.markdown(f"**{c['id']} · {c['operacao']}**")
+                    st.markdown(f"{c['pergunta']}")
+                if c["pagina"]:
+                    if st.button("Ver análise", key=f"nav_{c['id']}"):
+                        st.switch_page(c["pagina"])

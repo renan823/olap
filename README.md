@@ -235,6 +235,7 @@ um drill-across com `fact_clima_horario` pelas dimensões conformadas dia, bucke
 | Roll-up | sobe a hierarquia | geografia, relógio e calendário, com `AVG` recalculado no grão |
 | Drill-down | desce a hierarquia | município → região → setor censitário → hora |
 | Pivot | gira os eixos | a mesma medida com linhas e colunas intercambiáveis |
+| Clima | drill-across | atraso médio com × sem chuva por bairro, hora e intensidade (Consulta 6) |
 
 ```bash
 make web
