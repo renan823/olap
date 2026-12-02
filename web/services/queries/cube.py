@@ -586,44 +586,7 @@ def kpis_home() -> dict:
         "viagens": int(row["viagens"]),
         "atraso_medio": float(row["atraso_medio"]),
         "pct_horario": float(row["pct_horario"]),
-        "inicio": _como_data(row["inicio"]),na home, só ter umas estatísticas no topo
-
-colocar cards de redirecionnamento na parte debaixo, com os KPIs e as perguntas norteadoras
-
-são 6 consultas, mas dá para ter outras visualizações
-
-
-side bar para agrupar por categorias
-- operação
-- prazo
-- setor censitário
-- animação de mapa para acompanhar uma linha ao longo do dia
-
-
-adicionar titulo para cada seção
-
-
-Painel
-  ├─ Home
-  └─ Operação
-
-Pontualidade
-  ├─ Roll-up
-  ├─ Slice (C3)
-  ├─ Dice (C3)
-  ├─ Pivot (C4)
-  └─ Drill-down — Setor Censitário
-
-Oferta de Serviço
-  ├─ Drill-down (C1)
-  └─ vs. Pontualidade (C5)
-
-Cobertura de Frota
-  ├─ Drill-down (C2)
-  └─ Mapa animado
-
-Clima 
-
+        "inicio": _como_data(row["inicio"]),
         "fim": _como_data(row["fim"]),
         "dias": int(row["dias"]),
         "linhas": int(linhas_df.iloc[0]["n"]),
