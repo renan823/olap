@@ -1,5 +1,4 @@
 import streamlit as st
-from components.track_map import TrackMapComponent
 from services.queries.cube import drill_across_chuva, kpis
 from services.ui import barras_faixa, pagina, sql
 from utils.format import fmt_num
@@ -24,5 +23,3 @@ else:
         "Atraso médio por intensidade de chuva no mesmo bucket e região",
     )
     sql(cruzamento)
-
-TrackMapComponent.render()
