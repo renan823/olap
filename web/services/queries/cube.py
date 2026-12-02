@@ -6,6 +6,7 @@ recalculando AVG sobre as capturas (a média não é aditiva).
 
 from __future__ import annotations
 
+import colorsys
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -558,3 +559,138 @@ def resumo_fatos() -> dict[str, int]:
             df = run_query(f"SELECT COUNT(*) AS total FROM {fato}")
             totais[fato] = int(df["total"].iloc[0])
     return totais
+
+
+def kpis_home() -> dict:
+    """KPIs globais para a página inicial."""
+    fonte, _ = from_tables()
+    df = run_query(f"""
+        SELECT COUNT(*) AS capturas,
+               COUNT(DISTINCT f.id_veiculo) AS veiculos,
+               COUNT(DISTINCT f.id_viagem) AS viagens,
+               AVG(f.atraso_seg) / 60.0 AS atraso_medio,
+               100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) AS pct_horario,
+               MIN(d.data_completa) AS inicio,
+               MAX(d.data_completa) AS fim,
+               COUNT(DISTINCT d.data_completa) AS dias
+        {fonte}
+    """)
+    linhas_df = run_query("SELECT COUNT(DISTINCT nome_curto) AS n FROM dim_rota")
+    paradas_df = run_query(
+        "SELECT COUNT(DISTINCT parada_sk) AS n FROM fact_parada_itinerario"
+    )
+    row = df.iloc[0]
+    return {
+        "capturas": int(row["capturas"]),
+        "veiculos": int(row["veiculos"]),
+        "viagens": int(row["viagens"]),
+        "atraso_medio": float(row["atraso_medio"]),
+        "pct_horario": float(row["pct_horario"]),
+        "inicio": _como_data(row["inicio"]),na home, só ter umas estatísticas no topo
+
+colocar cards de redirecionnamento na parte debaixo, com os KPIs e as perguntas norteadoras
+
+são 6 consultas, mas dá para ter outras visualizações
+
+
+side bar para agrupar por categorias
+- operação
+- prazo
+- setor censitário
+- animação de mapa para acompanhar uma linha ao longo do dia
+
+
+adicionar titulo para cada seção
+
+
+Painel
+  ├─ Home
+  └─ Operação
+
+Pontualidade
+  ├─ Roll-up
+  ├─ Slice (C3)
+  ├─ Dice (C3)
+  ├─ Pivot (C4)
+  └─ Drill-down — Setor Censitário
+
+Oferta de Serviço
+  ├─ Drill-down (C1)
+  └─ vs. Pontualidade (C5)
+
+Cobertura de Frota
+  ├─ Drill-down (C2)
+  └─ Mapa animado
+
+Clima 
+
+        "fim": _como_data(row["fim"]),
+        "dias": int(row["dias"]),
+        "linhas": int(linhas_df.iloc[0]["n"]),
+        "paradas": int(paradas_df.iloc[0]["n"]),
+    }
+
+
+def _decodifica_polyline(encoded: str) -> list[list[float]]:
+    """Decodifica Google Encoded Polyline. Retorna [[lon, lat], ...] para pydeck PathLayer."""
+    coords: list[list[float]] = []
+    index = lat = lng = 0
+    while index < len(encoded):
+        for is_lng in (False, True):
+            shift = result = 0
+            while True:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if result & 1 else result >> 1
+            if is_lng:
+                lng += delta
+            else:
+                lat += delta
+        coords.append([lng / 1e5, lat / 1e5])
+    return coords
+
+
+def _cor_por_indice(idx: int, total: int) -> list[int]:
+    h = (idx / max(total, 1)) % 1.0
+    r, g, b = colorsys.hsv_to_rgb(h, 0.72, 0.88)
+    return [int(r * 255), int(g * 255), int(b * 255), 210]
+
+
+def rotas_mapa() -> tuple[list[dict], list[dict]]:
+    """Retorna (paths_pydeck, pontos_parada) para o mapa estático da home."""
+    df_geom = run_query("""
+        SELECT fr.id_viagem,
+               fr.geometria_codificada,
+               COALESCE(rt.nome_curto, fr.id_viagem) AS linha
+        FROM dim_formato_rota fr
+        LEFT JOIN dim_rota rt ON rt.id_viagem = fr.id_viagem
+    """)
+    df_paradas = run_query("""
+        SELECT DISTINCT p.latitude, p.longitude
+        FROM fact_parada_itinerario pi
+        JOIN dim_parada p USING (parada_sk)
+        WHERE p.latitude IS NOT NULL AND p.longitude IS NOT NULL
+    """)
+
+    linhas_unicas = sorted(df_geom["linha"].unique())
+    n = len(linhas_unicas)
+    paleta = {linha: _cor_por_indice(i, n) for i, linha in enumerate(linhas_unicas)}
+
+    paths: list[dict] = []
+    for _, row in df_geom.iterrows():
+        enc = row["geometria_codificada"]
+        if not enc:
+            continue
+        coords = _decodifica_polyline(str(enc))
+        if len(coords) >= 2:
+            paths.append({
+                "path": coords,
+                "cor": paleta.get(row["linha"], [120, 120, 120, 150]),
+                "linha": str(row["linha"]),
+            })
+
+    return paths, df_paradas.to_dict("records")
