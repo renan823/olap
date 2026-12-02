@@ -102,7 +102,7 @@ for i in range(0, 6, 2):
     for col, c in zip([col_a, col_b], _CONSULTAS[i : i + 2]):
         with col:
             with st.container(border=True):
-                with st.container(height=100, border=False):
+                with st.container(height=120, border=False):
                     st.markdown(f"**{c['id']} · {c['operacao']}**")
                     st.markdown(f"{c['pergunta']}")
                 if c["pagina"]:
