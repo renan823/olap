@@ -20,6 +20,12 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
                 END AS categoria_atraso,
                 percentual_percorrido >= 90 AS eh_chegando,
                 CASE
+                    WHEN percentual_percorrido = 100              THEN 'Finalizou'
+                    WHEN percentual_percorrido >= 80              THEN 'Chegando'
+                    WHEN percentual_percorrido >= 21              THEN 'Meio'
+                    ELSE                                               'Início'
+                END AS estagio_percurso,
+                CASE
                     WHEN direcao_graus < 23  OR direcao_graus >= 338 THEN 'N'
                     WHEN direcao_graus < 68  THEN 'NE'
                     WHEN direcao_graus < 113 THEN 'L'
@@ -45,6 +51,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             e.direcao_graus,
             e.id_viagem,
             e.percentual_percorrido,
+            e.estagio_percurso,
             e.atraso_seg,
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
             e.sequencia,
