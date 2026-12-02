@@ -9,8 +9,9 @@ from services.queries.cube import (
     opcoes,
     periodo_disponivel,
 )
-from services.ui import barras_regiao, heatmap, pagina, sql
+from services.ui import heatmap, pagina, sql
 from utils.format import fmt_num
+from components.charts.bar_region import region_bar_chart
 
 pagina("Dice")
 
@@ -80,7 +81,7 @@ m3.metric("Atraso médio", fmt_num(subcubo.dados.iloc[0]["atraso_medio"], "{:.2f
 m4.metric("No horário", fmt_num(subcubo.dados.iloc[0]["pct_horario"], "{:.1f}%"))
 
 heatmap(grade.dados, "Atraso médio no subcubo · hora × dia da semana")
-barras_regiao(por_regiao.dados, "Atraso médio por região, dentro do mesmo subcubo")
+region_bar_chart(por_regiao.dados, "Atraso médio por região, dentro do mesmo subcubo")
 
 where, params = clausula(sub)
 st.caption("Predicado do subcubo: " + where)
