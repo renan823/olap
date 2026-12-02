@@ -223,10 +223,18 @@ Detecta automaticamente a fonte disponível: arquivo DuckDB → Parquet exportad
 
 ---
 
-### `web/` — Dashboard Streamlit
+### `web/` — Visualizações OLAP (Streamlit)
 
-Dashboard interativo com visualizações de movimentação de ônibus, atrasos, cobertura
-espacial e correlação com clima.
+Cada página executa uma operação sobre `fact_posicao_veiculo`. A visão geral acrescenta
+um drill-across com `fact_clima_horario` pelas dimensões conformadas dia, bucket de 15 min e região.
+
+| Página | Operação | O que a vista faz |
+|---|---|---|
+| Slice | fatia uma dimensão | atraso por hora no membro escolhido e no restante do cubo |
+| Dice | subcubo | heatmap hora × dia da semana sob duas ou mais restrições |
+| Roll-up | sobe a hierarquia | geografia, relógio e calendário, com `AVG` recalculado no grão |
+| Drill-down | desce a hierarquia | município → região → setor censitário → hora |
+| Pivot | gira os eixos | a mesma medida com linhas e colunas intercambiáveis |
 
 ```bash
 make web

@@ -64,7 +64,7 @@ if is_sourced; then
     echo
     echo "Setup concluido. O ambiente ficou ativo neste terminal."
     echo "Use: make etl      para popular o warehouse"
-    echo "Use: make dashboard para abrir o dashboard"
+    echo "Use: make web      para abrir as visualizacoes OLAP"
     echo "Para sair do ambiente virtual, use: deactivate"
 else
     echo

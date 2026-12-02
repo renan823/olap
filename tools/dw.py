@@ -1,5 +1,5 @@
 """
-Acesso ao data warehouse gerado por etl/build.py, usado pelo dashboard (tools/dashboard.py).
+Acesso ao data warehouse gerado por etl/build.py, usado pelas visualizacoes web.
 
 Constelação de fatos do ETL:
   fact_posicao_veiculo → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_situacao_operacional, dim_setor_censitario

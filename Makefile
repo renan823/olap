@@ -6,7 +6,7 @@ etl:
 	$(PYTHON) -m etl.build
 
 dashboard:
-	$(PYTHON) -m marimo run tools/dashboard.py
+	$(MAKE) web
 
 web:
 	uv run streamlit run web/main.py
