@@ -26,7 +26,10 @@ SLICE_DIMENSOES: dict[str, str] = {
     "Faixa de pico": "h.faixa_pico",
     "Categoria de atraso": "fl.categoria_atraso",
     "Direção": "fl.direcao_cardinal",
+    "Setor censitário": "COALESCE(s.nome_setor, s.cd_setor)",
 }
+
+DIMENSAO_SETOR = "Setor censitário"
 
 # Rótulo -> (expressão do membro, expressão de ordem)
 PIVOT_DIMENSOES: dict[str, tuple[str, str]] = {
@@ -592,6 +595,39 @@ def kpis_home() -> dict:
         "linhas": int(linhas_df.iloc[0]["n"]),
         "paradas": int(paradas_df.iloc[0]["n"]),
     }
+
+
+def setores_geo(regiao: str) -> Consulta:
+    """Setores censitários de uma região com geometria WKT para mapa."""
+    sql = """
+        SELECT s.setor_sk,
+               s.cd_setor,
+               COALESCE(s.nome_setor, s.cd_setor) AS nome,
+               s.latitude_centroide,
+               s.longitude_centroide,
+               s.geometria_wkt
+        FROM dim_setor_censitario s
+        JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
+        WHERE r.nome_regiao = ?
+          AND s.geometria_wkt IS NOT NULL
+        ORDER BY s.setor_sk
+    """
+    return exec_consulta(sql, (regiao,))
+
+
+def atraso_por_setor(regiao: str) -> Consulta:
+    """Atraso médio por setor censitário para uma dada região."""
+    fonte, _ = from_tables()
+    sql = f"""
+        SELECT s.cd_setor,
+               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+               COUNT(*) AS capturas
+        {fonte}
+        WHERE r.nome_regiao = ?
+          AND s.cd_setor IS NOT NULL
+        GROUP BY s.cd_setor
+    """
+    return exec_consulta(sql, (regiao,))
 
 
 def _decodifica_polyline(encoded: str) -> list[list[float]]:
