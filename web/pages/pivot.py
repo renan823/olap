@@ -1,9 +1,7 @@
 import streamlit as st
-
-from services.cube import MEDIDAS, PIVOT_DIMENSOES, connect, pivot
+from services.queries.cube import MEDIDAS, PIVOT_DIMENSOES, pivot
 from services.ui import heatmap_pivot, pagina, sql
 
-con, _ = connect()
 pagina("Pivot")
 
 if "pivot_linha" not in st.session_state:
@@ -32,10 +30,12 @@ with c3:
 medida = st.selectbox("Medida", list(MEDIDAS))
 
 if linha == coluna:
-    st.warning("Linha e coluna precisam ser dimensões diferentes. Gire os eixos ou escolha outra.")
+    st.warning(
+        "Linha e coluna precisam ser dimensões diferentes. Gire os eixos ou escolha outra."
+    )
     st.stop()
 
-vista = pivot(con, linha, coluna, medida)
+vista = pivot(linha, coluna, medida)
 st.caption(
     f"{len(vista.dados)} células. O conjunto de capturas é o cubo inteiro; "
     f"a agregação é {MEDIDAS[medida]}."

@@ -11,8 +11,9 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-import duckdb
 import pandas as pd
+
+from services.duckdb import run_query
 
 REPO = Path(__file__).resolve().parents[2]
 WAREHOUSE = REPO / "datawarehouse" / "warehouse.duckdb"
@@ -95,39 +96,26 @@ class Subcubo:
         return nomes
 
 
-def connect() -> tuple[duckdb.DuckDBPyConnection, str]:
-    if WAREHOUSE.exists() and WAREHOUSE.stat().st_size > 0:
-        con = duckdb.connect(str(WAREHOUSE), read_only=True)
-        return con, "datawarehouse/warehouse.duckdb (somente leitura)"
-    import sys
-
-    sys.path.insert(0, str(REPO))
-    sys.path.insert(0, str(REPO / "tools"))
-    import dw
-
-    con, fonte = dw.conectar()
-    return con, fonte
-
-
-def _colunas(con: duckdb.DuckDBPyConnection, tabela: str) -> set[str]:
-    rows = con.execute(
+def _colunas(tabela: str) -> set[str]:
+    df = run_query(
         "SELECT column_name FROM information_schema.columns WHERE table_name = ?",
         [tabela],
-    ).fetchall()
-    return {r[0] for r in rows}
+    )
+    return set(df["column_name"].tolist())
 
 
-def _existe(con: duckdb.DuckDBPyConnection, nome: str) -> bool:
-    return con.execute(
-        "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
+def _existe(nome: str) -> bool:
+    df = run_query(
+        "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_name = ?",
         [nome],
-    ).fetchone()[0] > 0
+    )
+    return int(df["total"].iloc[0]) > 0
 
 
-def _join_rota(con: duckdb.DuckDBPyConnection) -> tuple[str, str | None]:
-    if "rota_sk" in _colunas(con, "fact_posicao_veiculo") and _existe(con, "dim_rota"):
+def _join_rota() -> tuple[str, str | None]:
+    if "rota_sk" in _colunas("fact_posicao_veiculo") and _existe("dim_rota"):
         return "LEFT JOIN dim_rota rt ON rt.rota_sk = f.rota_sk", "rt.nome_curto"
-    if _existe(con, "vw_rota_viagem"):
+    if _existe("vw_rota_viagem"):
         return (
             "LEFT JOIN vw_rota_viagem rt ON rt.id_viagem = CAST(f.id_viagem AS VARCHAR)",
             "rt.rota",
@@ -135,8 +123,8 @@ def _join_rota(con: duckdb.DuckDBPyConnection) -> tuple[str, str | None]:
     return "", None
 
 
-def _from(con: duckdb.DuckDBPyConnection) -> tuple[str, str | None]:
-    rota_join, rota_col = _join_rota(con)
+def _from() -> tuple[str, str | None]:
+    rota_join, rota_col = _join_rota()
     sql = f"""
         FROM fact_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
@@ -149,8 +137,8 @@ def _from(con: duckdb.DuckDBPyConnection) -> tuple[str, str | None]:
     return sql, rota_col
 
 
-def _exec(con: duckdb.DuckDBPyConnection, sql: str, params: list | tuple = ()) -> Consulta:
-    dados = con.execute(sql, list(params)).df()
+def _exec(sql: str, params: list | tuple = ()) -> Consulta:
+    dados = run_query(sql, list(params))
     return Consulta(dados, sql.strip(), tuple(params))
 
 
@@ -162,21 +150,22 @@ def _como_data(valor) -> date:
     return pd.Timestamp(valor).date()
 
 
-def periodo_disponivel(con: duckdb.DuckDBPyConnection) -> tuple[date, date]:
-    inicio, fim = con.execute(
+def periodo_disponivel() -> tuple[date, date]:
+    df = run_query(
         """
-        SELECT MIN(d.data_completa), MAX(d.data_completa)
+        SELECT MIN(d.data_completa) AS inicio, MAX(d.data_completa) AS fim
         FROM fact_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         """
-    ).fetchone()
-    if inicio is None:
+    )
+    inicio, fim = df.iloc[0]["inicio"], df.iloc[0]["fim"]
+    if pd.isna(inicio):
         raise RuntimeError("fact_posicao_veiculo não tem capturas.")
     return _como_data(inicio), _como_data(fim)
 
 
-def clausula(con: duckdb.DuckDBPyConnection, sub: Subcubo) -> tuple[str, list]:
-    _, rota_col = _join_rota(con)
+def clausula(sub: Subcubo) -> tuple[str, list]:
+    _, rota_col = _join_rota()
     partes = ["d.data_completa BETWEEN ? AND ?"]
     params: list = [sub.inicio, sub.fim]
     if sub.tipos_dia:
@@ -196,37 +185,37 @@ def clausula(con: duckdb.DuckDBPyConnection, sub: Subcubo) -> tuple[str, list]:
     return " AND ".join(partes), params
 
 
-def membros(con: duckdb.DuckDBPyConnection, dimensao: str) -> list[str]:
+def membros(dimensao: str) -> list[str]:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from(con)
-    df = con.execute(
+    fonte, _ = _from()
+    df = run_query(
         f"SELECT DISTINCT {expr} AS valor {fonte} WHERE {expr} IS NOT NULL ORDER BY 1"
-    ).df()
+    )
     return [str(v) for v in df["valor"].tolist()]
 
 
-def coluna_rota(con: duckdb.DuckDBPyConnection) -> str | None:
-    _, rota_col = _join_rota(con)
+def coluna_rota() -> str | None:
+    _, rota_col = _join_rota()
     return rota_col
 
 
-def opcoes(con: duckdb.DuckDBPyConnection, expr: str) -> list[str]:
+def opcoes(expr: str) -> list[str]:
     permitidas = {"d.tipo_dia", "r.nome_regiao", "h.periodo_dia"}
-    _, rota_col = _join_rota(con)
+    _, rota_col = _join_rota()
     if rota_col:
         permitidas.add(rota_col)
     if expr not in permitidas:
         raise ValueError(expr)
-    fonte, _ = _from(con)
-    df = con.execute(
+    fonte, _ = _from()
+    df = run_query(
         f"SELECT DISTINCT {expr} AS valor {fonte} WHERE {expr} IS NOT NULL ORDER BY 1"
-    ).df()
+    )
     return [str(v) for v in df["valor"].tolist()]
 
 
-def kpis(con: duckdb.DuckDBPyConnection, sub: Subcubo | None = None) -> Consulta:
-    fonte, _ = _from(con)
-    where, params = ("TRUE", []) if sub is None else clausula(con, sub)
+def kpis(sub: Subcubo | None = None) -> Consulta:
+    fonte, _ = _from()
+    where, params = ("TRUE", []) if sub is None else clausula(sub)
     sql = f"""
         SELECT COUNT(*) AS capturas,
                COUNT(DISTINCT f.veiculo_sk) AS veiculos,
@@ -236,12 +225,12 @@ def kpis(con: duckdb.DuckDBPyConnection, sub: Subcubo | None = None) -> Consulta
         {fonte}
         WHERE {where}
     """
-    return _exec(con, sql, params)
+    return _exec(sql, params)
 
 
-def slice_resumo(con: duckdb.DuckDBPyConnection, dimensao: str, membro: str) -> Consulta:
+def slice_resumo(dimensao: str, membro: str) -> Consulta:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT COUNT(*) FILTER (WHERE {expr} = ?) AS capturas_fatia,
                COUNT(*) FILTER (WHERE {expr} IS DISTINCT FROM ?) AS capturas_resto,
@@ -249,12 +238,12 @@ def slice_resumo(con: duckdb.DuckDBPyConnection, dimensao: str, membro: str) -> 
                AVG(f.atraso_seg) FILTER (WHERE {expr} IS DISTINCT FROM ?) / 60.0 AS atraso_resto
         {fonte}
     """
-    return _exec(con, sql, (membro, membro, membro, membro))
+    return _exec(sql, (membro, membro, membro, membro))
 
 
-def slice_por_hora(con: duckdb.DuckDBPyConnection, dimensao: str, membro: str) -> Consulta:
+def slice_por_hora(dimensao: str, membro: str) -> Consulta:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT h.hora AS ordem,
                lpad(CAST(h.hora AS VARCHAR), 2, '0') AS hora,
@@ -265,12 +254,12 @@ def slice_por_hora(con: duckdb.DuckDBPyConnection, dimensao: str, membro: str) -
         GROUP BY h.hora
         ORDER BY h.hora
     """
-    return _exec(con, sql, (membro, membro, membro))
+    return _exec(sql, (membro, membro, membro))
 
 
-def slice_membros(con: duckdb.DuckDBPyConnection, dimensao: str) -> Consulta:
+def slice_membros(dimensao: str) -> Consulta:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT {expr} AS membro,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
@@ -280,12 +269,12 @@ def slice_membros(con: duckdb.DuckDBPyConnection, dimensao: str) -> Consulta:
         GROUP BY 1
         ORDER BY 1
     """
-    return _exec(con, sql)
+    return _exec(sql)
 
 
-def heatmap_atraso(con: duckdb.DuckDBPyConnection, sub: Subcubo) -> Consulta:
-    fonte, _ = _from(con)
-    where, params = clausula(con, sub)
+def heatmap_atraso(sub: Subcubo) -> Consulta:
+    fonte, _ = _from()
+    where, params = clausula(sub)
     sql = f"""
         SELECT d.dia_semana_nome,
                MIN(d.dia_semana_num) AS ordem_dia,
@@ -296,12 +285,12 @@ def heatmap_atraso(con: duckdb.DuckDBPyConnection, sub: Subcubo) -> Consulta:
         WHERE {where}
         GROUP BY d.dia_semana_nome, h.hora
     """
-    return _exec(con, sql, params)
+    return _exec(sql, params)
 
 
-def atraso_por_regiao(con: duckdb.DuckDBPyConnection, sub: Subcubo) -> Consulta:
-    fonte, _ = _from(con)
-    where, params = clausula(con, sub)
+def atraso_por_regiao(sub: Subcubo) -> Consulta:
+    fonte, _ = _from()
+    where, params = clausula(sub)
     sql = f"""
         SELECT COALESCE(r.nome_regiao, 'Sem região') AS nome_regiao,
                MIN(COALESCE(r.regiao_sk, 99)) AS ordem,
@@ -312,7 +301,7 @@ def atraso_por_regiao(con: duckdb.DuckDBPyConnection, sub: Subcubo) -> Consulta:
         GROUP BY 1
         ORDER BY ordem
     """
-    return _exec(con, sql, params)
+    return _exec(sql, params)
 
 
 def _nivel_geo(nivel: str) -> tuple[str, str, str]:
@@ -337,9 +326,9 @@ def _nivel_geo(nivel: str) -> tuple[str, str, str]:
     raise ValueError(nivel)
 
 
-def rollup_geo(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
+def rollup_geo(nivel: str) -> Consulta:
     expr, ordem, cauda = _nivel_geo(nivel)
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT {expr} AS membro,
                {ordem} AS ordem,
@@ -350,10 +339,10 @@ def rollup_geo(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
         GROUP BY 1
         {cauda}
     """
-    return _exec(con, sql)
+    return _exec(sql)
 
 
-def rollup_relogio(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
+def rollup_relogio(nivel: str) -> Consulta:
     if nivel == "15 minutos":
         expr, ordem = "ANY_VALUE(h.bucket_15min_rotulo)", "h.bucket_15min_id"
         grupo = "h.bucket_15min_id"
@@ -369,7 +358,7 @@ def rollup_relogio(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
         grupo = "h.periodo_dia"
     else:
         raise ValueError(nivel)
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
@@ -379,10 +368,10 @@ def rollup_relogio(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
         GROUP BY {grupo}
         ORDER BY ordem
     """
-    return _exec(con, sql)
+    return _exec(sql)
 
 
-def rollup_calendario(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
+def rollup_calendario(nivel: str) -> Consulta:
     if nivel == "Dia":
         expr, ordem, grupo = "strftime(d.data_completa, '%d/%m')", "d.data_completa", "d.data_completa"
     elif nivel == "Dia da semana":
@@ -395,7 +384,7 @@ def rollup_calendario(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
         )
     else:
         raise ValueError(nivel)
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
@@ -405,18 +394,18 @@ def rollup_calendario(con: duckdb.DuckDBPyConnection, nivel: str) -> Consulta:
         GROUP BY {grupo}
         ORDER BY ordem
     """
-    return _exec(con, sql)
+    return _exec(sql)
 
 
-def regioes(con: duckdb.DuckDBPyConnection) -> list[str]:
-    df = con.execute(
+def regioes() -> list[str]:
+    df = run_query(
         "SELECT nome_regiao FROM dim_regiao_cidade ORDER BY regiao_sk"
-    ).df()
+    )
     return [str(v) for v in df["nome_regiao"].tolist()]
 
 
-def drill_setores(con: duckdb.DuckDBPyConnection, regiao: str | None) -> Consulta:
-    fonte, _ = _from(con)
+def drill_setores(regiao: str | None) -> Consulta:
+    fonte, _ = _from()
     filtro = "" if regiao is None else "WHERE r.nome_regiao = ?"
     params = () if regiao is None else (regiao,)
     sql = f"""
@@ -431,11 +420,11 @@ def drill_setores(con: duckdb.DuckDBPyConnection, regiao: str | None) -> Consult
         ORDER BY atraso_medio_min DESC
         LIMIT 20
     """
-    return _exec(con, sql, params)
+    return _exec(sql, params)
 
 
-def drill_horas(con: duckdb.DuckDBPyConnection, setor_sk: int) -> Consulta:
-    fonte, _ = _from(con)
+def drill_horas(setor_sk: int) -> Consulta:
+    fonte, _ = _from()
     sql = f"""
         SELECT h.hora AS ordem,
                lpad(CAST(h.hora AS VARCHAR), 2, '0') AS membro,
@@ -446,11 +435,11 @@ def drill_horas(con: duckdb.DuckDBPyConnection, setor_sk: int) -> Consulta:
         GROUP BY h.hora
         ORDER BY h.hora
     """
-    return _exec(con, sql, (int(setor_sk),))
+    return _exec(sql, (int(setor_sk),))
 
 
-def drill_mapa(con: duckdb.DuckDBPyConnection, regiao: str | None) -> Consulta:
-    fonte, _ = _from(con)
+def drill_mapa(regiao: str | None) -> Consulta:
+    fonte, _ = _from()
     filtro = "" if regiao is None else "WHERE r.nome_regiao = ?"
     params = () if regiao is None else (regiao,)
     sql = f"""
@@ -466,11 +455,10 @@ def drill_mapa(con: duckdb.DuckDBPyConnection, regiao: str | None) -> Consulta:
           {"AND" if regiao else "WHERE"} s.latitude_centroide IS NOT NULL
         GROUP BY 1, 2, 3, 4, 5
     """
-    return _exec(con, sql, params)
+    return _exec(sql, params)
 
 
 def pivot(
-    con: duckdb.DuckDBPyConnection,
     linha: str,
     coluna: str,
     medida: str,
@@ -478,7 +466,7 @@ def pivot(
     expr_l, ord_l = PIVOT_DIMENSOES[linha]
     expr_c, ord_c = PIVOT_DIMENSOES[coluna]
     agregacao = MEDIDAS[medida]
-    fonte, _ = _from(con)
+    fonte, _ = _from()
     sql = f"""
         SELECT {expr_l} AS linha,
                MIN({ord_l}) AS linha_ordem,
@@ -489,14 +477,14 @@ def pivot(
         {fonte}
         GROUP BY 1, 3
     """
-    return _exec(con, sql)
+    return _exec(sql)
 
 
-def drill_across_chuva(con: duckdb.DuckDBPyConnection) -> Consulta | None:
-    clima = "vw_clima_hora" if _existe(con, "vw_clima_hora") else "fact_clima_horario"
-    if not _existe(con, clima):
+def drill_across_chuva() -> Consulta | None:
+    clima = "vw_clima_hora" if _existe("vw_clima_hora") else "fact_clima_horario"
+    if not _existe(clima):
         return None
-    cols = _colunas(con, "fact_clima_horario")
+    cols = _colunas("fact_clima_horario")
     if "bucket_sk" in cols:
         sql = f"""
             WITH p AS (
@@ -554,10 +542,10 @@ def drill_across_chuva(con: duckdb.DuckDBPyConnection) -> Consulta | None:
         """
     else:
         return None
-    return _exec(con, sql)
+    return _exec(sql)
 
 
-def resumo_fatos(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
+def resumo_fatos() -> dict[str, int]:
     fatos = [
         "fact_posicao_veiculo",
         "fact_clima_horario",
@@ -566,6 +554,7 @@ def resumo_fatos(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
     ]
     totais = {}
     for fato in fatos:
-        if _existe(con, fato):
-            totais[fato] = int(con.execute(f"SELECT COUNT(*) FROM {fato}").fetchone()[0])
+        if _existe(fato):
+            df = run_query(f"SELECT COUNT(*) AS total FROM {fato}")
+            totais[fato] = int(df["total"].iloc[0])
     return totais

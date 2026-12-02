@@ -1,14 +1,18 @@
 import altair as alt
 import pandas as pd
 import streamlit as st
-
-from services.cube import CORES_REGIAO, ORDEM_REGIAO, Consulta
+from services.queries.cube import CORES_REGIAO, ORDEM_REGIAO, Consulta
 
 alt.data_transformers.disable_max_rows()
 
 ORDEM_SEMANA = [
-    "Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
-    "Quinta-feira", "Sexta-feira", "Sábado",
+    "Domingo",
+    "Segunda-feira",
+    "Terça-feira",
+    "Quarta-feira",
+    "Quinta-feira",
+    "Sexta-feira",
+    "Sábado",
 ]
 
 
@@ -45,16 +49,23 @@ def linhas_fatia(df: pd.DataFrame, nome_fatia: str) -> None:
         var_name="serie",
         value_name="atraso_medio_min",
     )
-    longo["serie"] = longo["serie"].map({
-        "fatia": f"Fatia · {nome_fatia}",
-        "restante": "Restante do cubo",
-    })
+    longo["serie"] = longo["serie"].map(
+        {
+            "fatia": f"Fatia · {nome_fatia}",
+            "restante": "Restante do cubo",
+        }
+    )
     longo = longo.dropna(subset=["atraso_medio_min"])
     chart = (
         alt.Chart(longo, title="Atraso médio por hora")
         .mark_line(point=True)
         .encode(
-            x=alt.X("hora:N", sort=alt.SortField("ordem"), title="Hora", axis=alt.Axis(labelAngle=0)),
+            x=alt.X(
+                "hora:N",
+                sort=alt.SortField("ordem"),
+                title="Hora",
+                axis=alt.Axis(labelAngle=0),
+            ),
             y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
             color=alt.Color(
                 "serie:N",
@@ -131,9 +142,18 @@ def barras_regiao(df: pd.DataFrame, titulo: str) -> None:
         alt.Chart(df, title=titulo)
         .mark_bar()
         .encode(
-            x=alt.X("nome_regiao:N", sort=ORDEM_REGIAO, title=None, axis=alt.Axis(labelAngle=0)),
+            x=alt.X(
+                "nome_regiao:N",
+                sort=ORDEM_REGIAO,
+                title=None,
+                axis=alt.Axis(labelAngle=0),
+            ),
             y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
-            color=alt.Color("nome_regiao:N", scale=alt.Scale(domain=ORDEM_REGIAO, range=CORES_REGIAO), legend=None),
+            color=alt.Color(
+                "nome_regiao:N",
+                scale=alt.Scale(domain=ORDEM_REGIAO, range=CORES_REGIAO),
+                legend=None,
+            ),
             tooltip=[
                 "nome_regiao",
                 alt.Tooltip("atraso_medio_min:Q", format=".2f", title="Atraso (min)"),
@@ -149,9 +169,18 @@ def serie_nivel(df: pd.DataFrame, titulo: str) -> None:
     if _vazio(df):
         return
     muitos = len(df) > 8
-    marca = alt.Chart(df, title=titulo).mark_line(point=True) if muitos else alt.Chart(df, title=titulo).mark_bar()
+    marca = (
+        alt.Chart(df, title=titulo).mark_line(point=True)
+        if muitos
+        else alt.Chart(df, title=titulo).mark_bar()
+    )
     eixos = dict(
-        x=alt.X("membro:N", sort=alt.SortField("ordem"), title=None, axis=alt.Axis(labelAngle=-40 if muitos else 0)),
+        x=alt.X(
+            "membro:N",
+            sort=alt.SortField("ordem"),
+            title=None,
+            axis=alt.Axis(labelAngle=-40 if muitos else 0),
+        ),
         y=alt.Y("atraso_medio_min:Q", title="Atraso médio (min)"),
         tooltip=[
             "membro",
@@ -160,7 +189,9 @@ def serie_nivel(df: pd.DataFrame, titulo: str) -> None:
         ],
     )
     if not muitos and "nome_regiao" not in df.columns:
-        eixos["color"] = alt.Color("atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), legend=None)
+        eixos["color"] = alt.Color(
+            "atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), legend=None
+        )
     chart = marca.encode(**eixos).properties(height=320)
     st.altair_chart(chart, width="stretch")
 
@@ -169,9 +200,15 @@ def barras_horizontais(df: pd.DataFrame, titulo: str, cor_regiao: bool = False) 
     if _vazio(df):
         return
     cor = (
-        alt.Color("nome_regiao:N", scale=alt.Scale(domain=ORDEM_REGIAO, range=CORES_REGIAO), title="Região")
+        alt.Color(
+            "nome_regiao:N",
+            scale=alt.Scale(domain=ORDEM_REGIAO, range=CORES_REGIAO),
+            title="Região",
+        )
         if cor_regiao and "nome_regiao" in df.columns
-        else alt.Color("atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), legend=None)
+        else alt.Color(
+            "atraso_medio_min:Q", scale=alt.Scale(scheme="orangered"), legend=None
+        )
     )
     chart = (
         alt.Chart(df, title=titulo)
@@ -207,7 +244,12 @@ def heatmap_pivot(df: pd.DataFrame, linha: str, coluna: str, medida: str) -> Non
         alt.Chart(df, title=f"{medida} · {linha} × {coluna}")
         .mark_rect()
         .encode(
-            x=alt.X("coluna:N", sort=alt.SortField("coluna_ordem"), title=coluna, axis=alt.Axis(labelAngle=-40)),
+            x=alt.X(
+                "coluna:N",
+                sort=alt.SortField("coluna_ordem"),
+                title=coluna,
+                axis=alt.Axis(labelAngle=-40),
+            ),
             y=alt.Y("linha:N", sort=alt.SortField("linha_ordem"), title=linha),
             color=alt.Color("medida:Q", scale=escala, title=medida),
             tooltip=[
@@ -231,7 +273,9 @@ def barras_faixa(df: pd.DataFrame, titulo: str) -> None:
         .encode(
             y=alt.Y("faixa_chuva:N", sort="ascending", title=None),
             x=alt.X("atraso_medio_min:Q", title="Atraso médio (min)"),
-            color=alt.Color("faixa_chuva:N", scale=alt.Scale(scheme="blues"), legend=None),
+            color=alt.Color(
+                "faixa_chuva:N", scale=alt.Scale(scheme="blues"), legend=None
+            ),
             tooltip=[
                 "faixa_chuva",
                 alt.Tooltip("atraso_medio_min:Q", format=".2f", title="Atraso (min)"),

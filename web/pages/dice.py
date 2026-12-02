@@ -1,11 +1,9 @@
 import streamlit as st
-
-from services.cube import (
+from services.queries.cube import (
     Subcubo,
     atraso_por_regiao,
     clausula,
     coluna_rota,
-    connect,
     heatmap_atraso,
     kpis,
     opcoes,
@@ -14,15 +12,14 @@ from services.cube import (
 from services.ui import barras_regiao, heatmap, pagina, sql
 from utils.format import fmt_num
 
-con, _ = connect()
 pagina("Dice")
 
-cobertura = periodo_disponivel(con)
-tipos = opcoes(con, "d.tipo_dia")
-regioes = opcoes(con, "r.nome_regiao")
-periodos = opcoes(con, "h.periodo_dia")
-rota_col = coluna_rota(con)
-rotas = opcoes(con, rota_col) if rota_col else []
+cobertura = periodo_disponivel()
+tipos = opcoes("d.tipo_dia")
+regioes = opcoes("r.nome_regiao")
+periodos = opcoes("h.periodo_dia")
+rota_col = coluna_rota()
+rotas = opcoes(rota_col) if rota_col else []
 
 periodo = st.date_input(
     "Período",
@@ -52,24 +49,32 @@ restritas = sub.dimensoes_restritas(cobertura)
 if len(restritas) < 2:
     st.warning(
         "Com menos de duas dimensões restritas isto ainda não é um dice. "
-        + ("Nenhuma dimensão está restrita." if not restritas
-           else f"Só está restrita: {restritas[0]}.")
+        + (
+            "Nenhuma dimensão está restrita."
+            if not restritas
+            else f"Só está restrita: {restritas[0]}."
+        )
         + " Selecione pelo menos mais uma."
     )
     st.stop()
 st.caption("Subcubo restrito em: " + ", ".join(restritas) + ".")
 
-cubo = kpis(con)
-subcubo = kpis(con, sub)
-grade = heatmap_atraso(con, sub)
-por_regiao = atraso_por_regiao(con, sub)
+cubo = kpis()
+subcubo = kpis(sub)
+grade = heatmap_atraso(sub)
+por_regiao = atraso_por_regiao(sub)
 
 total = float(cubo.dados.iloc[0]["capturas"] or 0)
 dentro = float(subcubo.dados.iloc[0]["capturas"] or 0)
 parte = 100.0 * dentro / total if total else 0.0
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Capturas no subcubo", fmt_num(dentro), delta=f"{parte:.1f}% do cubo", delta_color="off")
+m1.metric(
+    "Capturas no subcubo",
+    fmt_num(dentro),
+    delta=f"{parte:.1f}% do cubo",
+    delta_color="off",
+)
 m2.metric("Veículos", fmt_num(subcubo.dados.iloc[0]["veiculos"]))
 m3.metric("Atraso médio", fmt_num(subcubo.dados.iloc[0]["atraso_medio"], "{:.2f} min"))
 m4.metric("No horário", fmt_num(subcubo.dados.iloc[0]["pct_horario"], "{:.1f}%"))
@@ -77,6 +82,6 @@ m4.metric("No horário", fmt_num(subcubo.dados.iloc[0]["pct_horario"], "{:.1f}%"
 heatmap(grade.dados, "Atraso médio no subcubo · hora × dia da semana")
 barras_regiao(por_regiao.dados, "Atraso médio por região, dentro do mesmo subcubo")
 
-where, params = clausula(con, sub)
+where, params = clausula(sub)
 st.caption("Predicado do subcubo: " + where)
 sql(grade)
