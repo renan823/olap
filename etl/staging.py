@@ -22,7 +22,7 @@ def carregar_staging(
                 positionTime     AS horario_posicao,
                 lat              AS latitude,
                 lng              AS longitude,
-                percTravelled    AS perc_percorrido,
+                percTravelled    AS percentual_percorrido,
                 heading          AS direcao_graus,
                 startTime        AS horario_inicio,
                 delay            AS atraso_seg,

@@ -18,7 +18,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
                     WHEN atraso_seg <= 300  THEN 'Atraso moderado'
                     ELSE                        'Atraso severo'
                 END AS categoria_atraso,
-                perc_percorrido >= 90 AS eh_chegando,
+                percentual_percorrido >= 90 AS eh_chegando,
                 CASE
                     WHEN direcao_graus < 23  OR direcao_graus >= 338 THEN 'N'
                     WHEN direcao_graus < 68  THEN 'NE'
@@ -44,7 +44,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             e.longitude,
             e.direcao_graus,
             e.id_viagem,
-            e.perc_percorrido,
+            e.percentual_percorrido,
             e.atraso_seg,
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
             e.sequencia,

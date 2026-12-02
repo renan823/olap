@@ -7,6 +7,7 @@ class DimParadaOpcionalProcessor(BaseProcessor):
         return """
         CREATE TABLE dim_parada AS
         SELECT
+            ROW_NUMBER() OVER (ORDER BY stop_id) AS parada_sk,
             stop_id  AS id_parada,
             name     AS endereco,
             lat      AS latitude,

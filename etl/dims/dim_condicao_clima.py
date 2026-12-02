@@ -48,7 +48,7 @@ class DimCondicaoClimaProcessor(BaseProcessor):
         CREATE TABLE dim_condicao_clima (
             condicao_sk       BIGINT  PRIMARY KEY,
             codigo_wmo        INTEGER UNIQUE,
-            descricao         TEXT    NOT NULL,
+            descricao_clima   TEXT    NOT NULL,
             grupo_climatico   TEXT    NOT NULL,
             severidade_climatica TEXT NOT NULL
         )
