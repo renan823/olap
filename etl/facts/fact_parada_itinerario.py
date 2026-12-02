@@ -36,6 +36,7 @@ class FactParadaItinerarioProcessor(BaseProcessor):
             a.id_parada,
             ps.setor_sk,
             a.posicao,
+            1                               AS quantidade_ocorrencias,
             a.tempo_previsto_acumulado_seg
         FROM acumulado a
         JOIN  dim_rota            r  ON r.id_viagem      = a.id_viagem

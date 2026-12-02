@@ -47,7 +47,8 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             e.perc_percorrido,
             e.atraso_seg,
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
-            e.sequencia
+            e.sequencia,
+            1 AS quantidade_capturas
         FROM enriquecido e
         JOIN  dim_dia_mes_ano       dd ON dd.data_completa = e.capturado_em::DATE
         JOIN  dim_hora_minuto       dt ON dt.hora   = EXTRACT(HOUR   FROM e.capturado_em)::INT
@@ -56,7 +57,11 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
         JOIN  dim_situacao_operacional     f  ON f.categoria_atraso = e.categoria_atraso
                                      AND f.eh_chegando      = e.eh_chegando
                                      AND f.direcao_cardinal = e.direcao_cardinal
-        LEFT JOIN dim_rota             r  ON r.id_viagem = e.id_viagem
+        LEFT JOIN (
+            SELECT DISTINCT ON (id_rota) rota_sk, id_rota
+            FROM dim_rota
+            ORDER BY id_rota, rota_sk
+        ) r ON r.id_rota = e.id_rota::VARCHAR
         """
 
     def execute(self) -> None:

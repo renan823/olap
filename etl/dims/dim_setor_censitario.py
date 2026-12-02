@@ -41,7 +41,7 @@ class DimSetorCensitarioProcessor(BaseProcessor):
             s.tipo_situacao,
             s.tipo_setor,
             s.area_km2,
-            s.nucleo_urbano,
+            COALESCE(s.nucleo_urbano, 'Não informado') AS nucleo_urbano,
             r.regiao_sk,
             s.latitude_centroide,
             s.longitude_centroide,

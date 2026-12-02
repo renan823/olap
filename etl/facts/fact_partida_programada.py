@@ -41,6 +41,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
             dt.hora_sk,
             r.rota_sk,
             hd.programacao_sk,
+            1                              AS quantidade_partidas,
             hd.duracao_prevista_min
         FROM horarios_datas hd
         JOIN dim_hora_minuto dt
