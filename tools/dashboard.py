@@ -678,7 +678,7 @@ def _(alt, consulta, disponiveis, filtro_rota_id, mo):
                 SELECT id_rota, MIN(id_viagem) AS id_viagem FROM vw_rota_viagem WHERE {filtro_rota_id} GROUP BY 1
             )
             SELECT r.rota, pr.posicao, p.nome AS parada, p.latitude, p.longitude,
-                   SUM(pr.segundos_intervalo + pr.segundos_espera) OVER (PARTITION BY pr.id_viagem ORDER BY pr.posicao) / 60.0 AS tempo_acumulado_min
+                   SUM(pr.segundos_intervalo) OVER (PARTITION BY pr.id_viagem ORDER BY pr.posicao) / 60.0 AS tempo_acumulado_min
             FROM dim_parada_rota pr
             JOIN viagem_ida v ON v.id_viagem = CAST(pr.id_viagem AS VARCHAR)
             JOIN vw_rota_viagem r ON r.id_viagem = v.id_viagem

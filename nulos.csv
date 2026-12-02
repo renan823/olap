@@ -1,0 +1,4 @@
+tabela,coluna,tipo,total_linhas,nulos,percentual
+dim_condicao_clima,codigo_wmo,INTEGER,25,1,4.00
+dim_setor_censitario,nucleo_urbano,VARCHAR,476,443,93.07
+fact_posicao_veiculo,rota_sk,BIGINT,246654,246654,100.00

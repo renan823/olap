@@ -215,8 +215,8 @@ def _mais_proximo(lat, lon, ref_lat, ref_lon) -> np.ndarray:
 def _dimensoes_geo() -> tuple[pd.DataFrame, pd.DataFrame]:
     regiao = pd.DataFrame(REGIOES, columns=["regiao_sk", "nome_regiao", "descricao", "latitude", "longitude"])
     colunas_setor = [
-        "setor_sk", "cd_setor", "cd_mun", "nome_municipio", "cd_dist", "nome_distrito", "cd_subdist",
-        "nome_subdist", "nome_setor", "regiao_sk", "latitude_centroide", "longitude_centroide",
+        "setor_sk", "cd_setor", "cd_mun", "nome_municipio", "cd_dist", "nome_distrito",
+        "nome_setor", "regiao_sk", "latitude_centroide", "longitude_centroide",
         "geometria_wkt",
     ]
     if CAMINHO_SETORES.exists():
@@ -323,12 +323,12 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
             rotas.append({
                 "id_rota": id_rota, "nome_curto": curto, "nome_rota": nome, "id_viagem": id_viagem,
                 "descricao_viagem": nome.split(" x ")[direcao], "id_direcao": direcao,
-                "descricao_direcao": "Ida" if direcao == 0 else "Volta", "ar_condicionado": bool(r % 3 == 0),
+                "descricao_direcao": "Ida" if direcao == 0 else "Volta",
             })
             interv = rng.uniform(0.8, 1.2, n_par - 1)
             interv = np.round(interv / interv.sum() * duracao * 60).astype(int)
             paradas_rota += [{"id_rota": id_rota, "id_viagem": id_viagem, "id_parada": int(s), "posicao": k,
-                              "segundos_intervalo": int(0 if k == 0 else interv[k - 1]), "segundos_espera": 0}
+                              "segundos_intervalo": int(0 if k == 0 else interv[k - 1])}
                              for k, s in enumerate(seq)]
             viagens_info.append({"id_rota": id_rota, "id_viagem": id_viagem, "duracao": duracao,
                                  "t_parada": np.concatenate([[0], np.cumsum(interv)]) / 60,
@@ -336,7 +336,6 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
             for id_serv, desc, dias_serv, fator in servicos:
                 passo = int(intervalo * fator)
                 for s in range(5 * 60 + direcao * passo // 2, 23 * 60, passo):
-                    extra = id_serv == 1 and s // 60 in (6, 7, 17, 18) and rng.random() < 0.1
                     chegada = s + duracao
                     horarios.append({
                         "id_rota": id_rota, "id_direcao": direcao, "id_servico": 394800 + id_serv,
@@ -345,7 +344,7 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
                         **dict(zip(["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"], dias_serv)),
                         "horario_partida": f"{s // 60:02d}:{s % 60:02d}",
                         "horario_chegada": f"{chegada // 60 % 24:02d}:{chegada % 60:02d}",
-                        "viagem_extra": bool(extra), "_minuto": s,
+                        "_minuto": s,
                     })
     dim_rota = pd.DataFrame(rotas)
     dim_rota.insert(0, "rota_sk", np.arange(1, len(dim_rota) + 1))
@@ -388,7 +387,6 @@ def gerar_exemplo(con: duckdb.DuckDBPyConnection, dias: int = 14, n_rotas: int =
         "temperatura_aparente": (temp + 0.08 * (umid - 50) / 10).ravel().round(1),
         "precipitacao_mm": chuva.ravel().round(1),
         "chuva_mm": chuva.ravel().round(1),
-        "codigo_wmo": wmo.ravel(),
         "velocidade_vento_kmh": np.clip(rng.gamma(2.5, 3.5, (n_h, n_r)) + 2 * chuva, 0, None).ravel().round(1),
         "direcao_vento_graus": rng.uniform(0, 360, n_h * n_r).round(0),
     })

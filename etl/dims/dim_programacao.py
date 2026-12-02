@@ -17,8 +17,7 @@ class DimProgramacaoOpcionalProcessor(BaseProcessor):
             sun AS domingo, mon AS segunda, tue AS terca,
             wed AS quarta,  thu AS quinta,  fri AS sexta, sat AS sabado,
             dep_time AS horario_partida,
-            arr_time AS horario_chegada,
-            extra    AS viagem_extra
+            arr_time AS horario_chegada
         FROM stg_horarios
         """
 

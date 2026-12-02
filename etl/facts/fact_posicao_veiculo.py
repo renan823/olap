@@ -47,8 +47,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
             e.perc_percorrido,
             e.atraso_seg,
             ROUND((e.atraso_seg / 60.0)::NUMERIC, 2) AS atraso_min,
-            e.sequencia,
-            1 AS quantidade_capturas
+            e.sequencia
         FROM enriquecido e
         JOIN  dim_dia_mes_ano       dd ON dd.data_completa = e.capturado_em::DATE
         JOIN  dim_hora_minuto       dt ON dt.hora   = EXTRACT(HOUR   FROM e.capturado_em)::INT

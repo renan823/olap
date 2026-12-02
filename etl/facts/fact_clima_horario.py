@@ -19,7 +19,6 @@ class FactClimaHorarioProcessor(BaseProcessor):
             c.temperatura_aparente,
             c.precipitacao_mm,
             c.chuva_mm,
-            c.codigo_wmo,
             c.velocidade_vento_kmh,
             c.direcao_vento_graus
         FROM stg_clima_horaria c

@@ -287,8 +287,6 @@ erDiagram
         string  nome_municipio
         string  cd_dist
         string  nome_distrito
-        string  cd_subdist
-        string  nome_subdist
         string  nome_setor
         string  situacao
         string  tipo_situacao
@@ -323,7 +321,6 @@ erDiagram
         string  descricao_viagem
         int     id_direcao
         string  descricao_direcao
-        bool    ar_condicionado
     }
     dim_programacao {
         bigint  programacao_sk      PK
@@ -342,7 +339,6 @@ erDiagram
         bool    sabado
         string  horario_partida
         string  horario_chegada
-        bool    viagem_extra
     }
     dim_formato_rota {
         string  id_viagem           PK
@@ -360,7 +356,6 @@ erDiagram
         bigint  id_parada           PK
         int     posicao
         int     segundos_intervalo
-        int     segundos_espera
     }
 
     fact_posicao_veiculo {
@@ -380,16 +375,13 @@ erDiagram
         int     atraso_seg
         float   atraso_min
         int     sequencia
-        int     quantidade_capturas
     }
     fact_partida_programada {
         bigint  dia_sk              PK
         bigint  hora_sk             PK
         bigint  rota_sk             PK
         bigint  programacao_sk      PK
-        int     quantidade_partidas
         int     duracao_prevista_min
-        int     quantidade_partidas_extras
     }
     fact_parada_itinerario {
         bigint  dia_sk              PK
@@ -397,7 +389,6 @@ erDiagram
         bigint  id_parada           PK
         bigint  setor_sk            PK
         int     posicao                  "deg."
-        int     quantidade_ocorrencias
         int     tempo_previsto_acumulado_seg
     }
     dim_bucket_15min {
@@ -423,7 +414,6 @@ erDiagram
         float     temperatura_aparente
         float     precipitacao_mm
         float     chuva_mm
-        int       codigo_wmo             "deg."
         float     velocidade_vento_kmh
         float     direcao_vento_graus
     }
@@ -549,7 +539,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `cd_setor` | Código do setor censitário IBGE (15 dígitos) |
 | `cd_mun` / `nome_municipio` | Código e nome do município |
 | `cd_dist` / `nome_distrito` | Código e nome do distrito |
-| `cd_subdist` / `nome_subdist` | Código e nome do subdistrito |
 | `nome_setor` | Rótulo legível (distrito · últimos 6 dígitos do código) |
 | `situacao` | `Urbana` / `Rural` |
 | `tipo_situacao` | `Área urbana` / `Expansão urbana` / `Área urbana isolada` / `Área rural` |
@@ -591,7 +580,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `descricao_viagem` | Descrição do sentido/horário |
 | `id_direcao` | 0 = Ida, 1 = Volta |
 | `descricao_direcao` | "Ida" / "Volta" |
-| `ar_condicionado` | Booleano |
 
 **`dim_programacao`** — fonte: `sources/data/raw/bus_routes/schedules.parquet`
 
@@ -605,7 +593,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `vigente_de` / `vigente_ate` | Período de vigência |
 | `domingo` … `sabado` | Booleanos de dias de operação |
 | `horario_partida` / `horario_chegada` | HH:MM |
-| `viagem_extra` | TRUE para partidas extras |
 
 **`dim_formato_rota`** — fonte: `sources/data/raw/bus_routes/shapes.parquet`
 
@@ -631,7 +618,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `id_parada` | FK natural para `dim_parada` |
 | `posicao` | Ordem da parada na sequência da trip |
 | `segundos_intervalo` | Tempo de viagem desde a parada anterior |
-| `segundos_espera` | Tempo de permanência na parada |
 
 ---
 
@@ -655,7 +641,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `perc_percorrido` | int | Semiaditivo (0–100%) |
 | `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso (negativo = adiantado) |
 | `sequencia` | int | Número de sequência da leitura |
-| `quantidade_capturas` | int | Sempre 1 — permite `SUM()` para contar sem `COUNT(*)` |
 
 **`fact_partida_programada`** — grão: partida programada (horário × dia × rota)
 
@@ -665,9 +650,7 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `hora_sk` | PK/FK | Hora da partida → `dim_hora_minuto` |
 | `rota_sk` | PK/FK | Rota → `dim_rota` (acesso direto sem passar por `dim_programacao`) |
 | `programacao_sk` | PK/FK | Horário programado → `dim_programacao` (serviço, vigência, dias) |
-| `quantidade_partidas` | int | 1 por linha (aditivo) |
 | `duracao_prevista_min` | int | Duração prevista em minutos |
-| `quantidade_partidas_extras` | int | 1 se viagem extra, 0 caso contrário |
 
 **`fact_parada_itinerario`** — grão: parada dentro de um itinerário (snapshot diário)
 
@@ -678,7 +661,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `id_parada` | PK/FK | Parada → `dim_parada` |
 | `setor_sk` | PK/FK | Setor censitário mais próximo → `dim_setor_censitario` |
 | `posicao` | int | Dimensão degenerada: posição na sequência |
-| `quantidade_ocorrencias` | int | Sempre 1 |
 | `tempo_previsto_acumulado_seg` | int | Tempo acumulado desde a primeira parada |
 
 **`fact_clima_horario`** — grão: leitura climática por região a cada 15 minutos
@@ -697,7 +679,6 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `temperatura_aparente` | float | Sensação térmica (°C) |
 | `precipitacao_mm` | float | Precipitação acumulada (mm) |
 | `chuva_mm` | float | Chuva (mm) |
-| `codigo_wmo` | int | Dimensão degenerada: código WMO bruto |
 | `velocidade_vento_kmh` | float | Velocidade do vento (km/h) |
 | `direcao_vento_graus` | float | Direção do vento (graus) |
 

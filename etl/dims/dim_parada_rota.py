@@ -11,8 +11,7 @@ class DimParadaRotaOpcionalProcessor(BaseProcessor):
             trip_id      AS id_viagem,
             stop_id      AS id_parada,
             position     AS posicao,
-            int_seconds  AS segundos_intervalo,
-            wait_seconds AS segundos_espera
+            int_seconds  AS segundos_intervalo
         FROM stg_paradas_rotas
         ORDER BY route_id, trip_id, position
         """

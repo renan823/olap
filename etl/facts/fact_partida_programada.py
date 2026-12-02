@@ -17,8 +17,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
                     + SPLIT_PART(h.horario_chegada, ':', 2)::INT)
                 - (SPLIT_PART(h.horario_partida, ':', 1)::INT * 60
                     + SPLIT_PART(h.horario_partida, ':', 2)::INT)
-                    AS duracao_prevista_min,
-                h.viagem_extra::INT AS quantidade_partidas_extras
+                    AS duracao_prevista_min
             FROM dim_programacao h
             CROSS JOIN dim_dia_mes_ano d
             WHERE d.data_completa BETWEEN h.vigente_de AND h.vigente_ate
@@ -42,9 +41,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
             dt.hora_sk,
             r.rota_sk,
             hd.programacao_sk,
-            1                              AS quantidade_partidas,
-            hd.duracao_prevista_min,
-            hd.quantidade_partidas_extras
+            hd.duracao_prevista_min
         FROM horarios_datas hd
         JOIN dim_hora_minuto dt
             ON dt.hora   = hd.hora_dep

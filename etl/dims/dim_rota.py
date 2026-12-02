@@ -14,8 +14,7 @@ class DimRotaOpcionalProcessor(BaseProcessor):
             trip_id      AS id_viagem,
             trip_desc    AS descricao_viagem,
             direction_id AS id_direcao,
-            CASE direction_id WHEN 0 THEN 'Ida' ELSE 'Volta' END AS descricao_direcao,
-            ac           AS ar_condicionado
+            CASE direction_id WHEN 0 THEN 'Ida' ELSE 'Volta' END AS descricao_direcao
         FROM stg_rotas
         """
 
