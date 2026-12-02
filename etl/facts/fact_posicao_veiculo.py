@@ -40,7 +40,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
         SELECT
             dd.dia_sk,
             dt.hora_sk,
-            v.veiculo_sk,
+            e.id_veiculo,
             f.situacao_sk,
             e.setor_sk,
             r.rota_sk,
@@ -60,7 +60,6 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
         JOIN  dim_dia_mes_ano       dd ON dd.data_completa = e.capturado_em::DATE
         JOIN  dim_hora_minuto       dt ON dt.hora   = EXTRACT(HOUR   FROM e.capturado_em)::INT
                                      AND dt.minuto  = EXTRACT(MINUTE FROM e.capturado_em)::INT
-        JOIN  dim_veiculo           v  ON v.id_veiculo       = e.id_veiculo
         JOIN  dim_situacao_operacional     f  ON f.categoria_atraso = e.categoria_atraso
                                      AND f.eh_chegando      = e.eh_chegando
                                      AND f.direcao_cardinal = e.direcao_cardinal

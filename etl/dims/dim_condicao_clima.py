@@ -47,7 +47,7 @@ class DimCondicaoClimaProcessor(BaseProcessor):
         return """
         CREATE TABLE dim_condicao_clima (
             condicao_sk       BIGINT  PRIMARY KEY,
-            codigo_wmo        INTEGER UNIQUE,
+            codigo_wmo        INTEGER NOT NULL UNIQUE,
             descricao_clima   TEXT    NOT NULL,
             grupo_climatico   TEXT    NOT NULL,
             severidade_climatica TEXT NOT NULL
@@ -56,7 +56,7 @@ class DimCondicaoClimaProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(self.query)
-        all_items = [(None, "Não informado")] + list(self._descricoes_wmo.items())
+        all_items = [(-1, "Não informado")] + list(self._descricoes_wmo.items())
         rows = [
             (
                 sk,

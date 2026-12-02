@@ -4,7 +4,7 @@ DW OLAP — Mobilidade Urbana em São Carlos SP
 ETL: dados locais (JSONL + Parquet) + sources/ibge_sectors/ (IBGE) → DuckDB
 
 Constelação de Fatos:
-  1. fact_posicao_veiculo    → dim_dia_mes_ano, dim_hora_minuto, dim_veiculo, dim_rota, dim_setor_censitario (→ dim_regiao_cidade via snowflake), dim_situacao_operacional
+  1. fact_posicao_veiculo    → dim_dia_mes_ano, dim_hora_minuto, dim_rota, dim_setor_censitario (→ dim_regiao_cidade via snowflake), dim_situacao_operacional (id_veiculo: dimensão degenerada)
   2. fact_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_programacao
   3. fact_parada_itinerario  → dim_dia_mes_ano, dim_rota, dim_parada, dim_setor_censitario
   4. fact_clima_horario      → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
@@ -36,7 +36,6 @@ from .dims import (
     DimRegiaoCidadeProcessor,
     DimRotaOpcionalProcessor,
     DimSetorCensitarioProcessor,
-    DimVeiculoProcessor,
 )
 from .facts import (
     FactClimaHorarioProcessor,
@@ -82,7 +81,6 @@ def construir() -> None:
     DimDiaMesAnoProcessor(con).execute()
     DimBucket15minProcessor(con).execute()
     DimHoraMinutoProcessor(con).execute()
-    DimVeiculoProcessor(con).execute()
     DimRegiaoCidadeProcessor(con).execute()
     DimSetorCensitarioProcessor(con).execute()
     DimSituacaoOperacionalProcessor(con).execute()
