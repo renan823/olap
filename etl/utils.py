@@ -29,7 +29,7 @@ def limpar_tabelas(con: duckdb.DuckDBPyConnection) -> None:
         "dim_situacao_operacional", "dim_condicao_clima",
         "dim_programacao", "dim_formato_rota", "dim_parada_rota", "dim_parada", "dim_rota",
         "dim_veiculo", "dim_setor_censitario", "dim_regiao_cidade",
-        "dim_hora_minuto", "dim_dia_mes_ano",
+        "dim_hora_minuto", "dim_bucket_15min", "dim_dia_mes_ano",
     ]:
         con.execute(f"DROP TABLE IF EXISTS {tabela}")
 
@@ -41,7 +41,7 @@ def limpar_staging(con: duckdb.DuckDBPyConnection) -> None:
 
 def resumo(con: duckdb.DuckDBPyConnection) -> None:
     tabelas = [
-        "dim_dia_mes_ano", "dim_hora_minuto",
+        "dim_dia_mes_ano", "dim_bucket_15min", "dim_hora_minuto",
         "dim_veiculo", "dim_regiao_cidade", "dim_setor_censitario",
         "dim_situacao_operacional", "dim_condicao_clima",
         "dim_rota", "dim_parada", "dim_parada_rota", "dim_programacao", "dim_formato_rota",

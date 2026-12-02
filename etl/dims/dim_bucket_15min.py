@@ -32,9 +32,9 @@ class DimBucket15minProcessor(BaseProcessor):
                 OR (hora_i = 19 AND min_i <= 15)    AS eh_pico
         FROM (
             SELECT
-                gs          AS bucket_id,
-                gs / 4      AS hora_i,
-                (gs % 4) * 15 AS min_i
+                gs              AS bucket_id,
+                gs // 4         AS hora_i,
+                (gs % 4) * 15   AS min_i
             FROM generate_series(0, 95) AS t(gs)
         ) buckets
         """
@@ -42,6 +42,6 @@ class DimBucket15minProcessor(BaseProcessor):
     def execute(self) -> None:
         self._con.execute(self.query)
         self._con.execute("ALTER TABLE dim_bucket_15min ADD PRIMARY KEY (bucket_sk)")
-        self._con.execute("CREATE UNIQUE INDEX ON dim_bucket_15min (bucket_15min_id)")
-        self._con.execute("CREATE UNIQUE INDEX ON dim_bucket_15min (hora_inicio, minuto_inicio)")
+        self._con.execute("CREATE UNIQUE INDEX idx_bucket_id ON dim_bucket_15min (bucket_15min_id)")
+        self._con.execute("CREATE UNIQUE INDEX idx_bucket_hm ON dim_bucket_15min (hora_inicio, minuto_inicio)")
         self._registrar("dim_bucket_15min")

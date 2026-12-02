@@ -11,10 +11,10 @@ class DimHoraMinutoProcessor(BaseProcessor):
             h                                                        AS hora,
             m                                                        AS minuto,
             lpad(h::text, 2, '0') || ':' || lpad(m::text, 2, '0')   AS hora_minuto,
-            h * 4 + m / 15                                           AS bucket_15min_id,
-            lpad(h::text, 2, '0') || ':' || lpad(((m / 15) * 15)::text, 2, '0')
+            h * 4 + m // 15                                          AS bucket_15min_id,
+            lpad(h::text, 2, '0') || ':' || lpad(((m // 15) * 15)::text, 2, '0')
                 || '-' ||
-            lpad(h::text, 2, '0') || ':' || lpad(((m / 15) * 15 + 14)::text, 2, '0')
+            lpad(h::text, 2, '0') || ':' || lpad(((m // 15) * 15 + 14)::text, 2, '0')
                                                                      AS bucket_15min_rotulo,
             CASE
                 WHEN h < 6  THEN 'Madrugada'
@@ -30,23 +30,16 @@ class DimHoraMinutoProcessor(BaseProcessor):
             END                                                      AS faixa_pico,
             h BETWEEN 6 AND 8
                 OR h BETWEEN 17 AND 18
-                OR (h = 19 AND m <= 29)                              AS eh_pico
+                OR (h = 19 AND m <= 29)                              AS eh_pico,
+            b.bucket_sk
         FROM generate_series(0, 23) AS s_hora(h)
         CROSS JOIN generate_series(0, 59) AS s_minuto(m)
+        JOIN dim_bucket_15min b
+            ON b.hora_inicio   = h
+           AND b.minuto_inicio = (m // 15) * 15
         """
 
     def execute(self) -> None:
         self._con.execute(self.query)
-        self._con.execute("""
-            ALTER TABLE dim_hora_minuto
-            ADD COLUMN bucket_sk BIGINT REFERENCES dim_bucket_15min(bucket_sk)
-        """)
-        self._con.execute("""
-            UPDATE dim_hora_minuto h
-            SET bucket_sk = b.bucket_sk
-            FROM dim_bucket_15min b
-            WHERE b.hora_inicio = h.hora
-              AND b.minuto_inicio = (h.minuto / 15) * 15
-        """)
         self._con.execute("CREATE UNIQUE INDEX idx_dim_hora_minuto_hm ON dim_hora_minuto (hora, minuto)")
         self._registrar("dim_hora_minuto")
