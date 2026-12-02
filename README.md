@@ -130,7 +130,7 @@ para cada viagem e acumula em JSONL particionado por data.
 | Destino | `sources/data/raw/clima_horaria/year=/month=/day=/*.parquet` | — |
 
 Consulta 5 macrorregiões estratégicas de São Carlos (**Centro, Norte, Sul, Leste, Oeste**)
-no endpoint `/v1/archive` da Open-Meteo (dados ERA5 reais, granularidade horária, lag de
+no endpoint `/v1/archive` da Open-Meteo (dados ERA5 reais, granularidade de **15 minutos**, lag de
 ~5 dias). Reduz 476 chamadas redundantes para apenas 5 requisições diárias.
 
 **Schema Parquet — `raw/clima_horaria/`:**
