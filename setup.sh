@@ -28,17 +28,6 @@ fi
 
 echo
 echo "========================================"
-echo "Verificando Docker"
-echo "========================================"
-if ! command -v docker >/dev/null 2>&1; then
-    echo "Docker nao encontrado. Instale em: https://docs.docker.com/get-docker/"
-    _exit 1
-else
-    echo "Docker encontrado: $(docker --version)"
-fi
-
-echo
-echo "========================================"
 echo "Verificando arquivo .env"
 echo "========================================"
 if [[ ! -f .env ]]; then
@@ -48,17 +37,6 @@ if [[ ! -f .env ]]; then
 else
     echo ".env ja existe"
 fi
-
-echo
-echo "========================================"
-echo "Iniciando banco de dados (Docker)"
-echo "========================================"
-docker compose up -d warehouse-db
-echo "Aguardando o banco ficar saudavel..."
-until docker inspect warehouse-db --format='{{.State.Health.Status}}' 2>/dev/null | grep -q "^healthy$"; do
-    sleep 2
-done
-echo "warehouse-db pronto"
 
 echo
 echo "========================================"
