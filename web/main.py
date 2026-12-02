@@ -9,6 +9,7 @@ pg = st.navigation([
     st.Page("pages/drill_down.py", title="Drill down", icon=":material/south:"),
     st.Page("pages/roll_up.py", title="Roll up", icon=":material/north:"),
     st.Page("pages/pivot.py", title="Pivot", icon=":material/rotate_90_degrees_ccw:"),
+    st.Page("pages/climate.py", title="Clima", icon=":material/water_drop:"),
 ])
 
 pg.run()
