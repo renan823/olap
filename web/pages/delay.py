@@ -4,12 +4,65 @@ from services.queries.cube import (
     drill_horas,
     drill_mapa,
     drill_setores,
+    kpis,
     regioes,
+    rollup_calendario,
     rollup_geo,
+    rollup_relogio,
 )
-from services.ui import barras_horizontais, pagina, serie_nivel, sql
+from services.ui import barras_horizontais, pagina, serie_nivel, trilha
+from utils.format import fmt_num
 
-pagina("Drill-down")
+pagina("Pontualidade de veículos")
+
+
+st.subheader("Pontualidade - Geral")
+
+cubo = kpis().dados.iloc[0]
+st.metric("Atraso médio do cubo inteiro", fmt_num(cubo["atraso_medio"], "{:.2f} min"))
+
+geo_niveis = ["Setor censitário", "Região", "Município"]
+relogio_niveis = ["15 minutos", "Hora", "Período do dia"]
+cal_niveis = ["Dia", "Dia da semana", "Tipo de dia"]
+
+esquerda, direita = st.columns(2)
+with esquerda:
+    st.subheader("Geografia")
+    st.caption("Setor censitário → Região cidade → Município")
+    nivel_geo = st.select_slider("Nível geográfico", options=geo_niveis, value="Região")
+    trilha(geo_niveis, nivel_geo)
+    geo = rollup_geo(nivel_geo)
+    if nivel_geo == "Setor censitário":
+        st.caption(
+            "Grão fino limitado aos 20 setores com maior atraso e pelo menos 30 capturas. "
+            "Região e município agregam todas as capturas, não só esses 20."
+        )
+    else:
+        st.caption(f"{len(geo.dados)} grupos neste nível.")
+    serie_nivel(geo.dados, f"Atraso médio · {nivel_geo}")
+
+with direita:
+    st.subheader("Relógio")
+    st.caption("Período de 15 min → Hora → Período do dia")
+    nivel_hora = st.select_slider("Nível do dia", options=relogio_niveis, value="Hora")
+    trilha(relogio_niveis, nivel_hora)
+    relogio = rollup_relogio(nivel_hora)
+    st.caption(f"{len(relogio.dados)} grupos neste nível.")
+    serie_nivel(relogio.dados, f"Atraso médio · {nivel_hora}")
+
+st.subheader("Calendário")
+st.caption("Dia → Dia da semana → Tipo de dia")
+nivel_cal = st.select_slider(
+    "Nível do calendário", options=cal_niveis, value="Dia da semana"
+)
+trilha(cal_niveis, nivel_cal)
+calendario = rollup_calendario(nivel_cal)
+st.caption(f"{len(calendario.dados)} grupos neste nível.")
+serie_nivel(calendario.dados, f"Atraso médio · {nivel_cal}")
+
+st.divider()
+
+st.subheader("Pontualidade - Regiões")
 
 nomes = ["Todas as regiões"] + regioes()
 regiao = st.selectbox("Região", nomes)
@@ -21,7 +74,6 @@ if regiao_filtro is None:
     serie_nivel(
         cidade.dados, "Atraso médio por região — escolha uma região para descer"
     )
-    sql(cidade)
     mapa = drill_mapa(None)
 else:
     setores = drill_setores(regiao_filtro)
@@ -34,7 +86,6 @@ else:
         st.markdown(f"**Município** → **{regiao}** → setor")
         st.caption("20 setores com maior atraso e pelo menos 30 capturas.")
         barras_horizontais(setores.dados, f"Setores de {regiao}")
-        sql(setores)
     else:
         indice = rotulos.index(escolhido) - 1
         setor_sk = int(setores.dados.iloc[indice]["setor_sk"])
@@ -42,7 +93,6 @@ else:
         st.markdown(f"**Município** → **{regiao}** → **{nome_setor}** → hora")
         horas = drill_horas(setor_sk)
         serie_nivel(horas.dados, f"Atraso médio por hora · {nome_setor}")
-        sql(horas)
     mapa = drill_mapa(regiao_filtro)
 
 pontos = mapa.dados.dropna(subset=["latitude_centroide", "longitude_centroide"]).copy()
@@ -77,9 +127,7 @@ else:
             latitude=-22.0175, longitude=-47.8908, zoom=11
         ),
         map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-        tooltip={
-            "html": "<b>{nome}</b><br/>{nome_regiao}<br/>Atraso médio: {atraso_medio_min} min<br/>{capturas} capturas",
-        },
+        tooltip=True
     )
     st.pydeck_chart(deck, width="stretch")
     st.caption("Cada ponto representa o centroide de um setor.")
