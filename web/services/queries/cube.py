@@ -123,7 +123,7 @@ def _join_rota() -> tuple[str, str | None]:
     return "", None
 
 
-def _from() -> tuple[str, str | None]:
+def from_tables() -> tuple[str, str | None]:
     rota_join, rota_col = _join_rota()
     sql = f"""
         FROM fact_posicao_veiculo f
@@ -137,7 +137,7 @@ def _from() -> tuple[str, str | None]:
     return sql, rota_col
 
 
-def _exec(sql: str, params: list | tuple = ()) -> Consulta:
+def exec_consulta(sql: str, params: list | tuple = ()) -> Consulta:
     dados = run_query(sql, list(params))
     return Consulta(dados, sql.strip(), tuple(params))
 
@@ -187,7 +187,7 @@ def clausula(sub: Subcubo) -> tuple[str, list]:
 
 def membros(dimensao: str) -> list[str]:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     df = run_query(
         f"SELECT DISTINCT {expr} AS valor {fonte} WHERE {expr} IS NOT NULL ORDER BY 1"
     )
@@ -206,7 +206,7 @@ def opcoes(expr: str) -> list[str]:
         permitidas.add(rota_col)
     if expr not in permitidas:
         raise ValueError(expr)
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     df = run_query(
         f"SELECT DISTINCT {expr} AS valor {fonte} WHERE {expr} IS NOT NULL ORDER BY 1"
     )
@@ -214,7 +214,7 @@ def opcoes(expr: str) -> list[str]:
 
 
 def kpis(sub: Subcubo | None = None) -> Consulta:
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     where, params = ("TRUE", []) if sub is None else clausula(sub)
     sql = f"""
         SELECT COUNT(*) AS capturas,
@@ -225,12 +225,12 @@ def kpis(sub: Subcubo | None = None) -> Consulta:
         {fonte}
         WHERE {where}
     """
-    return _exec(sql, params)
+    return exec_consulta(sql, params)
 
 
 def slice_resumo(dimensao: str, membro: str) -> Consulta:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT COUNT(*) FILTER (WHERE {expr} = ?) AS capturas_fatia,
                COUNT(*) FILTER (WHERE {expr} IS DISTINCT FROM ?) AS capturas_resto,
@@ -238,12 +238,12 @@ def slice_resumo(dimensao: str, membro: str) -> Consulta:
                AVG(f.atraso_seg) FILTER (WHERE {expr} IS DISTINCT FROM ?) / 60.0 AS atraso_resto
         {fonte}
     """
-    return _exec(sql, (membro, membro, membro, membro))
+    return exec_consulta(sql, (membro, membro, membro, membro))
 
 
 def slice_por_hora(dimensao: str, membro: str) -> Consulta:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT h.hora AS ordem,
                lpad(CAST(h.hora AS VARCHAR), 2, '0') AS hora,
@@ -254,12 +254,12 @@ def slice_por_hora(dimensao: str, membro: str) -> Consulta:
         GROUP BY h.hora
         ORDER BY h.hora
     """
-    return _exec(sql, (membro, membro, membro))
+    return exec_consulta(sql, (membro, membro, membro))
 
 
 def slice_membros(dimensao: str) -> Consulta:
     expr = SLICE_DIMENSOES[dimensao]
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT {expr} AS membro,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
@@ -269,11 +269,11 @@ def slice_membros(dimensao: str) -> Consulta:
         GROUP BY 1
         ORDER BY 1
     """
-    return _exec(sql)
+    return exec_consulta(sql)
 
 
 def heatmap_atraso(sub: Subcubo) -> Consulta:
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     where, params = clausula(sub)
     sql = f"""
         SELECT d.dia_semana_nome,
@@ -285,11 +285,11 @@ def heatmap_atraso(sub: Subcubo) -> Consulta:
         WHERE {where}
         GROUP BY d.dia_semana_nome, h.hora
     """
-    return _exec(sql, params)
+    return exec_consulta(sql, params)
 
 
 def atraso_por_regiao(sub: Subcubo) -> Consulta:
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     where, params = clausula(sub)
     sql = f"""
         SELECT COALESCE(r.nome_regiao, 'Sem região') AS nome_regiao,
@@ -301,7 +301,7 @@ def atraso_por_regiao(sub: Subcubo) -> Consulta:
         GROUP BY 1
         ORDER BY ordem
     """
-    return _exec(sql, params)
+    return exec_consulta(sql, params)
 
 
 def _nivel_geo(nivel: str) -> tuple[str, str, str]:
@@ -328,7 +328,7 @@ def _nivel_geo(nivel: str) -> tuple[str, str, str]:
 
 def rollup_geo(nivel: str) -> Consulta:
     expr, ordem, cauda = _nivel_geo(nivel)
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT {expr} AS membro,
                {ordem} AS ordem,
@@ -339,7 +339,7 @@ def rollup_geo(nivel: str) -> Consulta:
         GROUP BY 1
         {cauda}
     """
-    return _exec(sql)
+    return exec_consulta(sql)
 
 
 def rollup_relogio(nivel: str) -> Consulta:
@@ -358,7 +358,7 @@ def rollup_relogio(nivel: str) -> Consulta:
         grupo = "h.periodo_dia"
     else:
         raise ValueError(nivel)
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
@@ -368,7 +368,7 @@ def rollup_relogio(nivel: str) -> Consulta:
         GROUP BY {grupo}
         ORDER BY ordem
     """
-    return _exec(sql)
+    return exec_consulta(sql)
 
 
 def rollup_calendario(nivel: str) -> Consulta:
@@ -384,7 +384,7 @@ def rollup_calendario(nivel: str) -> Consulta:
         )
     else:
         raise ValueError(nivel)
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
@@ -394,7 +394,7 @@ def rollup_calendario(nivel: str) -> Consulta:
         GROUP BY {grupo}
         ORDER BY ordem
     """
-    return _exec(sql)
+    return exec_consulta(sql)
 
 
 def regioes() -> list[str]:
@@ -405,7 +405,7 @@ def regioes() -> list[str]:
 
 
 def drill_setores(regiao: str | None) -> Consulta:
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     filtro = "" if regiao is None else "WHERE r.nome_regiao = ?"
     params = () if regiao is None else (regiao,)
     sql = f"""
@@ -420,11 +420,11 @@ def drill_setores(regiao: str | None) -> Consulta:
         ORDER BY atraso_medio_min DESC
         LIMIT 20
     """
-    return _exec(sql, params)
+    return exec_consulta(sql, params)
 
 
 def drill_horas(setor_sk: int) -> Consulta:
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT h.hora AS ordem,
                lpad(CAST(h.hora AS VARCHAR), 2, '0') AS membro,
@@ -435,11 +435,11 @@ def drill_horas(setor_sk: int) -> Consulta:
         GROUP BY h.hora
         ORDER BY h.hora
     """
-    return _exec(sql, (int(setor_sk),))
+    return exec_consulta(sql, (int(setor_sk),))
 
 
 def drill_mapa(regiao: str | None) -> Consulta:
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     filtro = "" if regiao is None else "WHERE r.nome_regiao = ?"
     params = () if regiao is None else (regiao,)
     sql = f"""
@@ -455,7 +455,7 @@ def drill_mapa(regiao: str | None) -> Consulta:
           {"AND" if regiao else "WHERE"} s.latitude_centroide IS NOT NULL
         GROUP BY 1, 2, 3, 4, 5
     """
-    return _exec(sql, params)
+    return exec_consulta(sql, params)
 
 
 def pivot(
@@ -466,7 +466,7 @@ def pivot(
     expr_l, ord_l = PIVOT_DIMENSOES[linha]
     expr_c, ord_c = PIVOT_DIMENSOES[coluna]
     agregacao = MEDIDAS[medida]
-    fonte, _ = _from()
+    fonte, _ = from_tables()
     sql = f"""
         SELECT {expr_l} AS linha,
                MIN({ord_l}) AS linha_ordem,
@@ -477,7 +477,7 @@ def pivot(
         {fonte}
         GROUP BY 1, 3
     """
-    return _exec(sql)
+    return exec_consulta(sql)
 
 
 def drill_across_chuva() -> Consulta | None:
@@ -542,7 +542,7 @@ def drill_across_chuva() -> Consulta | None:
         """
     else:
         return None
-    return _exec(sql)
+    return exec_consulta(sql)
 
 
 def resumo_fatos() -> dict[str, int]:
