@@ -9,7 +9,7 @@ dashboard:
 	$(MAKE) web
 
 web:
-	uv run streamlit run web/main.py
+	$(PYTHON) -m streamlit run web/main.py
 
 bus-collect:
 	$(PYTHON) sources/bus_routes/collect.py

@@ -8,7 +8,7 @@ DIRETORIO_BASE = Path(__file__).resolve().parent.parent.parent
 
 @st.cache_resource
 def create_duckdb_engine() -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect(DIRETORIO_BASE / "datawarehouse" / "warehouse.duckdb")
+    con = duckdb.connect(DIRETORIO_BASE / "datawarehouse" / "warehouse.duckdb", read_only=True)
     return con
 
 
