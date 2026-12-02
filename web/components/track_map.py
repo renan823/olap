@@ -49,7 +49,7 @@ def _load_positions_df(
     df["atraso_min_fmt"] = df["atraso_min"].apply(
         lambda x: f"{float(x):+.1f} min" if pd.notna(x) else "N/D"
     )
-    df["perc_fmt"] = df["perc_percorrido"].apply(
+    df["perc_fmt"] = df["percentual_percorrido"].apply(
         lambda p: f"{float(p):.0f}%" if pd.notna(p) else "N/D"
     )
     df["color_rgb"] = df["categoria_atraso"].map(

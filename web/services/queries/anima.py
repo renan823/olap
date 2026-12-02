@@ -69,7 +69,7 @@ def frames_dia(dia: str, trips: list[str] | None = None) -> str:
         WITH ranked AS (
             SELECT ROUND(f.latitude, 4) AS latitude, ROUND(f.longitude, 4) AS longitude,
                    ROUND(f.atraso_seg / 60.0, 1) AS atraso_min,
-                   CAST(f.perc_percorrido AS DOUBLE) AS perc_percorrido,
+                   CAST(f.percentual_percorrido AS DOUBLE) AS percentual_percorrido,
                    (h.hora * 100 + h.minuto) AS momento_id,
                    h.hora_minuto AS momento,
                    v.id_veiculo,
@@ -83,7 +83,7 @@ def frames_dia(dia: str, trips: list[str] | None = None) -> str:
             JOIN dim_veiculo v ON v.veiculo_sk = f.veiculo_sk
             WHERE d.data_completa = DATE '{_txt(dia)}'{cond}
         )
-        SELECT latitude, longitude, atraso_min, perc_percorrido, momento, momento_id, id_veiculo
+        SELECT latitude, longitude, atraso_min, percentual_percorrido, momento, momento_id, id_veiculo
         FROM ranked WHERE rn = 1
         ORDER BY momento_id, id_veiculo
     """

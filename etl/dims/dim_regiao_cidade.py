@@ -18,7 +18,7 @@ class DimRegiaoCidadeProcessor(BaseProcessor):
         CREATE TABLE dim_regiao_cidade (
             regiao_sk   BIGINT PRIMARY KEY,
             nome_regiao VARCHAR(20)  NOT NULL,
-            descricao   VARCHAR(100) NOT NULL,
+            descricao_regiao   VARCHAR(100) NOT NULL,
             latitude    DOUBLE PRECISION NOT NULL,
             longitude   DOUBLE PRECISION NOT NULL
         )
@@ -28,7 +28,7 @@ class DimRegiaoCidadeProcessor(BaseProcessor):
         self._con.execute(self.query)
         rows = [(r["sk"], r["nome"], r["desc"], r["lat"], r["lon"]) for r in _REGIOES]
         self._con.executemany(
-            "INSERT INTO dim_regiao_cidade (regiao_sk, nome_regiao, descricao, latitude, longitude) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO dim_regiao_cidade (regiao_sk, nome_regiao, descricao_regiao, latitude, longitude) VALUES (?, ?, ?, ?, ?)",
             rows,
         )
         self._registrar("dim_regiao_cidade")
