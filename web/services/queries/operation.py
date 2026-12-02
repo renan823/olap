@@ -4,79 +4,95 @@ from services.queries.cube import (
     clausula,
     exec_consulta,
     from_tables,
-    join_rota,
 )
 
 
 def aderencia_programacao(sub: Subcubo) -> Consulta:
-    """Compara partidas programadas vs. viagens distintas observadas por rota e hora."""
-    rota_join, rota_col = join_rota()
-    where_real, params_real = clausula(sub)
-
-    # Filtros aplicáveis à programação (que não possui região/setor)
-    partes_prog = ["d.data_completa BETWEEN ? AND ?"]
-    params_prog: list = [sub.inicio, sub.fim]
-
+    """Calcula a TVO por data, linha e hora de partida."""
+    filtros = ["d.data_completa BETWEEN ? AND ?"]
+    params: list = [sub.inicio, sub.fim]
     if sub.tipos_dia:
-        partes_prog.append(f"d.tipo_dia IN ({', '.join('?' * len(sub.tipos_dia))})")
-        params_prog.extend(sub.tipos_dia)
+        filtros.append(f"d.tipo_dia IN ({', '.join('?' * len(sub.tipos_dia))})")
+        params.extend(sub.tipos_dia)
     if sub.periodos:
-        partes_prog.append(f"h.periodo_dia IN ({', '.join('?' * len(sub.periodos))})")
-        params_prog.extend(sub.periodos)
-    if sub.rotas and rota_col:
-        partes_prog.append(f"{rota_col} IN ({', '.join('?' * len(sub.rotas))})")
-        params_prog.extend(sub.rotas)
-
-    where_prog = " AND ".join(partes_prog)
+        filtros.append(f"h.periodo_dia IN ({', '.join('?' * len(sub.periodos))})")
+        params.extend(sub.periodos)
+    if sub.rotas:
+        filtros.append(f"rn.linha IN ({', '.join('?' * len(sub.rotas))})")
+        params.extend(sub.rotas)
+    where = " AND ".join(filtros)
 
     sql = f"""
-        WITH prog AS (
-            SELECT fp.rota_sk,
+        WITH rotas AS (
+            SELECT id_rota, MIN(COALESCE(nome_curto, id_rota)) AS linha
+            FROM dim_rota
+            GROUP BY id_rota
+        ),
+        ocorrencias_programadas AS (
+            SELECT dia_sk,
+                   programacao_sk,
+                   hora_sk,
+                   MAX(quantidade_partidas) AS quantidade_partidas
+            FROM fact_partida_programada
+            GROUP BY dia_sk, programacao_sk, hora_sk
+        ),
+        prog AS (
+            SELECT fp.dia_sk,
+                   p.id_rota,
                    h.hora,
                    SUM(fp.quantidade_partidas) AS partidas_previstas
-            FROM fact_partida_programada fp
+            FROM ocorrencias_programadas fp
+            JOIN dim_programacao p USING (programacao_sk)
             JOIN dim_dia_mes_ano d USING (dia_sk)
             JOIN dim_hora_minuto h USING (hora_sk)
-            {rota_join.replace("f.rota_sk", "fp.rota_sk")}
-            WHERE {where_prog}
-            GROUP BY 1, 2
+            JOIN rotas rn ON rn.id_rota = p.id_rota
+            WHERE {where}
+            GROUP BY fp.dia_sk, p.id_rota, h.hora
         ),
         real AS (
-            SELECT f.rota_sk,
+            SELECT f.dia_sk,
+                   rn.id_rota,
                    h.hora,
-                   COUNT(DISTINCT f.id_viagem) AS viagens_realizadas
+                   COUNT(DISTINCT f.id_viagem) AS viagens_observadas
             FROM fact_posicao_veiculo f
             JOIN dim_dia_mes_ano d USING (dia_sk)
-            JOIN dim_hora_minuto h USING (hora_sk)
-            LEFT JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
-            LEFT JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
-            {rota_join}
-            WHERE {where_real} AND f.id_viagem IS NOT NULL
-            GROUP BY 1, 2
+            JOIN dim_rota rd ON rd.rota_sk = f.rota_sk
+            JOIN rotas rn ON rn.id_rota = rd.id_rota
+            JOIN dim_hora_minuto h
+              ON h.hora = EXTRACT(HOUR FROM f.horario_inicio)::INTEGER
+             AND h.minuto = EXTRACT(MINUTE FROM f.horario_inicio)::INTEGER
+            WHERE {where} AND f.id_viagem IS NOT NULL
+            GROUP BY f.dia_sk, rn.id_rota, h.hora
         )
-        SELECT COALESCE(rt.nome_curto, rt.id_rota, 'Sem rota') AS linha,
-               rt.descricao_direcao AS sentido,
-               COALESCE(p.hora, rl.hora) AS hora,
-               COALESCE(p.partidas_previstas, 0) AS previstas,
-               COALESCE(rl.viagens_realizadas, 0) AS realizadas,
+        SELECT d.data_completa AS data,
+               rn.linha,
+               p.hora,
+               p.partidas_previstas AS previstas,
+               COALESCE(r.viagens_observadas, 0) AS observadas,
                ROUND(
-                   100.0 * COALESCE(rl.viagens_realizadas, 0) / NULLIF(p.partidas_previstas, 0),
+                   100.0 * COALESCE(r.viagens_observadas, 0) / p.partidas_previstas,
                    1
-               ) AS pct_aderencia
+               ) AS tvo_pct
         FROM prog p
-        FULL OUTER JOIN real rl
-          ON p.rota_sk = rl.rota_sk AND p.hora = rl.hora
-        LEFT JOIN dim_rota rt
-          ON rt.rota_sk = COALESCE(p.rota_sk, rl.rota_sk)
-        ORDER BY hora, linha
+        JOIN dim_dia_mes_ano d USING (dia_sk)
+        JOIN rotas rn ON rn.id_rota = p.id_rota
+        LEFT JOIN real r
+          ON r.dia_sk = p.dia_sk
+         AND r.id_rota = p.id_rota
+         AND r.hora = p.hora
+        ORDER BY data, tvo_pct, linha, hora
     """
-    return exec_consulta(sql, [*params_prog, *params_real])
+    return exec_consulta(sql, [*params, *params])
 
 
 def ranking_criticidade_linhas(sub: Subcubo, min_capturas: int = 50) -> Consulta:
     """Ranking de linhas e sentidos por atraso médio, variabilidade e % no horário."""
-    fonte, _ = from_tables()
+    fonte, rota_col = from_tables()
     where, params = clausula(sub)
+    if rota_col == "rt.nome_curto":
+        where += " AND rt.rota_sk IS NOT NULL"
+    elif rota_col:
+        where += f" AND {rota_col} IS NOT NULL"
     sql = f"""
         SELECT COALESCE(rt.nome_curto, rt.id_rota, 'Sem rota') AS linha,
                COALESCE(rt.nome_rota, '') AS nome_rota,
@@ -97,8 +113,12 @@ def ranking_criticidade_linhas(sub: Subcubo, min_capturas: int = 50) -> Consulta
 
 def conformidade_por_estagio(sub: Subcubo) -> Consulta:
     """Analisa a conformidade contratual ao longo dos estágios do percurso e faixas de pico."""
-    fonte, _ = from_tables()
+    fonte, rota_col = from_tables()
     where, params = clausula(sub)
+    if rota_col == "rt.nome_curto":
+        where += " AND rt.rota_sk IS NOT NULL"
+    elif rota_col:
+        where += f" AND {rota_col} IS NOT NULL"
     sql = f"""
         SELECT COALESCE(fl.conformidade_contrato, 'Não classificado') AS conformidade,
                COALESCE(f.estagio_percurso, 'Não informado') AS estagio_percurso,

@@ -43,7 +43,7 @@ sub = Subcubo(
 )
 
 tab_aderencia, tab_ranking, tab_conformidade = st.tabs(
-    ["Aderência à Escala", "Ranking de Criticidade", "Conformidade Contratual"]
+    ["TVO", "Ranking de Criticidade", "Conformidade Contratual"]
 )
 
 with tab_aderencia:

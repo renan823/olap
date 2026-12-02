@@ -10,77 +10,118 @@ from services.queries.operation import (
 
 
 def render_aderencia_programacao(sub: Subcubo) -> None:
-    """Componente 1: Oferta Realizada vs. Prevista ao longo do dia."""
-    st.subheader("Aderência à Programação (Oferta Realizada vs. Prevista)")
+    """Compara partidas programadas com viagens observadas para priorizar fiscalização."""
+    st.subheader("Taxa de Visibilidade da Oferta (TVO)")
+    limite_tvo = st.slider(
+        "Limite para marcar TVO baixa",
+        min_value=0,
+        max_value=100,
+        value=80,
+        step=5,
+        format="%d%%",
+    )
+    if sub.regioes:
+        st.info("A TVO é comparada por linha, data e hora; a programação não contém dimensão de região.")
+
     consulta = aderencia_programacao(sub)
     df = consulta.dados
 
     if df.empty:
-        st.info("Sem dados de programação ou rastreamento para o filtro selecionado.")
+        st.info("Sem partidas programadas para o período e filtros selecionados.")
         return
 
-    # Agrega por hora para visão geral
+    df["sem_registro"] = (df["previstas"] - df["observadas"]).clip(lower=0)
+    total_prev = int(df["previstas"].sum())
+    total_obs = int(df["observadas"].sum())
+    tvo_geral = 100.0 * total_obs / total_prev if total_prev else 0.0
+    abaixo_limite = df[df["tvo_pct"] < limite_tvo].copy()
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Partidas programadas", f"{total_prev:,}".replace(",", "."))
+    c2.metric("Viagens observadas", f"{total_obs:,}".replace(",", "."))
+    c3.metric("TVO geral", f"{tvo_geral:.1f}%")
+    c4.metric("Pontos abaixo do limite", f"{len(abaixo_limite):,}".replace(",", "."))
+
+    st.caption(
+        "TVO = viagens observadas / partidas programadas. Uma TVO baixa indica falta de "
+        "registro, mas não confirma a causa: pode ser uma partida fantasma (viagem não realizada) "
+        "ou falha na transmissão das posições. Use data, linha e horário para priorizar fiscalização presencial."
+    )
+
     por_hora = (
-        df.groupby("hora", as_index=False)[["previstas", "realizadas"]]
+        df.groupby("hora", as_index=False)[["previstas", "observadas"]]
         .sum()
         .sort_values("hora")
     )
-    total_prev = int(por_hora["previstas"].sum())
-    total_real = int(por_hora["realizadas"].sum())
-    aderencia_geral = (100.0 * total_real / total_prev) if total_prev > 0 else 0.0
-
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Partidas Previstas", f"{total_prev:,}".replace(",", "."))
-    c2.metric("Viagens Realizadas", f"{total_real:,}".replace(",", "."))
-    c3.metric("Aderência Global", f"{aderencia_geral:.1f}%")
+    por_hora["tvo_pct"] = 100.0 * por_hora["observadas"] / por_hora["previstas"]
 
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             x=por_hora["hora"],
-            y=por_hora["previstas"],
-            name="Previstas",
-            marker_color="#94a3b8",
+            y=por_hora["tvo_pct"],
+            name="TVO",
+            marker_color=[
+                "#dc2626" if valor < limite_tvo else "#2563eb"
+                for valor in por_hora["tvo_pct"]
+            ],
+            customdata=por_hora[["previstas", "observadas"]],
+            hovertemplate=(
+                "Hora de partida: %{x}:00<br>TVO: %{y:.1f}%"
+                "<br>Programadas: %{customdata[0]}"
+                "<br>Observadas: %{customdata[1]}<extra></extra>"
+            ),
         )
     )
-    fig.add_trace(
-        go.Scatter(
-            x=por_hora["hora"],
-            y=por_hora["realizadas"],
-            name="Realizadas",
-            mode="lines+markers",
-            line=dict(color="#2563eb", width=3),
-        )
+    fig.add_hline(
+        y=limite_tvo,
+        line_dash="dash",
+        line_color="#64748b",
+        annotation_text=f"Limite {limite_tvo}%",
     )
     fig.update_layout(
-        xaxis_title="Hora do dia",
-        yaxis_title="Quantidade de viagens",
-        barmode="group",
+        xaxis_title="Hora de partida",
+        yaxis_title="TVO (%)",
         height=340,
         margin=dict(l=10, r=10, t=20, b=10),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    with st.expander("Detalhamento por linha e sentido (menores aderências)"):
-        resumo_linha = df.groupby(["linha", "sentido"], as_index=False)[
-            ["previstas", "realizadas"]
-        ].sum()
-        resumo_linha = resumo_linha[resumo_linha["previstas"] > 0]
-        resumo_linha["pct_aderencia"] = (
-            100.0 * resumo_linha["realizadas"] / resumo_linha["previstas"]
-        ).round(1)
+    st.subheader("Pontos para fiscalização presencial")
+    if abaixo_limite.empty:
+        st.info("Nenhum ponto ficou abaixo do limite de TVO selecionado.")
+    else:
+        abaixo_limite["horario_partida"] = abaixo_limite["hora"].map(
+            lambda hora: f"{int(hora):02d}:00"
+        )
         st.dataframe(
-            resumo_linha.sort_values("pct_aderencia"),
+            abaixo_limite.sort_values(
+                ["tvo_pct", "sem_registro"],
+                ascending=[True, False],
+            )[
+                [
+                    "data",
+                    "linha",
+                    "horario_partida",
+                    "previstas",
+                    "observadas",
+                    "tvo_pct",
+                    "sem_registro",
+                ]
+            ],
             use_container_width=True,
             hide_index=True,
             column_config={
+                "data": st.column_config.DateColumn("Data", format="DD/MM/YYYY"),
                 "linha": "Linha",
-                "sentido": "Sentido",
-                "previstas": st.column_config.NumberColumn("Previstas", format="%d"),
-                "realizadas": st.column_config.NumberColumn("Realizadas", format="%d"),
-                "pct_aderencia": st.column_config.ProgressColumn(
-                    "Aderência (%)", min_value=0, max_value=120, format="%.1f%%"
+                "horario_partida": "Hora de partida",
+                "previstas": st.column_config.NumberColumn("Programadas", format="%d"),
+                "observadas": st.column_config.NumberColumn("Observadas", format="%d"),
+                "tvo_pct": st.column_config.ProgressColumn(
+                    "TVO (%)", min_value=0, max_value=100, format="%.1f%%"
+                ),
+                "sem_registro": st.column_config.NumberColumn(
+                    "Sem registro (estimado)", format="%d"
                 ),
             },
         )

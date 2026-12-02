@@ -85,9 +85,9 @@ _CONSULTAS = [
     },
     {
         "id": "C5",
-        "operacao": "Drill-across · Oferta e Pontualidade",
-        "pergunta": "Como a oferta programada e a pontualidade observada se relacionam por linha e período do dia?",
-        "pagina": None,
+        "operacao": "Drill-across · Oferta",
+        "pergunta": "Qual é a Taxa de Visibilidade da Oferta (TVO), razão entre viagens observadas e partidas programadas, por linha, data e horário? Onde a TVO fica abaixo de 80% para priorizar fiscalização presencial? A ausência de registro pode indicar partida não realizada ou falha na transmissão das posições.",
+        "pagina": "pages/operation.py",
     },
     {
         "id": "C6",
