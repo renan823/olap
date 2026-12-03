@@ -3,12 +3,20 @@ import streamlit as st
 from services.queries.cube import Subcubo
 from services.queries.operation import aderencia_programacao
 
+LIMIT = 25
+
 
 class OperationAderenceComponent:
     @staticmethod
     def render(sub: Subcubo):
         """Compara partidas programadas com viagens observadas para priorizar fiscalização."""
         st.subheader("Taxa de Visibilidade da Oferta (TVO)")
+        st.caption(
+            "TVO = viagens observadas / partidas programadas. Uma TVO baixa indica falta de "
+            "registro, mas não confirma a causa: pode ser uma partida fantasma (viagem não realizada) "
+            "ou falha na transmissão das posições. Use data, linha e horário para priorizar fiscalização presencial."
+        )
+        
         limite_tvo = st.slider(
             "Limite para marcar TVO baixa",
             min_value=0,
@@ -47,13 +55,10 @@ class OperationAderenceComponent:
             border=True,
         )
 
-        st.caption(
-            "TVO = viagens observadas / partidas programadas. Uma TVO baixa indica falta de "
-            "registro, mas não confirma a causa: pode ser uma partida fantasma (viagem não realizada) "
-            "ou falha na transmissão das posições. Use data, linha e horário para priorizar fiscalização presencial."
-        )
 
         with st.container(border=True):
+            st.subheader("TVO - Análise por hora")
+            
             por_hora = (
                 df.groupby("hora", as_index=False)[["previstas", "observadas"]]
                 .sum()
@@ -93,45 +98,49 @@ class OperationAderenceComponent:
             )
             st.plotly_chart(fig, use_container_width=True)
 
-        st.subheader("Pontos para fiscalização presencial")
-        if abaixo_limite.empty:
-            st.info("Nenhum ponto ficou abaixo do limite de TVO selecionado.")
-        else:
-            abaixo_limite["horario_partida"] = abaixo_limite["hora"].map(
-                lambda hora: f"{int(hora):02d}:00"
-            )
-            st.dataframe(
-                abaixo_limite.sort_values(
-                    ["tvo_pct", "sem_registro"],
-                    ascending=[True, False],
-                )[
-                    [
-                        "data",
-                        "linha",
-                        "horario_partida",
-                        "previstas",
-                        "observadas",
-                        "tvo_pct",
-                        "sem_registro",
-                    ]
-                ],
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "data": st.column_config.DateColumn("Data", format="DD/MM/YYYY"),
-                    "linha": "Linha",
-                    "horario_partida": "Hora de partida",
-                    "previstas": st.column_config.NumberColumn(
-                        "Programadas", format="%d"
-                    ),
-                    "observadas": st.column_config.NumberColumn(
-                        "Observadas", format="%d"
-                    ),
-                    "tvo_pct": st.column_config.ProgressColumn(
-                        "TVO (%)", min_value=0, max_value=100, format="%.1f%%"
-                    ),
-                    "sem_registro": st.column_config.NumberColumn(
-                        "Sem registro (estimado)", format="%d"
-                    ),
-                },
-            )
+        with st.container(border=True):
+            st.subheader(f"Pontos para fiscalização presencial - {LIMIT} principais")
+            if abaixo_limite.empty:
+                st.info("Nenhum ponto ficou abaixo do limite de TVO selecionado.")
+            else:
+                abaixo_limite["horario_partida"] = abaixo_limite["hora"].map(
+                    lambda hora: f"{int(hora):02d}:00"
+                )
+    
+                abaixo_filtrado = abaixo_limite.sort_values(
+                    ["previstas", "observadas"],
+                    ascending=[False, True],
+                ).head(LIMIT)
+                
+                st.dataframe(
+                    abaixo_filtrado[
+                        [
+                            "data",
+                            "linha",
+                            "horario_partida",
+                            "previstas",
+                            "observadas",
+                            "tvo_pct",
+                            "sem_registro",
+                        ]
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "data": st.column_config.DateColumn("Data", format="DD/MM/YYYY"),
+                        "linha": "Linha",
+                        "horario_partida": "Hora de partida",
+                        "previstas": st.column_config.NumberColumn(
+                            "Programadas", format="%d"
+                        ),
+                        "observadas": st.column_config.NumberColumn(
+                            "Observadas", format="%d"
+                        ),
+                        "tvo_pct": st.column_config.ProgressColumn(
+                            "TVO (%)", min_value=0, max_value=100, format="%.1f%%"
+                        ),
+                        "sem_registro": st.column_config.NumberColumn(
+                            "Sem registro (estimado)", format="%d"
+                        ),
+                    },
+                )

@@ -56,6 +56,3 @@ chart = (
     .properties(height=360)
 )
 st.altair_chart(chart, width="stretch")
-
-with st.expander("SQL desta vista"):
-    st.code(consulta.sql, language="sql")
