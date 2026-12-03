@@ -1,6 +1,6 @@
 """Consultas do cubo de mobilidade para as cinco operações OLAP.
 
-O grão de fact_posicao_veiculo é uma captura. Médias sobem na hierarquia
+O grão de fato_posicao_veiculo é uma captura. Médias sobem na hierarquia
 recalculando AVG sobre as capturas (a média não é aditiva).
 """
 
@@ -64,6 +64,18 @@ MEDIDAS: dict[str, str] = {
     "Atraso médio (min)": "AVG(f.atraso_seg) / 60.0",
     "Capturas": "COUNT(*)",
     "% no horário": "100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END)",
+    "ICO (%)": (
+        "100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)"
+        " FILTER (WHERE f.atraso_seg IS NOT NULL)"
+    ),
+    "TRPP (%)": (
+        "100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)"
+        " FILTER (WHERE f.atraso_seg IS NOT NULL)"
+    ),
+    "% Atraso severo": (
+        "100.0 * AVG(CASE WHEN fl.categoria_atraso = 'Atraso severo' THEN 1.0 ELSE 0.0 END)"
+        " FILTER (WHERE f.atraso_seg IS NOT NULL)"
+    ),
 }
 
 CORES_REGIAO = ["#e63946", "#457b9d", "#2a9d8f", "#f4a261", "#8d5fd3"]
@@ -117,7 +129,7 @@ def _existe(nome: str) -> bool:
 
 
 def join_rota() -> tuple[str, str | None]:
-    if "rota_sk" in _colunas("fact_posicao_veiculo") and _existe("dim_rota"):
+    if "rota_sk" in _colunas("fato_posicao_veiculo") and _existe("dim_rota"):
         return "LEFT JOIN dim_rota rt ON rt.rota_sk = f.rota_sk", "rt.nome_curto"
     if _existe("vw_rota_viagem"):
         return (
@@ -130,7 +142,7 @@ def join_rota() -> tuple[str, str | None]:
 def from_tables() -> tuple[str, str | None]:
     rota_join, rota_col = join_rota()
     sql = f"""
-        FROM fact_posicao_veiculo f
+        FROM fato_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         JOIN dim_hora_minuto h USING (hora_sk)
         JOIN dim_situacao_operacional fl USING (situacao_sk)
@@ -158,13 +170,13 @@ def periodo_disponivel() -> tuple[date, date]:
     df = run_query(
         """
         SELECT MIN(d.data_completa) AS inicio, MAX(d.data_completa) AS fim
-        FROM fact_posicao_veiculo f
+        FROM fato_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         """
     )
     inicio, fim = df.iloc[0]["inicio"], df.iloc[0]["fim"]
     if pd.isna(inicio):
-        raise RuntimeError("fact_posicao_veiculo não tem capturas.")
+        raise RuntimeError("fato_posicao_veiculo não tem capturas.")
     return _como_data(inicio), _como_data(fim)
 
 
@@ -225,7 +237,13 @@ def kpis(sub: Subcubo | None = None) -> Consulta:
                COUNT(DISTINCT f.id_veiculo) AS veiculos,
                COUNT(DISTINCT f.id_viagem) AS itinerarios,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio,
-               100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) AS pct_horario
+               100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) AS pct_horario,
+               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
+               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp,
+               100.0 * AVG(CASE WHEN fl.categoria_atraso = 'Atraso severo' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS pct_atraso_severo
         {fonte}
         WHERE {where}
     """
@@ -338,7 +356,11 @@ def rollup_geo(nivel: str) -> Consulta:
                {ordem} AS ordem,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
                COUNT(*) AS capturas,
-               COUNT(DISTINCT f.setor_sk) AS setores
+               COUNT(DISTINCT f.setor_sk) AS setores,
+               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
+               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp
         {fonte}
         GROUP BY 1
         {cauda}
@@ -348,8 +370,8 @@ def rollup_geo(nivel: str) -> Consulta:
 
 def rollup_relogio(nivel: str) -> Consulta:
     if nivel == "15 minutos":
-        expr, ordem = "ANY_VALUE(h.bucket_15min_rotulo)", "h.bucket_15min_id"
-        grupo = "h.bucket_15min_id"
+        expr, ordem = "ANY_VALUE(h.intervalo_15min_rotulo)", "h.intervalo_15min_id"
+        grupo = "h.intervalo_15min_id"
     elif nivel == "Hora":
         expr = "lpad(CAST(h.hora AS VARCHAR), 2, '0') || 'h'"
         ordem, grupo = "h.hora", "h.hora"
@@ -367,7 +389,11 @@ def rollup_relogio(nivel: str) -> Consulta:
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
-               COUNT(*) AS capturas
+               COUNT(*) AS capturas,
+               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
+               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp
         {fonte}
         GROUP BY {grupo}
         ORDER BY ordem
@@ -393,7 +419,11 @@ def rollup_calendario(nivel: str) -> Consulta:
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
                AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
-               COUNT(*) AS capturas
+               COUNT(*) AS capturas,
+               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
+               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp
         {fonte}
         GROUP BY {grupo}
         ORDER BY ordem
@@ -485,20 +515,20 @@ def pivot(
 
 
 def drill_across_chuva() -> Consulta | None:
-    clima = "vw_clima_hora" if _existe("vw_clima_hora") else "fact_clima_horario"
+    clima = "vw_clima_hora" if _existe("vw_clima_hora") else "fato_clima_horario"
     if not _existe(clima):
         return None
-    cols = _colunas("fact_clima_horario")
-    if "bucket_sk" in cols:
+    cols = _colunas("fato_clima_horario")
+    if "intervalo_sk" in cols:
         sql = f"""
             WITH p AS (
-                SELECT f.dia_sk, h.bucket_sk, s.regiao_sk,
+                SELECT f.dia_sk, h.intervalo_sk, s.regiao_sk,
                        SUM(f.atraso_seg) / 60.0 AS soma_atraso,
                        COUNT(*) AS capturas
-                FROM fact_posicao_veiculo f
+                FROM fato_posicao_veiculo f
                 JOIN dim_hora_minuto h USING (hora_sk)
                 JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
-                WHERE h.bucket_sk IS NOT NULL AND s.regiao_sk IS NOT NULL
+                WHERE h.intervalo_sk IS NOT NULL AND s.regiao_sk IS NOT NULL
                 GROUP BY 1, 2, 3
             )
             SELECT CASE
@@ -512,7 +542,7 @@ def drill_across_chuva() -> Consulta | None:
             FROM p
             JOIN {clima} c
               ON c.dia_sk = p.dia_sk
-             AND c.bucket_sk = p.bucket_sk
+             AND c.intervalo_sk = p.intervalo_sk
              AND c.regiao_sk = p.regiao_sk
             GROUP BY 1
             ORDER BY 1
@@ -523,7 +553,7 @@ def drill_across_chuva() -> Consulta | None:
                 SELECT f.dia_sk, h.hora, s.regiao_sk,
                        SUM(f.atraso_seg) / 60.0 AS soma_atraso,
                        COUNT(*) AS capturas
-                FROM fact_posicao_veiculo f
+                FROM fato_posicao_veiculo f
                 JOIN dim_hora_minuto h USING (hora_sk)
                 JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
                 WHERE s.regiao_sk IS NOT NULL
@@ -551,10 +581,10 @@ def drill_across_chuva() -> Consulta | None:
 
 def resumo_fatos() -> dict[str, int]:
     fatos = [
-        "fact_posicao_veiculo",
-        "fact_clima_horario",
-        "fact_partida_programada",
-        "fact_parada_itinerario",
+        "fato_posicao_veiculo",
+        "fato_clima_horario",
+        "fato_partida_programada",
+        "fato_parada_itinerario",
     ]
     totais = {}
     for fato in fatos:
@@ -580,7 +610,7 @@ def kpis_home() -> dict:
     """)
     linhas_df = run_query("SELECT COUNT(DISTINCT nome_curto) AS n FROM dim_rota")
     paradas_df = run_query(
-        "SELECT COUNT(DISTINCT parada_sk) AS n FROM fact_parada_itinerario"
+        "SELECT COUNT(DISTINCT parada_sk) AS n FROM fato_parada_itinerario"
     )
     row = df.iloc[0]
     return {
@@ -670,7 +700,7 @@ def rotas_mapa() -> tuple[list[dict], list[dict]]:
     """)
     df_paradas = run_query("""
         SELECT DISTINCT p.latitude, p.longitude
-        FROM fact_parada_itinerario pi
+        FROM fato_parada_itinerario pi
         JOIN dim_parada p USING (parada_sk)
         WHERE p.latitude IS NOT NULL AND p.longitude IS NOT NULL
     """)
@@ -693,3 +723,28 @@ def rotas_mapa() -> tuple[list[dict], list[dict]]:
             })
 
     return paths, df_paradas.to_dict("records")
+
+
+def kpis_por_linha(sub: Subcubo, min_capturas: int = 30) -> Consulta | None:
+    fonte, rota_col = from_tables()
+    if rota_col is None:
+        return None
+    where, params = clausula(sub)
+    sql = f"""
+        SELECT {rota_col} AS linha,
+               COUNT(*) AS capturas,
+               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
+               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp,
+               100.0 * AVG(CASE WHEN fl.categoria_atraso = 'Atraso severo' THEN 1.0 ELSE 0.0 END)
+                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS pct_atraso_severo
+        {fonte}
+        WHERE {where}
+          AND {rota_col} IS NOT NULL
+        GROUP BY {rota_col}
+        HAVING COUNT(*) >= {min_capturas}
+        ORDER BY atraso_medio_min DESC
+    """
+    return exec_consulta(sql, params)

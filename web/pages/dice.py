@@ -6,6 +6,7 @@ from services.queries.cube import (
     coluna_rota,
     heatmap_atraso,
     kpis,
+    kpis_por_linha,
     opcoes,
     periodo_disponivel,
 )
@@ -76,12 +77,36 @@ m1.metric(
     delta=f"{parte:.1f}% do cubo",
     delta_color="off",
 )
-m2.metric("Veículos", fmt_num(subcubo.dados.iloc[0]["veiculos"]))
-m3.metric("Atraso médio", fmt_num(subcubo.dados.iloc[0]["atraso_medio"], "{:.2f} min"))
-m4.metric("No horário", fmt_num(subcubo.dados.iloc[0]["pct_horario"], "{:.1f}%"))
+m2.metric("Atraso médio", fmt_num(subcubo.dados.iloc[0]["atraso_medio"], "{:.2f} min"))
+m3.metric("ICO", fmt_num(subcubo.dados.iloc[0]["ico"], "{:.1f}%"))
+m4.metric("% Atraso severo", fmt_num(subcubo.dados.iloc[0]["pct_atraso_severo"], "{:.1f}%"))
 
 heatmap(grade.dados, "Atraso médio no subcubo · hora × dia da semana")
 region_bar_chart(por_regiao.dados, "Atraso médio por região, dentro do mesmo subcubo")
+
+# Tabela por linha (C3)
+por_linha = kpis_por_linha(sub)
+if por_linha is not None and not por_linha.dados.empty:
+    st.subheader("AM, ICO e % Atraso severo por linha")
+    st.caption(f"Apenas linhas com ≥ 30 capturas no subcubo. {len(por_linha.dados)} linhas.")
+    st.dataframe(
+        por_linha.dados.rename(columns={
+            "linha": "Linha",
+            "capturas": "Capturas",
+            "atraso_medio_min": "AM (min)",
+            "ico": "ICO (%)",
+            "trpp": "TRPP (%)",
+            "pct_atraso_severo": "% Atraso severo",
+        }).style.format({
+            "AM (min)": "{:.2f}",
+            "ICO (%)": "{:.1f}",
+            "TRPP (%)": "{:.1f}",
+            "% Atraso severo": "{:.1f}",
+            "Capturas": "{:,.0f}",
+        }),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 where, params = clausula(sub)
 st.caption("Predicado do subcubo: " + where)

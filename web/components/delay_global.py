@@ -1,13 +1,17 @@
 import streamlit as st
 from components.charts.line_delay import serie_nivel
 from services.queries.cube import (
-    kpis,
     rollup_calendario,
     rollup_geo,
     rollup_relogio,
 )
 from services.ui import trilha
-from utils.format import fmt_num
+
+_MEDIDAS = {
+    "Atraso médio": ("atraso_medio_min", "Atraso médio (min)"),
+    "ICO": ("ico", "ICO (%)"),
+    "TRPP": ("trpp", "TRPP (%)"),
+}
 
 
 class DelayGlobalComponent:
@@ -15,10 +19,13 @@ class DelayGlobalComponent:
     def render():
         st.subheader("Pontualidade - Geral")
 
-        cubo = kpis().dados.iloc[0]
-        st.metric(
-            "Atraso médio do cubo inteiro", fmt_num(cubo["atraso_medio"], "{:.2f} min")
+        medida_label = st.radio(
+            "Medida",
+            list(_MEDIDAS),
+            horizontal=True,
+            key="rollup_medida",
         )
+        coluna, titulo_y = _MEDIDAS[medida_label]
 
         geo_niveis = ["Setor censitário", "Região", "Município"]
         relogio_niveis = ["15 minutos", "Hora", "Período do dia"]
@@ -39,7 +46,7 @@ class DelayGlobalComponent:
                 )
             else:
                 st.caption(f"{len(geo.dados)} grupos neste nível.")
-            serie_nivel(geo.dados, f"Atraso médio · {nivel_geo}")
+            serie_nivel(geo.dados, f"{medida_label} · {nivel_geo}", coluna, titulo_y)
 
         with direita:
             st.subheader("Relógio")
@@ -49,7 +56,7 @@ class DelayGlobalComponent:
             trilha(relogio_niveis, nivel_hora)
             relogio = rollup_relogio(nivel_hora)
             st.caption(f"{len(relogio.dados)} grupos neste nível.")
-            serie_nivel(relogio.dados, f"Atraso médio · {nivel_hora}")
+            serie_nivel(relogio.dados, f"{medida_label} · {nivel_hora}", coluna, titulo_y)
 
         with st.container(border=True):
             st.subheader("Calendário")
@@ -58,4 +65,4 @@ class DelayGlobalComponent:
             )
             trilha(cal_niveis, nivel_cal)
             calendario = rollup_calendario(nivel_cal)
-            serie_nivel(calendario.dados, f"Atraso médio · {nivel_cal}")
+            serie_nivel(calendario.dados, f"{medida_label} · {nivel_cal}", coluna, titulo_y)

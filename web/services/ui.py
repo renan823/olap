@@ -72,7 +72,7 @@ def heatmap_pivot(df: pd.DataFrame, linha: str, coluna: str, medida: str) -> Non
     if medida.startswith("Atraso"):
         escala = alt.Scale(scheme="redblue", reverse=True)
         formato = ".2f"
-    elif medida.startswith("%"):
+    elif "%" in medida:
         escala = alt.Scale(scheme="teals")
         formato = ".1f"
     else:

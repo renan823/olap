@@ -7,6 +7,41 @@ from services.queries.cube import (
 )
 
 
+def partidas_por_nivel(nivel: str) -> Consulta:
+    """C1: Drill-down de partidas programadas em dia útil — Período do dia → Hora."""
+    if nivel == "Período do dia":
+        grupo = "h.periodo_dia"
+        ordem = (
+            "CASE h.periodo_dia WHEN 'Madrugada' THEN 1 WHEN 'Manhã' THEN 2 "
+            "WHEN 'Tarde' THEN 3 WHEN 'Noite' THEN 4 ELSE 5 END"
+        )
+        membro = "h.periodo_dia"
+    elif nivel == "Hora":
+        grupo = "h.hora"
+        ordem = "h.hora"
+        membro = "lpad(CAST(h.hora AS VARCHAR), 2, '0') || 'h'"
+    else:
+        raise ValueError(nivel)
+    sql = f"""
+        SELECT {membro} AS membro,
+               MIN({ordem}) AS ordem,
+               COUNT(DISTINCT d.data_completa) AS dias_uteis,
+               SUM(fp.quantidade_partidas) AS partidas_total,
+               ROUND(
+                   SUM(fp.quantidade_partidas) * 1.0
+                   / NULLIF(COUNT(DISTINCT d.data_completa), 0),
+                   1
+               ) AS partidas_por_dia
+        FROM fato_partida_programada fp
+        JOIN dim_dia_mes_ano d USING (dia_sk)
+        JOIN dim_hora_minuto h USING (hora_sk)
+        WHERE d.tipo_dia = 'Dia útil'
+        GROUP BY {grupo}
+        ORDER BY ordem
+    """
+    return exec_consulta(sql)
+
+
 def aderencia_programacao(sub: Subcubo) -> Consulta:
     """Calcula a TVO por data, linha e hora de partida."""
     filtros = ["d.data_completa BETWEEN ? AND ?"]
@@ -33,7 +68,7 @@ def aderencia_programacao(sub: Subcubo) -> Consulta:
                    programacao_sk,
                    hora_sk,
                    MAX(quantidade_partidas) AS quantidade_partidas
-            FROM fact_partida_programada
+            FROM fato_partida_programada
             GROUP BY dia_sk, programacao_sk, hora_sk
         ),
         prog AS (
@@ -54,7 +89,7 @@ def aderencia_programacao(sub: Subcubo) -> Consulta:
                    rn.id_rota,
                    h.hora,
                    COUNT(DISTINCT f.id_viagem) AS viagens_observadas
-            FROM fact_posicao_veiculo f
+            FROM fato_posicao_veiculo f
             JOIN dim_dia_mes_ano d USING (dia_sk)
             JOIN dim_rota rd ON rd.rota_sk = f.rota_sk
             JOIN rotas rn ON rn.id_rota = rd.id_rota
