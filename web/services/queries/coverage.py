@@ -16,8 +16,8 @@ def iat_rollup(nivel: str) -> Consulta:
         grupo = "COALESCE(r.nome_regiao, 'Sem região')"
         ordem = "MIN(COALESCE(r.regiao_sk, 99))"
     elif nivel == "Distrito":
-        grupo = "COALESCE(s.nome_distrito, s.cd_dist, 'Sem distrito')"
-        ordem = "MIN(s.cd_dist)"
+        grupo = "COALESCE(s.nome_distrito, 'Sem distrito')"
+        ordem = "MIN(s.setor_sk)"
     else:
         raise ValueError(nivel)
 

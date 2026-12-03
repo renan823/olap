@@ -7,7 +7,7 @@ substitui nulos de colunas textuais de dimensões por um valor padrão
 
 Uso:
     python tools/verificar_nulos.py
-    python tools/verificar_nulos.py --tabela fact_posicao_veiculo
+    python tools/verificar_nulos.py --tabela fato_posicao_veiculo
     python tools/verificar_nulos.py --csv nulos.csv
     python tools/verificar_nulos.py --substituir-texto --simular
     python tools/verificar_nulos.py --substituir-texto --valor "Não informado"
