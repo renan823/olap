@@ -24,7 +24,7 @@ def iat_rollup(nivel: str) -> Consulta:
     sql = f"""
         WITH paradas_area AS (
             SELECT {grupo} AS membro,
-                   MIN({ordem}) AS ordem,
+                   {ordem} AS ordem,
                    COUNT(DISTINCT pi.parada_sk) AS qtd_paradas,
                    COUNT(DISTINCT pi.rota_sk)   AS qtd_linhas
             FROM fato_parada_itinerario pi

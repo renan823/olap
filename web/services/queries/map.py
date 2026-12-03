@@ -26,7 +26,7 @@ def viagens_disponiveis(
                MAX(f.capturado_em) AS fim_captura,
                COUNT(*) AS capturas,
                ROUND(AVG(f.atraso_seg) / 60.0, 1) AS atraso_medio_min
-        FROM fact_posicao_veiculo f
+        FROM fato_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         LEFT JOIN dim_rota rt ON rt.rota_sk = f.rota_sk
         WHERE {where}
@@ -53,7 +53,7 @@ def trajetoria_viagem(id_viagem: str, data_selecionada: date) -> Consulta:
                COALESCE(fl.categoria_atraso, 'Não informado') AS categoria_atraso,
                COALESCE(fl.conformidade_contrato, 'Não classificado') AS conformidade,
                COALESCE(CAST(f.id_veiculo AS VARCHAR), 'Não informado') AS veiculo
-        FROM fact_posicao_veiculo f
+        FROM fato_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         LEFT JOIN dim_situacao_operacional fl ON fl.situacao_sk = f.situacao_sk
         WHERE f.id_viagem = ?

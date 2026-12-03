@@ -43,7 +43,7 @@ class QueryVehiclePositionsByRoute:
                     PARTITION BY f.id_viagem, f.id_veiculo, f.horario_inicio, f.hora_sk
                     ORDER BY f.capturado_em DESC, f.sequencia DESC
                 ) AS rn
-            FROM fact_posicao_veiculo f
+            FROM fato_posicao_veiculo f
             JOIN dim_dia_mes_ano dd
               ON dd.dia_sk = f.dia_sk
             WHERE dd.data_completa = ?

@@ -225,17 +225,20 @@ Detecta automaticamente a fonte disponível: arquivo DuckDB → Parquet exportad
 
 ### `web/` — Visualizações OLAP (Streamlit)
 
-Cada página executa uma operação sobre `fact_posicao_veiculo`. A visão geral acrescenta
-um drill-across com `fact_clima_horario` pelas dimensões conformadas dia, bucket de 15 min e região.
+As páginas consultam o warehouse diretamente (`fato_posicao_veiculo`,
+`fato_partida_programada`, `fato_parada_itinerario` e `fato_clima_horario`).
+A visão de Clima faz drill-across com `fato_clima_horario` pelas dimensões
+dia, intervalo de 15 min e região.
 
 | Página | Operação | O que a vista faz |
 |---|---|---|
-| Slice | fatia uma dimensão | atraso por hora no membro escolhido e no restante do cubo |
-| Dice | subcubo | heatmap hora × dia da semana sob duas ou mais restrições |
-| Roll-up | sobe a hierarquia | geografia, relógio e calendário, com `AVG` recalculado no grão |
-| Drill-down | desce a hierarquia | município → região → setor censitário → hora |
-| Pivot | gira os eixos | a mesma medida com linhas e colunas intercambiáveis |
-| Clima | drill-across | atraso médio com × sem chuva por bairro, hora e intensidade (Consulta 6) |
+| Home | visão geral | KPIs do cubo, mapa de linhas e questões norteadoras |
+| Operação | drill-across | TVO e aderência à programação, ranking de criticidade e conformidade (C5) |
+| Mapas interativos | navegação | animação de uma viagem com posições GPS, atraso e paradas |
+| Pontualidade | roll-up / slice | ICO, TRPP e atraso por geografia, relógio, calendário e dimensão |
+| Dice | subcubo | heatmap hora × dia da semana e ICO/%AS por linha sob restrições (C3) |
+| Pivot | pivot | mesma medida com linhas e colunas intercambiáveis (C4) |
+| Clima | drill-across | atraso com × sem chuva por setor, hora e intensidade (C6) |
 
 ```bash
 make web
@@ -267,27 +270,34 @@ erDiagram
         string  escopo_feriado
         bool    periodo_letivo
     }
-    dim_hora_minuto {
-        bigint  hora_sk             PK
-        int     hora
-        int     minuto
-        string  hora_minuto
-        int     bucket_15min_id
-        string  bucket_15min_rotulo
+    dim_intervalo_15min {
+        bigint  intervalo_sk        PK
+        bigint  intervalo_15min_id
+        bigint  hora_inicio
+        bigint  minuto_inicio
+        string  intervalo_rotulo
         string  periodo_dia
         string  faixa_pico
         bool    eh_pico
-        bigint  bucket_sk           FK
     }
-    dim_veiculo {
-        bigint  veiculo_sk          PK
-        string  id_veiculo
+    dim_hora_minuto {
+        bigint  hora_sk             PK
+        bigint  hora
+        bigint  minuto
+        string  hora_minuto
+        bigint  intervalo_15min_id
+        string  intervalo_15min_rotulo
+        string  periodo_dia
+        string  faixa_pico
+        bool    eh_pico
+        bigint  intervalo_sk        FK
     }
     dim_situacao_operacional {
         int     situacao_sk         PK
         string  categoria_atraso
         bool    eh_chegando
         string  direcao_cardinal
+        string  conformidade_contrato
     }
     dim_setor_censitario {
         bigint  setor_sk            PK
@@ -297,7 +307,7 @@ erDiagram
         string  cd_dist
         string  nome_distrito
         string  nome_setor
-        string  situacao
+        string  situacao_zona
         string  tipo_situacao
         string  tipo_setor
         float   area_km2
@@ -310,14 +320,14 @@ erDiagram
     dim_regiao_cidade {
         bigint  regiao_sk           PK
         string  nome_regiao
-        string  descricao
+        string  descricao_regiao
         float   latitude
         float   longitude
     }
     dim_condicao_clima {
         bigint  condicao_sk         PK
         int     codigo_wmo
-        string  descricao
+        string  descricao_clima
         string  grupo_climatico
         string  severidade_climatica
     }
@@ -354,23 +364,24 @@ erDiagram
         string  geometria_codificada
     }
     dim_parada {
-        bigint  id_parada           PK
+        bigint  parada_sk           PK
+        bigint  id_parada
         string  endereco
         float   latitude
         float   longitude
     }
     dim_parada_rota {
+        bigint  parada_sk           PK
         string  id_rota             PK
         string  id_viagem           PK
-        bigint  id_parada           PK
-        int     posicao
-        int     segundos_intervalo
+        bigint  posicao             PK
+        bigint  segundos_intervalo
     }
 
-    fact_posicao_veiculo {
+    fato_posicao_veiculo {
         bigint  dia_sk              PK
         bigint  hora_sk             PK
-        bigint  veiculo_sk          PK
+        string  id_veiculo               "deg."
         int     situacao_sk         PK
         bigint  setor_sk            PK
         bigint  rota_sk             PK
@@ -379,41 +390,35 @@ erDiagram
         timestamp capturado_em
         float   latitude
         float   longitude
-        int     direcao_graus
-        int     perc_percorrido
-        int     atraso_seg
-        float   atraso_min
-        int     sequencia
+        bigint  direcao_graus
+        bigint  percentual_percorrido
+        string  estagio_percurso         "deg."
+        hugeint atraso_seg
+        decimal atraso_min
+        bigint  sequencia
+        int     quantidade_capturas
     }
-    fact_partida_programada {
+    fato_partida_programada {
         bigint  dia_sk              PK
         bigint  hora_sk             PK
         bigint  rota_sk             PK
         bigint  programacao_sk      PK
+        int     quantidade_partidas
         int     duracao_prevista_min
     }
-    fact_parada_itinerario {
+    fato_parada_itinerario {
         bigint  dia_sk              PK
         bigint  rota_sk             PK
-        bigint  id_parada           PK
+        bigint  parada_sk           PK
         bigint  setor_sk            PK
-        int     posicao                  "deg."
-        int     tempo_previsto_acumulado_seg
+        bigint  posicao                  "deg."
+        int     quantidade_ocorrencias
+        hugeint tempo_previsto_acumulado_seg
     }
-    dim_bucket_15min {
-        bigint  bucket_sk           PK
-        int     bucket_15min_id
-        int     hora_inicio
-        int     minuto_inicio
-        string  bucket_rotulo
-        string  periodo_dia
-        string  faixa_pico
-        bool    eh_pico
-    }
-    fact_clima_horario {
+    fato_clima_horario {
         bigint    clima_sk          PK
         bigint    dia_sk            FK
-        bigint    bucket_sk         FK
+        bigint    intervalo_sk      FK
         bigint    regiao_sk         FK
         bigint    condicao_sk       FK
         timestamp valido_em_ts
@@ -427,30 +432,29 @@ erDiagram
         float     direcao_vento_graus
     }
 
-    dim_dia_mes_ano      ||--o{ fact_posicao_veiculo    : ""
-    dim_hora_minuto      ||--o{ fact_posicao_veiculo    : ""
-    dim_veiculo          ||--o{ fact_posicao_veiculo    : ""
-    dim_situacao_operacional ||--o{ fact_posicao_veiculo : ""
-    dim_setor_censitario ||--o{ fact_posicao_veiculo    : ""
-    dim_rota             ||--o{ fact_posicao_veiculo    : ""
+    dim_dia_mes_ano      ||--o{ fato_posicao_veiculo    : ""
+    dim_hora_minuto      ||--o{ fato_posicao_veiculo    : ""
+    dim_situacao_operacional ||--o{ fato_posicao_veiculo : ""
+    dim_setor_censitario ||--o{ fato_posicao_veiculo    : ""
+    dim_rota             ||--o{ fato_posicao_veiculo    : ""
 
-    dim_dia_mes_ano      ||--o{ fact_partida_programada : ""
-    dim_hora_minuto      ||--o{ fact_partida_programada : ""
-    dim_rota             ||--o{ fact_partida_programada : ""
-    dim_programacao      ||--o{ fact_partida_programada : ""
+    dim_dia_mes_ano      ||--o{ fato_partida_programada : ""
+    dim_hora_minuto      ||--o{ fato_partida_programada : ""
+    dim_rota             ||--o{ fato_partida_programada : ""
+    dim_programacao      ||--o{ fato_partida_programada : ""
 
-    dim_dia_mes_ano      ||--o{ fact_parada_itinerario  : ""
-    dim_rota             ||--o{ fact_parada_itinerario  : ""
-    dim_parada           ||--o{ fact_parada_itinerario  : ""
-    dim_setor_censitario ||--o{ fact_parada_itinerario  : ""
+    dim_dia_mes_ano      ||--o{ fato_parada_itinerario  : ""
+    dim_rota             ||--o{ fato_parada_itinerario  : ""
+    dim_parada           ||--o{ fato_parada_itinerario  : ""
+    dim_setor_censitario ||--o{ fato_parada_itinerario  : ""
 
-    dim_dia_mes_ano      ||--o{ fact_clima_horario      : ""
-    dim_bucket_15min     ||--o{ fact_clima_horario      : ""
-    dim_regiao_cidade    ||--o{ fact_clima_horario      : ""
-    dim_condicao_clima   ||--o{ fact_clima_horario      : ""
+    dim_dia_mes_ano      ||--o{ fato_clima_horario      : ""
+    dim_intervalo_15min  ||--o{ fato_clima_horario      : ""
+    dim_regiao_cidade    ||--o{ fato_clima_horario      : ""
+    dim_condicao_clima   ||--o{ fato_clima_horario      : ""
 
     dim_regiao_cidade    ||--o{ dim_setor_censitario    : ""
-    dim_bucket_15min     ||--o{ dim_hora_minuto         : ""
+    dim_intervalo_15min  ||--o{ dim_hora_minuto         : ""
     dim_rota             ||--o{ dim_programacao         : ""
     dim_rota             ||--o{ dim_formato_rota        : ""
     dim_rota             ||--o{ dim_parada_rota         : ""
@@ -466,8 +470,8 @@ aparecem em múltiplos fatos e habilitam consultas **drill-across** entre mobili
 
 Criadas pelo ETL e persistidas em `warehouse.duckdb`:
 
-**`vw_clima_hora`** — desduplicação de `fact_clima_horario`. Para cada combinação
-`(dia_sk, bucket_sk, regiao_sk)` mantém apenas a leitura mais recente por `coletado_em`.
+**`vw_clima_hora`** — desduplicação de `fato_clima_horario`. Para cada combinação
+`(dia_sk, intervalo_sk, regiao_sk)` mantém apenas a leitura mais recente por `coletado_em`.
 Usada em qualquer consulta climática para evitar `QUALIFY` inline.
 
 **`vw_rota_viagem`** — lookup `id_viagem → rota` derivado de `dim_rota`. Inclui
@@ -484,7 +488,7 @@ Usada em qualquer consulta climática para evitar `QUALIFY` inline.
 |---|---|
 | `regiao_sk` | Chave substituta (1=Centro, 2=Norte, 3=Sul, 4=Leste, 5=Oeste) |
 | `nome_regiao` | Centro / Norte / Sul / Leste / Oeste |
-| `descricao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
+| `descricao_regiao` | Detalhes da cobertura (ex: UFSCar, Aracy, Vila Nery, Vila Prado) |
 | `latitude` / `longitude` | Coordenadas centrais da região de medição |
 
 **`dim_dia_mes_ano`** — 1 linha por dia coberto pelos dados
@@ -505,19 +509,19 @@ Usada em qualquer consulta climática para evitar `QUALIFY` inline.
 Feriados cobertos: 9 nacionais fixos, 5 móveis relativos à Páscoa (algoritmo Meeus/Jones/Butcher),
 2 pontos facultativos fixos, 1 estadual (SP — 09/07) e 1 municipal (São Carlos — 04/11).
 
-**`dim_bucket_15min`** — 96 linhas (janelas de 15 min do dia) · dimensão conformada exclusiva de `fact_clima_horario`
+**`dim_intervalo_15min`** — 96 linhas (janelas de 15 min do dia) · dimensão conformada exclusiva de `fato_clima_horario`
 
 | Coluna | Descrição |
 |---|---|
-| `bucket_sk` | Chave substituta (1–96) |
-| `bucket_15min_id` | Identificador do bucket (0–95), compatível com `dim_hora_minuto.bucket_15min_id` |
+| `intervalo_sk` | Chave substituta (1–96) |
+| `intervalo_15min_id` | Identificador do intervalo (0–95), compatível com `dim_hora_minuto.intervalo_15min_id` |
 | `hora_inicio` / `minuto_inicio` | Hora e minuto de início da janela (minuto ∈ {0, 15, 30, 45}) |
-| `bucket_rotulo` | Ex: "07:00–07:14", "17:30–17:44" |
+| `intervalo_rotulo` | Ex: "07:00–07:14", "17:30–17:44" |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
 | `faixa_pico` | Pico manhã / Pico tarde / Fora do pico |
-| `eh_pico` | TRUE para buckets dentro do horário de pico |
+| `eh_pico` | TRUE para intervalos dentro do horário de pico |
 
-Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posicao_veiculo` referencia `dim_hora_minuto` (grão fino, 1 min) e `fact_clima_horario` referencia `dim_bucket_15min` (grão do dado climático, 15 min). O drill-across entre os dois fatos é feito via `dim_hora_minuto.bucket_15min_id = dim_bucket_15min.bucket_15min_id`.
+Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fato_posicao_veiculo` referencia `dim_hora_minuto` (grão fino, 1 min) e `fato_clima_horario` referencia `dim_intervalo_15min` (grão do dado climático, 15 min). O drill-across entre os dois fatos é feito via `dim_hora_minuto.intervalo_sk = dim_intervalo_15min.intervalo_sk` (ou pela chave natural `intervalo_15min_id`).
 
 **`dim_hora_minuto`** — 1.440 linhas (todos os minutos do dia)
 
@@ -527,18 +531,11 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `hora` | 0–23 |
 | `minuto` | 0–59 |
 | `hora_minuto` | Rótulo formatado "HH:MM" |
-| `bucket_15min_id` / `bucket_15min_rotulo` | Janelas de 15 min (0–95) |
+| `intervalo_15min_id` / `intervalo_15min_rotulo` | Janelas de 15 min (0–95) |
 | `periodo_dia` | Madrugada / Manhã / Tarde / Noite |
 | `eh_pico` | TRUE para horas 7–8 e 17–18; filtrar com `tipo_dia = 'Dia útil'` para pico efetivo |
 | `faixa_pico` | Pico manhã / Pico tarde / Fora do pico |
-| `bucket_sk` | FK → `dim_bucket_15min` (outrigger, mesmo padrão de `dim_setor_censitario.regiao_sk`) |
-
-**`dim_veiculo`**
-
-| Coluna | Descrição |
-|---|---|
-| `veiculo_sk` | Chave substituta |
-| `id_veiculo` | Identificador original do veículo |
+| `intervalo_sk` | FK → `dim_intervalo_15min` (outrigger, mesmo padrão de `dim_setor_censitario.regiao_sk`) |
 
 **`dim_setor_censitario`** — 476 setores (fonte: IBGE Censo 2022)
 
@@ -549,7 +546,7 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `cd_mun` / `nome_municipio` | Código e nome do município |
 | `cd_dist` / `nome_distrito` | Código e nome do distrito |
 | `nome_setor` | Rótulo legível (distrito · últimos 6 dígitos do código) |
-| `situacao` | `Urbana` / `Rural` |
+| `situacao_zona` | `Urbana` / `Rural` |
 | `tipo_situacao` | `Área urbana` / `Expansão urbana` / `Área urbana isolada` / `Área rural` |
 | `tipo_setor` | `Regular` / `Aglomerado subnormal` / `Logradouro` / `Área isolada` |
 | `area_km2` | Área do setor em km² |
@@ -564,16 +561,17 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 |---|---|
 | `situacao_sk` | Chave substituta (1–96) |
 | `categoria_atraso` | Não informado / Adiantado / No horário / Atraso leve / Atraso moderado / Atraso severo |
-| `eh_chegando` | TRUE se `perc_percorrido ≥ 90%` |
+| `eh_chegando` | TRUE se `percentual_percorrido ≥ 90%` |
 | `direcao_cardinal` | N / NE / L / SE / S / SO / O / NO |
+| `conformidade_contrato` | Em conformidade / Alerta / Fora de conformidade / Não avaliado |
 
 **`dim_condicao_clima`** — códigos WMO
 
 | Coluna | Descrição |
 |---|---|
 | `condicao_sk` | Chave substituta |
-| `codigo_wmo` | Código numérico WMO (NULL para "não informado") |
-| `descricao` | Ex: "Chuva leve", "Trovoada" |
+| `codigo_wmo` | Código numérico WMO (−1 para "não informado") |
+| `descricao_clima` | Ex: "Chuva leve", "Trovoada" |
 | `grupo_climatico` | Claro / Nublado / Neblina / Chuva / Neve / Tempestade / Não informado |
 | `severidade_climatica` | Normal / Leve / Moderado / Severo / Extremo / Não informado |
 
@@ -614,6 +612,7 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 
 | Coluna | Descrição |
 |---|---|
+| `parada_sk` | Chave substituta |
 | `id_parada` | ID da parada na API Mobilibus |
 | `endereco` | Endereço retornado pela API |
 | `latitude` / `longitude` | Coordenadas GPS |
@@ -622,9 +621,9 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 
 | Coluna | Descrição |
 |---|---|
+| `parada_sk` | FK para `dim_parada` |
 | `id_rota` | FK natural para `dim_rota` |
 | `id_viagem` | Trip associada |
-| `id_parada` | FK natural para `dim_parada` |
 | `posicao` | Ordem da parada na sequência da trip |
 | `segundos_intervalo` | Tempo de viagem desde a parada anterior |
 
@@ -632,13 +631,13 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 
 ### Tabelas de fato
 
-**`fact_posicao_veiculo`** — grão: captura de posição de um veículo num instante
+**`fato_posicao_veiculo`** — grão: captura de posição de um veículo num instante
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `dia_sk` | PK/FK | Dia da captura → `dim_dia_mes_ano` |
 | `hora_sk` | PK/FK | Minuto da captura → `dim_hora_minuto` |
-| `veiculo_sk` | PK/FK | Veículo → `dim_veiculo` |
+| `id_veiculo` | string | Dimensão degenerada: identificador do veículo |
 | `situacao_sk` | PK/FK | Estado operacional → `dim_situacao_operacional` |
 | `setor_sk` | PK/FK | Setor Censitário IBGE → `dim_setor_censitario` (acessa região via `.regiao_sk`) |
 | `rota_sk` | PK/FK | Rota → `dim_rota` (NULL se viagem sem cadastro GTFS) |
@@ -647,11 +646,13 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `capturado_em` | timestamp | Timestamp exato da captura (America/Sao_Paulo) |
 | `latitude` / `longitude` | float | Posição GPS |
 | `direcao_graus` | int | Direção em graus (0–359) |
-| `perc_percorrido` | int | Semiaditivo (0–100%) |
+| `percentual_percorrido` | int | Semiaditivo (0–100%) |
+| `estagio_percurso` | string | Dimensão degenerada: Início / Meio / Chegando / Finalizou |
 | `atraso_seg` / `atraso_min` | int/float | Aditivo: atraso (negativo = adiantado) |
 | `sequencia` | int | Número de sequência da leitura |
+| `quantidade_capturas` | int | Medida aditiva auxiliar (1 por linha) |
 
-**`fact_partida_programada`** — grão: partida programada (horário × dia × rota)
+**`fato_partida_programada`** — grão: partida programada (horário × dia × rota)
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
@@ -659,26 +660,28 @@ Espelha o padrão de `dim_regiao_cidade` ↔ `dim_setor_censitario`: `fact_posic
 | `hora_sk` | PK/FK | Hora da partida → `dim_hora_minuto` |
 | `rota_sk` | PK/FK | Rota → `dim_rota` (acesso direto sem passar por `dim_programacao`) |
 | `programacao_sk` | PK/FK | Horário programado → `dim_programacao` (serviço, vigência, dias) |
+| `quantidade_partidas` | int | Partidas previstas na combinação dia × hora × rota |
 | `duracao_prevista_min` | int | Duração prevista em minutos |
 
-**`fact_parada_itinerario`** — grão: parada dentro de um itinerário (snapshot diário)
+**`fato_parada_itinerario`** — grão: parada dentro de um itinerário (snapshot diário)
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `dia_sk` | PK/FK | Data do snapshot → `dim_dia_mes_ano` |
 | `rota_sk` | PK/FK | Rota → `dim_rota` |
-| `id_parada` | PK/FK | Parada → `dim_parada` |
+| `parada_sk` | PK/FK | Parada → `dim_parada` |
 | `setor_sk` | PK/FK | Setor censitário mais próximo → `dim_setor_censitario` |
 | `posicao` | int | Dimensão degenerada: posição na sequência |
+| `quantidade_ocorrencias` | int | Ocorrências da parada no itinerário |
 | `tempo_previsto_acumulado_seg` | int | Tempo acumulado desde a primeira parada |
 
-**`fact_clima_horario`** — grão: leitura climática por região a cada 15 minutos
+**`fato_clima_horario`** — grão: leitura climática por região a cada 15 minutos
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `clima_sk` | PK | Chave substituta |
 | `dia_sk` | FK | Dia da medição → `dim_dia_mes_ano` |
-| `bucket_sk` | FK | Janela de 15 min → `dim_bucket_15min` |
+| `intervalo_sk` | FK | Janela de 15 min → `dim_intervalo_15min` |
 | `regiao_sk` | FK | Macrorregião → `dim_regiao_cidade` |
 | `condicao_sk` | FK | Condição WMO → `dim_condicao_clima` |
 | `valido_em_ts` | timestamp | Timestamp da hora medida (com fuso) |

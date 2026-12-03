@@ -43,7 +43,7 @@ def _fonte_clima() -> str:
         "SELECT COUNT(*) AS total FROM information_schema.tables "
         "WHERE table_name = 'vw_clima_hora'"
     )
-    return "vw_clima_hora" if int(df["total"].iloc[0]) > 0 else "fact_clima_horario"
+    return "vw_clima_hora" if int(df["total"].iloc[0]) > 0 else "fato_clima_horario"
 
 
 def _base(filtro: FiltroClima, bairro_filtro: str | None = None) -> tuple[str, list]:
@@ -79,14 +79,14 @@ def _base(filtro: FiltroClima, bairro_filtro: str | None = None) -> tuple[str, l
                 ) AS chuva_mm,
                 CASE WHEN {EXPR_CHUVA}
                      THEN 'Com chuva' ELSE 'Sem chuva' END AS condicao
-            FROM fact_posicao_veiculo f
+            FROM fato_posicao_veiculo f
             JOIN dim_dia_mes_ano d USING (dia_sk)
             JOIN dim_hora_minuto h USING (hora_sk)
             JOIN dim_setor_censitario s ON s.setor_sk = f.setor_sk
             LEFT JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
             JOIN {_fonte_clima()} c
               ON c.dia_sk      = f.dia_sk
-             AND c.bucket_sk   = h.bucket_sk
+             AND c.intervalo_sk = h.intervalo_sk
              AND c.regiao_sk   = s.regiao_sk
             WHERE {' AND '.join(condicoes)}
         )
@@ -98,7 +98,7 @@ def periodo_disponivel() -> tuple[date, date]:
     df = run_query(
         """
         SELECT MIN(d.data_completa) AS inicio, MAX(d.data_completa) AS fim
-        FROM fact_posicao_veiculo f
+        FROM fato_posicao_veiculo f
         JOIN dim_dia_mes_ano d USING (dia_sk)
         """
     )
