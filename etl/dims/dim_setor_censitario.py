@@ -8,10 +8,9 @@ class DimSetorCensitarioProcessor(BaseProcessor):
         CREATE TABLE dim_setor_censitario (
             setor_sk            BIGINT,
             cd_setor            VARCHAR(20),
-            cd_mun              VARCHAR(10),
             nome_municipio      VARCHAR(100),
-            cd_dist             VARCHAR(10),
             nome_distrito       VARCHAR(100),
+            sigla_uf            VARCHAR(2),
             nome_setor          VARCHAR(100),
             situacao_zona       VARCHAR(10),
             tipo_situacao       VARCHAR(30),
@@ -32,10 +31,9 @@ class DimSetorCensitarioProcessor(BaseProcessor):
         SELECT
             s.setor_sk,
             s.cd_setor,
-            s.cd_mun,
             s.nome_municipio,
-            s.cd_dist,
             s.nome_distrito,
+            CASE LEFT(s.cd_mun, 2) WHEN '35' THEN 'SP' END AS sigla_uf,
             s.nome_distrito || ' · ' || RIGHT(s.cd_setor::VARCHAR, 6) AS nome_setor,
             s.situacao AS situacao_zona,
             s.tipo_situacao,
