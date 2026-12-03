@@ -5,6 +5,7 @@ from __future__ import annotations
 import altair as alt
 import pandas as pd
 import streamlit as st
+from components.census_map import CensusMapComponent
 from services.queries.climate import (
     FiltroClima,
     periodo_disponivel,
@@ -14,6 +15,7 @@ from services.queries.climate import (
     por_intensidade,
     regioes_disponiveis,
     resumo_clima,
+    sensibilidade_por_setor,
 )
 from services.ui import pagina
 from utils.format import fmt_num
@@ -62,6 +64,7 @@ setores_df = por_bairro(filtro, minimo).dados.rename(columns={"bairro": "setor"}
 matriz_df = por_bairro_hora(filtro).dados.rename(columns={"bairro": "setor"})
 horas_df = por_hora(filtro).dados
 intensidade_df = por_intensidade(filtro).dados
+sensibilidade_df = sensibilidade_por_setor(filtro, minimo).dados
 
 capturas_com = int(linha["capturas_com_chuva"] or 0)
 atraso_com = linha["atraso_com"]
@@ -225,6 +228,47 @@ def _intensidade(df: pd.DataFrame) -> None:
 
 _linha_hora(horas_df, "Atraso médio por hora · com × sem chuva")
 _sca_setor(setores_df)
+
+# --------------------------------------------------------------------------
+# Mapa de calor geográfico: SCA por setor censitário
+# --------------------------------------------------------------------------
+st.subheader("Setores mais sensíveis ao clima")
+st.caption(
+    "SCA por setor censitário: quanto o atraso médio aumenta nas horas com "
+    "chuva. Quanto mais escuro, maior o impacto."
+)
+
+if sensibilidade_df.empty:
+    st.info("Não há setores com capturas suficientes nos filtros atuais.")
+else:
+    regioes_mapa = list(
+        dict.fromkeys(
+            sensibilidade_df.sort_values("sca_min", ascending=False)["regiao"]
+        )
+    )
+    regiao_mapa = st.selectbox(
+        "Macrorregião do mapa",
+        ["Todas"] + regioes_mapa,
+        key="clima_mapa_regiao",
+    )
+    dados_mapa = (
+        sensibilidade_df
+        if regiao_mapa == "Todas"
+        else sensibilidade_df[sensibilidade_df["regiao"] == regiao_mapa]
+    )
+    CensusMapComponent.render_heatmap(
+        regiao=regiao_mapa,
+        df_valores=dados_mapa[["cd_setor", "sca_min"]],
+        coluna_cd="cd_setor",
+        coluna_valor="sca_min",
+        label_cor="SCA (min)",
+        key=f"clima_mapa_{regiao_mapa}",
+        hover_z="SCA: %{z:+.2f} min",
+        fit_bounds=True,
+    )
+    st.caption(
+        "Setores sem capturas suficientes nas duas condições aparecem claros."
+    )
 
 if not setores_df.empty:
     ordem_mapa = (

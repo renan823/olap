@@ -608,11 +608,11 @@ def setores_geo(regiao: str) -> Consulta:
                s.geometria_wkt
         FROM dim_setor_censitario s
         JOIN dim_regiao_cidade r ON r.regiao_sk = s.regiao_sk
-        WHERE r.nome_regiao = ?
+        WHERE (? = 'Todas' OR r.nome_regiao = ?)
           AND s.geometria_wkt IS NOT NULL
         ORDER BY s.setor_sk
     """
-    return exec_consulta(sql, (regiao,))
+    return exec_consulta(sql, (regiao, regiao))
 
 
 def atraso_por_setor(regiao: str) -> Consulta:

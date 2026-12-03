@@ -49,7 +49,13 @@ def _build_figure(
     colorbar_title: str | None,
     selecionado_cd: str | None = None,
     map_style: str = "open-street-map",
+    hover_z: str | None = None,
+    fit_bounds: bool = False,
 ) -> go.Figure:
+    hover = "<b>%{text}</b>"
+    if hover_z:
+        hover += f"<br>{hover_z}"
+    hover += "<extra></extra>"
     fig = go.Figure(go.Choroplethmap(
         geojson=geojson,
         locations=df["cd_setor"].tolist(),
@@ -62,7 +68,7 @@ def _build_figure(
         marker_opacity=0.65,
         marker_line_width=1,
         marker_line_color="#334155",
-        hovertemplate="<b>%{text}</b><extra></extra>",
+        hovertemplate=hover,
         # cd_setor fica no customdata para recuperar no evento de clique
         customdata=df["cd_setor"].tolist(),
     ))
@@ -90,12 +96,16 @@ def _build_figure(
     center_lat = float(df["latitude_centroide"].mean())
     center_lon = float(df["longitude_centroide"].mean())
 
+    mapa = dict(
+        style=map_style,
+        center=dict(lat=center_lat, lon=center_lon),
+        zoom=12,
+    )
+    if fit_bounds:
+        mapa["fitbounds"] = "locations"
+
     fig.update_layout(
-        map=dict(
-            style=map_style,
-            center=dict(lat=center_lat, lon=center_lon),
-            zoom=12,
-        ),
+        map=mapa,
         height=460,
         margin=dict(l=0, r=0, t=0, b=0),
         legend_visible=False,
@@ -186,6 +196,8 @@ class CensusMapComponent:
         coluna_valor: str,
         label_cor: str,
         key: str = "census_heatmap",
+        hover_z: str | None = None,
+        fit_bounds: bool = False,
     ) -> None:
         """Mapa de calor por setor censitário.
 
@@ -205,7 +217,16 @@ class CensusMapComponent:
         z_values = df[coluna_valor].fillna(0).tolist()
         geojson = _build_geojson(df)
 
-        fig = _build_figure(df, geojson, z_values, "YlOrRd", label_cor, map_style="carto-positron")
+        fig = _build_figure(
+            df,
+            geojson,
+            z_values,
+            "YlOrRd",
+            label_cor,
+            map_style="carto-positron",
+            hover_z=hover_z,
+            fit_bounds=fit_bounds,
+        )
         st.plotly_chart(fig, width="stretch", key=key)
 
     @staticmethod

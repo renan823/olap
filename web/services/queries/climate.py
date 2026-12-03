@@ -68,6 +68,9 @@ def _base(filtro: FiltroClima, bairro_filtro: str | None = None) -> tuple[str, l
         WITH base AS (
             SELECT
                 {bairro} AS bairro,
+                s.cd_setor,
+                COALESCE(s.nome_setor, s.cd_setor) AS nome_setor,
+                r.nome_regiao AS regiao,
                 h.hora,
                 f.atraso_seg,
                 GREATEST(
@@ -144,6 +147,39 @@ def por_bairro(filtro: FiltroClima, minimo: int = 30) -> Consulta:
                 AVG(atraso_seg) FILTER (WHERE condicao = 'Sem chuva') / 60.0 AS atraso_sem
             FROM base
             GROUP BY 1
+        )
+        SELECT
+            *,
+            atraso_com - atraso_sem AS sca_min,
+            100.0 * (atraso_com / NULLIF(atraso_sem, 0) - 1) AS sca_pct
+        FROM agregado
+        WHERE capturas_com >= ? AND capturas_sem >= ?
+          AND atraso_com IS NOT NULL AND atraso_sem IS NOT NULL
+        ORDER BY sca_min DESC
+        """
+    )
+    return exec_consulta(sql, params + [minimo, minimo])
+
+
+def sensibilidade_por_setor(filtro: FiltroClima, minimo: int = 30) -> Consulta:
+    """SCA por setor censitário, para o mapa de calor geográfico."""
+    base, params = _base(filtro)
+    sql = (
+        base
+        + """
+        , agregado AS (
+            SELECT
+                cd_setor,
+                nome_setor,
+                regiao,
+                COUNT(*) AS capturas,
+                COUNT(*) FILTER (WHERE condicao = 'Com chuva') AS capturas_com,
+                COUNT(*) FILTER (WHERE condicao = 'Sem chuva') AS capturas_sem,
+                AVG(atraso_seg) FILTER (WHERE condicao = 'Com chuva') / 60.0 AS atraso_com,
+                AVG(atraso_seg) FILTER (WHERE condicao = 'Sem chuva') / 60.0 AS atraso_sem
+            FROM base
+            WHERE cd_setor IS NOT NULL
+            GROUP BY 1, 2, 3
         )
         SELECT
             *,
