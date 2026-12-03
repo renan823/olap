@@ -1,11 +1,9 @@
-"""Oferta de Serviço vs. Pontualidade (C5) — TVO por linha, data e hora."""
-
 import streamlit as st
 from components.operation import render_aderencia_programacao
 from services.queries.cube import Subcubo, coluna_rota, opcoes, periodo_disponivel
 from services.ui import pagina
 
-pagina("Oferta vs. Pontualidade (C5)")
+pagina("Oferta vs. Pontualidade")
 
 st.markdown(
     """

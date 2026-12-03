@@ -1,7 +1,9 @@
 import pandas as pd
 import streamlit as st
 from components.delay_attrs import DelayByAttributes
+from components.delay_dice import DelayDiceComponent
 from components.delay_global import DelayGlobalComponent
+from components.delay_pivot import DelayPivotComponent
 from components.delay_region import DelayByRegionComponent
 from services.queries.cube import kpis
 from services.ui import pagina
@@ -29,16 +31,23 @@ chegando à parada no horário previsto:
 cubo = kpis().dados.iloc[0]
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("ICO", "—" if pd.isna(cubo["ico"]) else f"{float(cubo['ico']):.1f}%")
-m2.metric("TRPP", "—" if pd.isna(cubo["trpp"]) else f"{float(cubo['trpp']):.1f}%")
+m1.metric("ICO", "—" if pd.isna(cubo["ico"]) else f"{float(cubo['ico']):.1f}%", border=True)
+m2.metric("TRPP", "—" if pd.isna(cubo["trpp"]) else f"{float(cubo['trpp']):.1f}%",border=True)
 m3.metric(
     "Atraso médio",
     "—" if pd.isna(cubo["atraso_medio"]) else f"{float(cubo['atraso_medio']):.2f} min",
+    border=True
 )
-m4.metric("Capturas", fmt_num(cubo["capturas"]))
+m4.metric("Capturas", fmt_num(cubo["capturas"]), border=True)
 
-tab1, tab2, tab3 = st.tabs(
-    ["Pontualidade geral", "Pontualidade por região", "Pontualidade por dimensão"]
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
+    [
+        "Pontualidade geral",
+        "Pontualidade por região",
+        "Pontualidade por dimensão",
+        "Pontualidade - Dice",
+        "Pontualidade - Pivot",
+    ]
 )
 
 with tab1:
@@ -49,3 +58,9 @@ with tab2:
 
 with tab3:
     DelayByAttributes.render()
+
+with tab4:
+    DelayDiceComponent.render()
+
+with tab5:
+    DelayPivotComponent.render()

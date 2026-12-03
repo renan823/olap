@@ -1,11 +1,9 @@
-"""Oferta de Serviço — Drill-down (C1): partidas programadas em dia útil por período e hora."""
-
 import altair as alt
 import streamlit as st
 from services.queries.operation import partidas_por_nivel
 from services.ui import pagina, trilha
 
-pagina("Oferta — Drill-down (C1)")
+pagina("Oferta")
 
 st.markdown(
     """

@@ -1,11 +1,9 @@
-"""Cobertura de Frota — Roll-up / Drill-down (C2): IAT por município, região e distrito."""
-
 import altair as alt
 import streamlit as st
 from services.queries.coverage import IAT_NIVEIS, iat_rollup
 from services.ui import pagina, trilha
 
-pagina("Cobertura — IAT (C2)")
+pagina("Cobertura — IAT")
 
 st.markdown(
     """
@@ -94,6 +92,3 @@ st.dataframe(
     use_container_width=True,
     hide_index=True,
 )
-
-with st.expander("SQL desta vista"):
-    st.code(consulta.sql, language="sql")
