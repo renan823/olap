@@ -15,6 +15,14 @@ from typing import NamedTuple
 import pandas as pd
 
 from services.duckdb import run_query
+from services.queries.metrics import (
+    EXPR_ATRASO_MEDIO_MIN,
+    EXPR_CAPTURAS,
+    EXPR_ICO,
+    EXPR_PCT_ATRASO_SEVERO,
+    EXPR_PCT_NO_HORARIO,
+    EXPR_TRPP,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 WAREHOUSE = REPO / "datawarehouse" / "warehouse.duckdb"
@@ -61,21 +69,11 @@ PIVOT_DIMENSOES: dict[str, tuple[str, str]] = {
 }
 
 MEDIDAS: dict[str, str] = {
-    "Atraso médio (min)": "AVG(f.atraso_seg) / 60.0",
-    "Capturas": "COUNT(*)",
-    "% no horário": "100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END)",
-    "ICO (%)": (
-        "100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)"
-        " FILTER (WHERE f.atraso_seg IS NOT NULL)"
-    ),
-    "TRPP (%)": (
-        "100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)"
-        " FILTER (WHERE f.atraso_seg IS NOT NULL)"
-    ),
-    "% Atraso severo": (
-        "100.0 * AVG(CASE WHEN fl.categoria_atraso = 'Atraso severo' THEN 1.0 ELSE 0.0 END)"
-        " FILTER (WHERE f.atraso_seg IS NOT NULL)"
-    ),
+    "Atraso médio (min)": EXPR_ATRASO_MEDIO_MIN,
+    "Capturas": EXPR_CAPTURAS,
+    "ICO (%)": EXPR_ICO,
+    "TRPP (%)": EXPR_TRPP,
+    "% Atraso severo": EXPR_PCT_ATRASO_SEVERO,
 }
 
 CORES_REGIAO = ["#e63946", "#457b9d", "#2a9d8f", "#f4a261", "#8d5fd3"]
@@ -236,14 +234,11 @@ def kpis(sub: Subcubo | None = None) -> Consulta:
         SELECT COUNT(*) AS capturas,
                COUNT(DISTINCT f.id_veiculo) AS veiculos,
                COUNT(DISTINCT f.id_viagem) AS itinerarios,
-               AVG(f.atraso_seg) / 60.0 AS atraso_medio,
-               100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) AS pct_horario,
-               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
-               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp,
-               100.0 * AVG(CASE WHEN fl.categoria_atraso = 'Atraso severo' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS pct_atraso_severo
+               {EXPR_ATRASO_MEDIO_MIN} AS atraso_medio,
+               {EXPR_PCT_NO_HORARIO} AS pct_horario,
+               {EXPR_ICO} AS ico,
+               {EXPR_TRPP} AS trpp,
+               {EXPR_PCT_ATRASO_SEVERO} AS pct_atraso_severo
         {fonte}
         WHERE {where}
     """
@@ -354,13 +349,11 @@ def rollup_geo(nivel: str) -> Consulta:
     sql = f"""
         SELECT {expr} AS membro,
                {ordem} AS ordem,
-               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+               {EXPR_ATRASO_MEDIO_MIN} AS atraso_medio_min,
                COUNT(*) AS capturas,
                COUNT(DISTINCT f.setor_sk) AS setores,
-               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
-               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp
+               {EXPR_ICO} AS ico,
+               {EXPR_TRPP} AS trpp
         {fonte}
         GROUP BY 1
         {cauda}
@@ -388,12 +381,10 @@ def rollup_relogio(nivel: str) -> Consulta:
     sql = f"""
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
-               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+               {EXPR_ATRASO_MEDIO_MIN} AS atraso_medio_min,
                COUNT(*) AS capturas,
-               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
-               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp
+               {EXPR_ICO} AS ico,
+               {EXPR_TRPP} AS trpp
         {fonte}
         GROUP BY {grupo}
         ORDER BY ordem
@@ -418,12 +409,10 @@ def rollup_calendario(nivel: str) -> Consulta:
     sql = f"""
         SELECT {expr} AS membro,
                MIN({ordem}) AS ordem,
-               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
+               {EXPR_ATRASO_MEDIO_MIN} AS atraso_medio_min,
                COUNT(*) AS capturas,
-               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
-               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp
+               {EXPR_ICO} AS ico,
+               {EXPR_TRPP} AS trpp
         {fonte}
         GROUP BY {grupo}
         ORDER BY ordem
@@ -601,8 +590,8 @@ def kpis_home() -> dict:
         SELECT COUNT(*) AS capturas,
                COUNT(DISTINCT f.id_veiculo) AS veiculos,
                COUNT(DISTINCT f.id_viagem) AS viagens,
-               AVG(f.atraso_seg) / 60.0 AS atraso_medio,
-               100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END) AS pct_horario,
+               {EXPR_ATRASO_MEDIO_MIN} AS atraso_medio,
+               {EXPR_PCT_NO_HORARIO} AS pct_horario,
                MIN(d.data_completa) AS inicio,
                MAX(d.data_completa) AS fim,
                COUNT(DISTINCT d.data_completa) AS dias
@@ -733,13 +722,10 @@ def kpis_por_linha(sub: Subcubo, min_capturas: int = 30) -> Consulta | None:
     sql = f"""
         SELECT {rota_col} AS linha,
                COUNT(*) AS capturas,
-               AVG(f.atraso_seg) / 60.0 AS atraso_medio_min,
-               100.0 * AVG(CASE WHEN fl.conformidade_contrato = 'Em conformidade' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS ico,
-               100.0 * AVG(CASE WHEN f.atraso_seg < -60 THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS trpp,
-               100.0 * AVG(CASE WHEN fl.categoria_atraso = 'Atraso severo' THEN 1.0 ELSE 0.0 END)
-                   FILTER (WHERE f.atraso_seg IS NOT NULL) AS pct_atraso_severo
+               {EXPR_ATRASO_MEDIO_MIN} AS atraso_medio_min,
+               {EXPR_ICO} AS ico,
+               {EXPR_TRPP} AS trpp,
+               {EXPR_PCT_ATRASO_SEVERO} AS pct_atraso_severo
         {fonte}
         WHERE {where}
           AND {rota_col} IS NOT NULL

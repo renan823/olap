@@ -2,7 +2,7 @@ from ..utils import BaseProcessor
 
 _CONFORMIDADE = {
     "No horário":      "Em conformidade",
-    "Atraso leve":     "Em conformidade",
+    "Atraso leve":     "Alerta",
     "Adiantado":       "Alerta",
     "Atraso moderado": "Fora de conformidade",
     "Atraso severo":   "Fora de conformidade",

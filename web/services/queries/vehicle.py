@@ -33,12 +33,7 @@ class QueryVehiclePositionsByRoute:
                 f.atraso_seg,
                 f.atraso_min,
                 f.sequencia,
-                CASE
-                    WHEN f.atraso_seg <= 60  THEN 'No horário'
-                    WHEN f.atraso_seg <= 180 THEN 'Atraso leve'
-                    WHEN f.atraso_seg <= 300 THEN 'Atraso moderado'
-                    ELSE 'Atraso severo'
-                END AS categoria_atraso,
+                fl.categoria_atraso,
                 ROW_NUMBER() OVER (
                     PARTITION BY f.id_viagem, f.id_veiculo, f.horario_inicio, f.hora_sk
                     ORDER BY f.capturado_em DESC, f.sequencia DESC
@@ -46,6 +41,8 @@ class QueryVehiclePositionsByRoute:
             FROM fato_posicao_veiculo f
             JOIN dim_dia_mes_ano dd
               ON dd.dia_sk = f.dia_sk
+            JOIN dim_situacao_operacional fl
+              ON fl.situacao_sk = f.situacao_sk
             WHERE dd.data_completa = ?
               AND f.id_viagem IN ({placeholders})
               AND f.latitude IS NOT NULL

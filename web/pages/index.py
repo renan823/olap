@@ -18,7 +18,7 @@ c4.metric("Paradas no sistema", fmt_num(kpis["paradas"]), border = True)
 
 c5, c6, c7, c8 = st.columns(4)
 c5.metric("Atraso médio", fmt_num(kpis["atraso_medio"], "{:.2f} min"), border = True)
-c6.metric("No horário", fmt_num(kpis["pct_horario"], "{:.1f}%"), border = True)
+c6.metric("No horário (ICO)", fmt_num(kpis["pct_horario"], "{:.1f}%"), border = True)
 c7.metric("Viagens rastreadas", fmt_num(kpis["viagens"]), border = True)
 _periodo = f"{kpis['inicio'].strftime('%d/%m/%y')} – {kpis['fim'].strftime('%d/%m/%y')}"
 c8.metric("Período coberto", _periodo, border = True)

@@ -240,6 +240,24 @@ dia, intervalo de 15 min e região.
 | Pivot | pivot | mesma medida com linhas e colunas intercambiáveis (C4) |
 | Clima | drill-across | atraso com × sem chuva por setor, hora e intensidade (C6) |
 
+#### KPIs de pontualidade
+
+As definições SQL ficam em um único módulo, `web/services/queries/metrics.py`,
+e são reutilizadas por todas as páginas. A classificação por captura continua
+no ETL (`categoria_atraso`); as consultas apenas agregam os contadores.
+
+| KPI | Regra | Denominador |
+|---|---|---|
+| ICO | `-60 s ≤ atraso ≤ 60 s` (`categoria_atraso = 'No horário'`) | capturas com atraso informado |
+| TRPP | `atraso < -60 s` (`categoria_atraso = 'Adiantado'`) | capturas com atraso informado |
+| % no horário | mesmo conceito do ICO | capturas com atraso informado |
+| % Atraso severo | `categoria_atraso = 'Atraso severo'` (`atraso > 300 s`) | capturas com atraso informado |
+
+Percentuais não são materializados no fato: eles não são aditivos e quebrariam
+roll-ups. Se o volume crescer, a evolução natural é uma tabela agregada com
+**contadores** (capturas, capturas ICO, capturas TRPP etc.), não com a média ou
+o percentual já calculado.
+
 ```bash
 make web
 # equivalente a: uv run streamlit run web/main.py

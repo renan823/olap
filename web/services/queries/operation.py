@@ -5,6 +5,7 @@ from services.queries.cube import (
     exec_consulta,
     from_tables,
 )
+from services.queries.metrics import EXPR_PCT_NO_HORARIO
 
 
 def partidas_por_nivel(nivel: str) -> Consulta:
@@ -136,7 +137,7 @@ def ranking_criticidade_linhas(sub: Subcubo, min_capturas: int = 50) -> Consulta
                COUNT(DISTINCT f.id_viagem) AS viagens,
                ROUND(AVG(f.atraso_seg) / 60.0, 2) AS atraso_medio_min,
                ROUND(STDDEV(f.atraso_seg) / 60.0, 2) AS desvio_padrao_min,
-               ROUND(100.0 * AVG(CASE WHEN f.atraso_seg <= 60 THEN 1 ELSE 0 END), 1) AS pct_no_horario
+               ROUND({EXPR_PCT_NO_HORARIO}, 1) AS pct_no_horario
         {fonte}
         WHERE {where}
         GROUP BY 1, 2, 3
