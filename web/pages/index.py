@@ -60,25 +60,25 @@ _CONSULTAS = [
         "id": "C1",
         "operacao": "Drill-down · Oferta",
         "pergunta": "Quantas partidas cada linha oferece em cada período do dia? Como se distribuem por hora e por janela de 15 minutos?",
-        "pagina": None,
+        "pagina": "pages/offerings.py",
     },
     {
         "id": "C2",
         "operacao": "Drill-down · Cobertura",
         "pergunta": "Quantas paradas e linhas distintas atendem a cidade? Como se distribuem por setor censitário? Quais paradas concentram mais linhas?",
-        "pagina": None,
+        "pagina": "pages/coverage.py",
     },
     {
         "id": "C3",
         "operacao": "Slice + Dice · Pontualidade",
         "pergunta": "Nos dias úteis em horários de pico, qual é o atraso médio e a proporção de leituras com atraso severo em um conjunto de linhas e setores censitários?",
-        "pagina": "pages/slice.py",
+        "pagina": "pages/delay.py",
     },
     {
         "id": "C4",
         "operacao": "Pivot · Pontualidade",
         "pergunta": "Como o atraso médio e o percentual no horário se distribuem ao longo da semana e do dia?",
-        "pagina": "pages/pivot.py",
+        "pagina": "pages/delay.py",
     },
     {
         "id": "C5",
@@ -90,7 +90,7 @@ _CONSULTAS = [
         "id": "C6",
         "operacao": "Drill-across · Pontualidade e Clima",
         "pergunta": "Condições meteorológicas adversas como chuva intensa estão associadas a maiores atrasos operacionais?",
-        "pagina": None,
+        "pagina": "pages/climate.py",
     },
 ]
 

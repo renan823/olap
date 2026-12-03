@@ -8,8 +8,8 @@ from services.queries.cube import (
 from services.queries.metrics import EXPR_PCT_NO_HORARIO
 
 
-def partidas_por_nivel(nivel: str) -> Consulta:
-    """C1: Drill-down de partidas programadas em dia útil — Período do dia → Hora."""
+def partidas_por_nivel(nivel: str, tipo_dia: str | None = "Dia útil") -> Consulta:
+    """C1: Drill-down de partidas programadas — Período do dia → Hora."""
     if nivel == "Período do dia":
         grupo = "h.periodo_dia"
         ordem = (
@@ -21,12 +21,17 @@ def partidas_por_nivel(nivel: str) -> Consulta:
         grupo = "h.hora"
         ordem = "h.hora"
         membro = "lpad(CAST(h.hora AS VARCHAR), 2, '0') || 'h'"
+    elif nivel == "Intervalo de 15 min":
+        grupo = "h.intervalo_15min_id, h.intervalo_15min_rotulo"
+        ordem = "h.intervalo_15min_id"
+        membro = "h.intervalo_15min_rotulo"
     else:
         raise ValueError(nivel)
+    where = f"WHERE d.tipo_dia = '{tipo_dia}'" if tipo_dia else ""
     sql = f"""
         SELECT {membro} AS membro,
                MIN({ordem}) AS ordem,
-               COUNT(DISTINCT d.data_completa) AS dias_uteis,
+               COUNT(DISTINCT d.data_completa) AS dias,
                SUM(fp.quantidade_partidas) AS partidas_total,
                ROUND(
                    SUM(fp.quantidade_partidas) * 1.0
@@ -36,7 +41,7 @@ def partidas_por_nivel(nivel: str) -> Consulta:
         FROM fato_partida_programada fp
         JOIN dim_dia_mes_ano d USING (dia_sk)
         JOIN dim_hora_minuto h USING (hora_sk)
-        WHERE d.tipo_dia = 'Dia útil'
+        {where}
         GROUP BY {grupo}
         ORDER BY ordem
     """
