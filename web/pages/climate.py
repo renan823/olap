@@ -9,8 +9,6 @@ from components.census_map import CensusMapComponent
 from services.queries.climate import (
     FiltroClima,
     periodo_disponivel,
-    por_bairro,
-    por_bairro_hora,
     por_hora,
     por_intensidade,
     regioes_disponiveis,
@@ -21,6 +19,22 @@ from services.ui import pagina
 from utils.format import fmt_num
 
 pagina("Clima")
+
+st.markdown(
+    """
+### SCA - Sensibilidade Climática do Atraso
+
+A **Sensibilidade Climática do Atraso** mede o quanto os ônibus chegam mais tarde
+quando está chovendo. É calculada como a diferença entre o atraso médio registrado em
+janelas de 15 minutos **com chuva** e **sem chuva**:
+
+> **SCA = atraso médio com chuva − atraso médio sem chuva**
+
+Um SCA positivo indica que a chuva está associada a mais atraso; negativo, a menos.
+O indicador não estabelece causalidade — reflete uma associação estatística observada
+nos dados coletados.
+"""
+)
 
 NIVEL = "Setor censitário"
 CORES = {"Sem chuva": "#457b9d", "Com chuva": "#e76f51"}
@@ -34,12 +48,8 @@ periodo = st.date_input(
     min_value=cobertura[0],
     max_value=cobertura[1],
 )
-c1, c2 = st.columns(2)
-regioes_sel = c1.multiselect(
+regioes_sel = st.multiselect(
     "Macrorregião", regioes_disponiveis(), placeholder="Todas"
-)
-minimo = c2.slider(
-    "Mín. capturas por condição", min_value=0, max_value=300, value=30, step=10
 )
 
 if not isinstance(periodo, tuple) or len(periodo) != 2:
@@ -60,11 +70,9 @@ if capturas == 0:
     st.warning("Não há capturas com clima correspondente nos filtros selecionados.")
     st.stop()
 
-setores_df = por_bairro(filtro, minimo).dados.rename(columns={"bairro": "setor"})
-matriz_df = por_bairro_hora(filtro).dados.rename(columns={"bairro": "setor"})
 horas_df = por_hora(filtro).dados
 intensidade_df = por_intensidade(filtro).dados
-sensibilidade_df = sensibilidade_por_setor(filtro, minimo).dados
+sensibilidade_df = sensibilidade_por_setor(filtro).dados
 
 capturas_com = int(linha["capturas_com_chuva"] or 0)
 atraso_com = linha["atraso_com"]
@@ -142,64 +150,7 @@ def _linha_hora(df: pd.DataFrame, titulo: str) -> None:
     st.altair_chart(chart, width="stretch")
 
 
-def _sca_setor(df: pd.DataFrame) -> None:
-    if df.empty:
-        return
-    top = df.head(20)
-    ordem = top.sort_values("sca_min")["setor"].tolist()
-    barras = (
-        alt.Chart(top, title="SCA por setor censitário (min)")
-        .mark_bar()
-        .encode(
-            y=alt.Y("setor:N", sort=ordem, title=None),
-            x=alt.X("sca_min:Q", title="SCA (min)"),
-            color=alt.condition(
-                alt.datum.sca_min >= 0,
-                alt.value(CORES["Com chuva"]),
-                alt.value(COR_NEGATIVA),
-            ),
-            tooltip=[
-                alt.Tooltip("setor:N", title="Setor censitário"),
-                alt.Tooltip("atraso_sem:Q", format=".2f", title="Sem chuva (min)"),
-                alt.Tooltip("atraso_com:Q", format=".2f", title="Com chuva (min)"),
-                alt.Tooltip("sca_min:Q", format="+.2f", title="SCA (min)"),
-                alt.Tooltip("capturas:Q", format=",", title="Capturas"),
-            ],
-        )
-        .properties(height=max(320, 28 * len(top)))
-    )
-    regua = (
-        alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color="#6c757d").encode(x="x:Q")
-    )
-    st.altair_chart(barras + regua, width="stretch")
 
-
-def _heatmap(df: pd.DataFrame, ordem: list[str]) -> None:
-    if df.empty:
-        return
-    chart = (
-        alt.Chart(df, title="SCA por setor censitário e hora (min)")
-        .mark_rect()
-        .encode(
-            x=alt.X("hora:O", title="Hora", axis=alt.Axis(labelAngle=0)),
-            y=alt.Y("setor:N", sort=ordem, title=None),
-            color=alt.Color(
-                "sca_min:Q",
-                scale=alt.Scale(scheme="redblue", reverse=True, domainMid=0),
-                title="SCA (min)",
-            ),
-            tooltip=[
-                alt.Tooltip("setor:N", title="Setor censitário"),
-                alt.Tooltip("hora:O", title="Hora"),
-                alt.Tooltip("atraso_sem:Q", format=".2f", title="Sem chuva (min)"),
-                alt.Tooltip("atraso_com:Q", format=".2f", title="Com chuva (min)"),
-                alt.Tooltip("sca_min:Q", format="+.2f", title="SCA (min)"),
-                alt.Tooltip("capturas:Q", format=",", title="Capturas"),
-            ],
-        )
-        .properties(height=max(300, 26 * len(ordem)))
-    )
-    st.altair_chart(chart, width="stretch")
 
 
 def _intensidade(df: pd.DataFrame) -> None:
@@ -227,7 +178,6 @@ def _intensidade(df: pd.DataFrame) -> None:
 
 
 _linha_hora(horas_df, "Atraso médio por hora · com × sem chuva")
-_sca_setor(setores_df)
 
 # --------------------------------------------------------------------------
 # Mapa de calor geográfico: SCA por setor censitário
@@ -270,39 +220,5 @@ else:
         "Setores sem capturas suficientes nas duas condições aparecem claros."
     )
 
-if not setores_df.empty:
-    ordem_mapa = (
-        setores_df.sort_values("capturas", ascending=False)["setor"].head(20).tolist()
-    )
-    _heatmap(matriz_df[matriz_df["setor"].isin(ordem_mapa)], ordem_mapa)
-
 _intensidade(intensidade_df)
 
-# --------------------------------------------------------------------------
-# Tabela
-# --------------------------------------------------------------------------
-if not setores_df.empty:
-    tabela = setores_df[
-        ["setor", "atraso_sem", "atraso_com", "sca_min", "sca_pct", "capturas"]
-    ].rename(
-        columns={
-            "setor": "Setor censitário",
-            "atraso_sem": "Sem chuva (min)",
-            "atraso_com": "Com chuva (min)",
-            "sca_min": "SCA (min)",
-            "sca_pct": "SCA (%)",
-            "capturas": "Capturas",
-        }
-    )
-    st.dataframe(
-        tabela,
-        width="stretch",
-        hide_index=True,
-        column_config={
-            "Sem chuva (min)": st.column_config.NumberColumn(format="%.2f"),
-            "Com chuva (min)": st.column_config.NumberColumn(format="%.2f"),
-            "SCA (min)": st.column_config.NumberColumn(format="%+.2f"),
-            "SCA (%)": st.column_config.NumberColumn(format="%+.1f"),
-            "Capturas": st.column_config.NumberColumn(format="%d"),
-        },
-    )
