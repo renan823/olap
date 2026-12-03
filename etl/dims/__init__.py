@@ -1,4 +1,4 @@
-from .dim_bucket_15min import DimBucket15minProcessor
+from .dim_intervalo_15min import DimBucket15minProcessor
 from .dim_dia_mes_ano import DimDiaMesAnoProcessor
 from .dim_hora_minuto import DimHoraMinutoProcessor
 from .dim_regiao_cidade import DimRegiaoCidadeProcessor
