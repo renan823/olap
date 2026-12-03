@@ -6,7 +6,7 @@ class DimSetorCensitarioProcessor(BaseProcessor):
     def query_vazio(self) -> str:
         return """
         CREATE TABLE dim_setor_censitario (
-            setor_sk            BIGINT PRIMARY KEY,
+            setor_sk            BIGINT,
             cd_setor            VARCHAR(20),
             cd_mun              VARCHAR(10),
             nome_municipio      VARCHAR(100),

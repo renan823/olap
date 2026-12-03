@@ -16,11 +16,11 @@ class DimRegiaoCidadeProcessor(BaseProcessor):
     def query(self) -> str:
         return """
         CREATE TABLE dim_regiao_cidade (
-            regiao_sk   BIGINT PRIMARY KEY,
-            nome_regiao VARCHAR(20)  NOT NULL,
-            descricao_regiao   VARCHAR(100) NOT NULL,
-            latitude    DOUBLE PRECISION NOT NULL,
-            longitude   DOUBLE PRECISION NOT NULL
+            regiao_sk        BIGINT,
+            nome_regiao      VARCHAR(20)       NOT NULL,
+            descricao_regiao VARCHAR(100)      NOT NULL,
+            latitude         DOUBLE PRECISION  NOT NULL,
+            longitude        DOUBLE PRECISION  NOT NULL
         )
         """
 

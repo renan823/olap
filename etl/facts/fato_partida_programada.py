@@ -5,7 +5,7 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
     @property
     def query(self) -> str:
         return """
-        CREATE TABLE fact_partida_programada AS
+        CREATE TABLE fato_partida_programada AS
         WITH horarios_datas AS (
             SELECT
                 h.programacao_sk,
@@ -47,13 +47,15 @@ class FactPartidaProgramadaProcessor(BaseProcessor):
         JOIN dim_hora_minuto dt
             ON dt.hora   = hd.hora_dep
            AND dt.minuto = hd.minuto_dep
-        LEFT JOIN dim_rota r
-            ON r.id_rota = hd.id_rota
+        LEFT JOIN (
+            SELECT DISTINCT ON (id_rota) rota_sk, id_rota
+            FROM dim_rota ORDER BY id_rota, rota_sk
+        ) r ON r.id_rota = hd.id_rota
         """
 
     def execute(self) -> None:
         if not self._tabela_existe("dim_programacao"):
-            print("  fact_partida_programada: dim_programacao ausente, pulando")
+            print("  fato_partida_programada: dim_programacao ausente, pulando")
             return
         self._con.execute(self.query)
-        self._registrar("fact_partida_programada")
+        self._registrar("fato_partida_programada")

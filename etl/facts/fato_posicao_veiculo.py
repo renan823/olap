@@ -5,7 +5,7 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
     @property
     def query(self) -> str:
         return """
-        CREATE TABLE fact_posicao_veiculo AS
+        CREATE TABLE fato_posicao_veiculo AS
         WITH enriquecido AS (
             SELECT
                 *,
@@ -72,4 +72,4 @@ class FactPosicaoVeiculoProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(self.query)
-        self._registrar("fact_posicao_veiculo")
+        self._registrar("fato_posicao_veiculo")

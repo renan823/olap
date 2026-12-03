@@ -4,10 +4,10 @@ DW OLAP — Mobilidade Urbana em São Carlos SP
 ETL: dados locais (JSONL + Parquet) + sources/ibge_sectors/ (IBGE) → DuckDB
 
 Constelação de Fatos:
-  1. fact_posicao_veiculo    → dim_dia_mes_ano, dim_hora_minuto, dim_rota, dim_setor_censitario (→ dim_regiao_cidade via snowflake), dim_situacao_operacional (id_veiculo: dimensão degenerada)
-  2. fact_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_programacao
-  3. fact_parada_itinerario  → dim_dia_mes_ano, dim_rota, dim_parada, dim_setor_censitario
-  4. fact_clima_horario      → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
+  1. fato_posicao_veiculo    → dim_dia_mes_ano, dim_hora_minuto, dim_rota, dim_setor_censitario (→ dim_regiao_cidade via snowflake), dim_situacao_operacional (id_veiculo: dimensão degenerada)
+  2. fato_partida_programada → dim_dia_mes_ano, dim_hora_minuto, dim_programacao
+  3. fato_parada_itinerario  → dim_dia_mes_ano, dim_rota, dim_parada, dim_setor_censitario
+  4. fato_clima_horario      → dim_dia_mes_ano, dim_hora_minuto, dim_regiao_cidade, dim_condicao_clima
 
 Hierarquia Geográfica e Climática:
   Posição GPS (lat, lon) → Setor Censitário IBGE (nome_setor) → Região Climática (5 Macrorregiões)
@@ -100,9 +100,9 @@ def construir() -> None:
     print("\n=== Views ===")
     con.execute("""
         CREATE OR REPLACE VIEW vw_clima_hora AS
-        SELECT * FROM fact_clima_horario
+        SELECT * FROM fato_clima_horario
         QUALIFY ROW_NUMBER() OVER (
-            PARTITION BY dia_sk, bucket_sk, regiao_sk
+            PARTITION BY dia_sk, intervalo_sk, regiao_sk
             ORDER BY coletado_em DESC
         ) = 1
     """)

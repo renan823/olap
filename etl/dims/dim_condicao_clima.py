@@ -46,11 +46,11 @@ class DimCondicaoClimaProcessor(BaseProcessor):
     def query(self) -> str:
         return """
         CREATE TABLE dim_condicao_clima (
-            condicao_sk       BIGINT  PRIMARY KEY,
-            codigo_wmo        INTEGER NOT NULL UNIQUE,
-            descricao_clima   TEXT    NOT NULL,
-            grupo_climatico   TEXT    NOT NULL,
-            severidade_climatica TEXT NOT NULL
+            condicao_sk          BIGINT,
+            codigo_wmo           INTEGER NOT NULL,
+            descricao_clima      TEXT    NOT NULL,
+            grupo_climatico      TEXT    NOT NULL,
+            severidade_climatica TEXT    NOT NULL
         )
         """
 

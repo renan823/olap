@@ -5,7 +5,7 @@ class FactParadaItinerarioProcessor(BaseProcessor):
     @property
     def query(self) -> str:
         return """
-        CREATE TABLE fact_parada_itinerario AS
+        CREATE TABLE fato_parada_itinerario AS
         WITH acumulado AS (
             SELECT
                 pr.id_rota,
@@ -47,7 +47,7 @@ class FactParadaItinerarioProcessor(BaseProcessor):
 
     def execute(self) -> None:
         if not self._tabela_existe("dim_parada_rota"):
-            print("  fact_parada_itinerario: dim_parada_rota ausente, pulando")
+            print("  fato_parada_itinerario: dim_parada_rota ausente, pulando")
             return
         self._con.execute(self.query)
-        self._registrar("fact_parada_itinerario")
+        self._registrar("fato_parada_itinerario")
