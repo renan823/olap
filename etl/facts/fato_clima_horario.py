@@ -33,5 +33,4 @@ class FactClimaHorarioProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(self.query)
-        self._con.execute("CREATE INDEX idx_fato_clima_regiao_ts ON fato_clima_horario (regiao_sk, valido_em_ts)")
         self._registrar("fato_clima_horario")

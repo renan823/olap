@@ -41,6 +41,4 @@ class DimBucket15minProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(self.query)
-        self._con.execute("CREATE UNIQUE INDEX idx_intervalo_id ON dim_intervalo_15min (intervalo_15min_id)")
-        self._con.execute("CREATE UNIQUE INDEX idx_intervalo_hm ON dim_intervalo_15min (hora_inicio, minuto_inicio)")
         self._registrar("dim_intervalo_15min")
