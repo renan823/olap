@@ -1,9 +1,7 @@
 import streamlit as st
-from components.operation import (
-    render_aderencia_programacao,
-    render_conformidade_contratual,
-    render_ranking_criticidade,
-)
+from components.operation_aderence import OperationAderenceComponent
+from components.operation_conformity import OperationConformityComponent
+from components.operation_ranking import OperationRankingComponent
 from services.queries.cube import Subcubo, coluna_rota, opcoes, periodo_disponivel
 from services.ui import pagina
 
@@ -47,10 +45,10 @@ tab_aderencia, tab_ranking, tab_conformidade = st.tabs(
 )
 
 with tab_aderencia:
-    render_aderencia_programacao(sub)
+    OperationAderenceComponent.render(sub)
 
 with tab_ranking:
-    render_ranking_criticidade(sub)
+    OperationRankingComponent.render(sub)
 
 with tab_conformidade:
-    render_conformidade_contratual(sub)
+    OperationConformityComponent.render(sub)

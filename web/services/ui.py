@@ -1,7 +1,7 @@
 import altair as alt
 import pandas as pd
 import streamlit as st
-from services.queries.cube import CORES_REGIAO, ORDEM_REGIAO, Consulta
+from services.queries.cube import Consulta
 
 alt.data_transformers.disable_max_rows()
 

@@ -1,5 +1,5 @@
 import streamlit as st
-from components.operation import render_aderencia_programacao
+from components.operation_aderence import OperationAderenceComponent
 from services.queries.cube import Subcubo, coluna_rota, opcoes, periodo_disponivel
 from services.ui import pagina
 
@@ -48,4 +48,4 @@ sub = Subcubo(
     rotas=tuple(rotas_sel),
 )
 
-render_aderencia_programacao(sub)
+OperationAderenceComponent.render(sub)

@@ -47,9 +47,10 @@ with col_a:
                     domain=["qtd_paradas", "qtd_linhas"],
                     range=["#457b9d", "#2a9d8f"],
                 ),
-                legend=alt.Legend(title=None, labelExpr=(
-                    "datum.label === 'qtd_paradas' ? 'Paradas' : 'Linhas'"
-                )),
+                legend=alt.Legend(
+                    title=None,
+                    labelExpr=("datum.label === 'qtd_paradas' ? 'Paradas' : 'Linhas'"),
+                ),
             ),
             tooltip=[
                 alt.Tooltip("membro:N", title=nivel),
@@ -83,12 +84,14 @@ with col_b:
     st.altair_chart(chart_partidas, width="stretch")
 
 st.dataframe(
-    df.rename(columns={
-        "membro": nivel,
-        "qtd_paradas": "Paradas",
-        "qtd_linhas": "Linhas",
-        "qtd_partidas": "Partidas (dia útil)",
-    }).drop(columns=["ordem"], errors="ignore"),
+    df.rename(
+        columns={
+            "membro": nivel,
+            "qtd_paradas": "Paradas",
+            "qtd_linhas": "Linhas",
+            "qtd_partidas": "Partidas (dia útil)",
+        }
+    ).drop(columns=["ordem"], errors="ignore"),
     use_container_width=True,
     hide_index=True,
 )

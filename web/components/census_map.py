@@ -7,17 +7,16 @@ Dois modos:
 
 from __future__ import annotations
 
-import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
+import streamlit as st
+from services.queries.cube import atraso_por_setor, setores_geo
 from shapely.wkt import loads as wkt_loads
-
-from services.queries.cube import setores_geo, atraso_por_setor
-
 
 # ---------------------------------------------------------------------------
 # Helpers internos
 # ---------------------------------------------------------------------------
+
 
 @st.cache_data(show_spinner=False)
 def _load_setores(regiao: str) -> pd.DataFrame:
@@ -32,12 +31,14 @@ def _build_geojson(df: pd.DataFrame) -> dict:
             geom = wkt_loads(row["geometria_wkt"])
         except Exception:
             continue
-        features.append({
-            "type": "Feature",
-            "id": str(row["cd_setor"]),
-            "geometry": geom.__geo_interface__,
-            "properties": {"nome": row["nome"], "cd_setor": row["cd_setor"]},
-        })
+        features.append(
+            {
+                "type": "Feature",
+                "id": str(row["cd_setor"]),
+                "geometry": geom.__geo_interface__,
+                "properties": {"nome": row["nome"], "cd_setor": row["cd_setor"]},
+            }
+        )
     return {"type": "FeatureCollection", "features": features}
 
 
@@ -56,42 +57,48 @@ def _build_figure(
     if hover_z:
         hover += f"<br>{hover_z}"
     hover += "<extra></extra>"
-    fig = go.Figure(go.Choroplethmap(
-        geojson=geojson,
-        locations=df["cd_setor"].tolist(),
-        featureidkey="id",
-        z=z_values,
-        text=df["nome"].tolist(),
-        colorscale=colorscale,
-        showscale=colorbar_title is not None,
-        colorbar=dict(title=colorbar_title, thickness=14) if colorbar_title else None,
-        marker_opacity=0.65,
-        marker_line_width=1,
-        marker_line_color="#334155",
-        hovertemplate=hover,
-        # cd_setor fica no customdata para recuperar no evento de clique
-        customdata=df["cd_setor"].tolist(),
-    ))
+    fig = go.Figure(
+        go.Choroplethmap(
+            geojson=geojson,
+            locations=df["cd_setor"].tolist(),
+            featureidkey="id",
+            z=z_values,
+            text=df["nome"].tolist(),
+            colorscale=colorscale,
+            showscale=colorbar_title is not None,
+            colorbar=dict(title=colorbar_title, thickness=14)
+            if colorbar_title
+            else None,
+            marker_opacity=0.65,
+            marker_line_width=1,
+            marker_line_color="#334155",
+            hovertemplate=hover,
+            # cd_setor fica no customdata para recuperar no evento de clique
+            customdata=df["cd_setor"].tolist(),
+        )
+    )
 
     # Destaque do setor selecionado (borda mais grossa)
     if selecionado_cd is not None:
         df_sel = df[df["cd_setor"] == selecionado_cd]
         if not df_sel.empty:
             geojson_sel = _build_geojson(df_sel)
-            fig.add_trace(go.Choroplethmap(
-                geojson=geojson_sel,
-                locations=df_sel["cd_setor"].tolist(),
-                featureidkey="id",
-                z=[1.0],
-                text=df_sel["nome"].tolist(),
-                colorscale=[[0, "#f97316"], [1, "#f97316"]],
-                showscale=False,
-                marker_opacity=0.85,
-                marker_line_width=3,
-                marker_line_color="#c2410c",
-                hovertemplate="<b>%{text}</b> ✓<extra></extra>",
-                customdata=df_sel["cd_setor"].tolist(),
-            ))
+            fig.add_trace(
+                go.Choroplethmap(
+                    geojson=geojson_sel,
+                    locations=df_sel["cd_setor"].tolist(),
+                    featureidkey="id",
+                    z=[1.0],
+                    text=df_sel["nome"].tolist(),
+                    colorscale=[[0, "#f97316"], [1, "#f97316"]],
+                    showscale=False,
+                    marker_opacity=0.85,
+                    marker_line_width=3,
+                    marker_line_color="#c2410c",
+                    hovertemplate="<b>%{text}</b> ✓<extra></extra>",
+                    customdata=df_sel["cd_setor"].tolist(),
+                )
+            )
 
     center_lat = float(df["latitude_centroide"].mean())
     center_lon = float(df["longitude_centroide"].mean())
@@ -117,6 +124,7 @@ def _build_figure(
 # Componente público
 # ---------------------------------------------------------------------------
 
+
 class CensusMapComponent:
     """Mapa interativo de setores censitários.
 
@@ -127,7 +135,7 @@ class CensusMapComponent:
     @staticmethod
     def render_selector(regiao: str, key: str = "census_map") -> str | None:
         """Mapa de seleção de setor. Retorna o nome confirmado ou None."""
-        key_sel  = f"{key}_sel_cd"
+        key_sel = f"{key}_sel_cd"
         key_conf = f"{key}_conf_nome"
 
         st.session_state.setdefault(key_sel, None)
@@ -138,7 +146,7 @@ class CensusMapComponent:
             c1, c2 = st.columns([4, 1])
             c1.success(f"Setor selecionado: **{st.session_state[key_conf]}**")
             if c2.button("Alterar", key=f"{key}_alterar"):
-                st.session_state[key_sel]  = None
+                st.session_state[key_sel] = None
                 st.session_state[key_conf] = None
                 st.rerun()
             return st.session_state[key_conf]
@@ -213,7 +221,9 @@ class CensusMapComponent:
             st.warning(f"Nenhuma geometria disponível para '{regiao}'.")
             return
 
-        df = df_geo.merge(df_valores, left_on="cd_setor", right_on=coluna_cd, how="left")
+        df = df_geo.merge(
+            df_valores, left_on="cd_setor", right_on=coluna_cd, how="left"
+        )
         z_values = df[coluna_valor].fillna(0).tolist()
         geojson = _build_geojson(df)
 

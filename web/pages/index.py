@@ -1,6 +1,5 @@
 import pydeck as pdk
 import streamlit as st
-
 from services.queries.cube import kpis_home, rotas_mapa
 from services.ui import pagina
 from utils.format import fmt_num
@@ -11,17 +10,17 @@ pagina("Mobilidade Urbana · São Carlos")
 kpis = kpis_home()
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Capturas de posição", fmt_num(kpis["capturas"]), border = True)
-c2.metric("Veículos rastreados", str(kpis["veiculos"]), border = True)
-c3.metric("Linhas analisadas", str(kpis["linhas"]), border = True)
-c4.metric("Paradas no sistema", fmt_num(kpis["paradas"]), border = True)
+c1.metric("Capturas de posição", fmt_num(kpis["capturas"]), border=True)
+c2.metric("Veículos rastreados", str(kpis["veiculos"]), border=True)
+c3.metric("Linhas analisadas", str(kpis["linhas"]), border=True)
+c4.metric("Paradas no sistema", fmt_num(kpis["paradas"]), border=True)
 
 c5, c6, c7, c8 = st.columns(4)
-c5.metric("Atraso médio", fmt_num(kpis["atraso_medio"], "{:.2f} min"), border = True)
-c6.metric("No horário (ICO)", fmt_num(kpis["pct_horario"], "{:.1f}%"), border = True)
-c7.metric("Viagens rastreadas", fmt_num(kpis["viagens"]), border = True)
+c5.metric("Atraso médio", fmt_num(kpis["atraso_medio"], "{:.2f} min"), border=True)
+c6.metric("No horário (ICO)", fmt_num(kpis["pct_horario"], "{:.1f}%"), border=True)
+c7.metric("Viagens rastreadas", fmt_num(kpis["viagens"]), border=True)
 _periodo = f"{kpis['inicio'].strftime('%d/%m/%y')} – {kpis['fim'].strftime('%d/%m/%y')}"
-c8.metric("Período coberto", _periodo, border = True)
+c8.metric("Período coberto", _periodo, border=True)
 
 # ── Mapa estático ──────────────────────────────────────────────────────────────
 paths, pontos = rotas_mapa()
@@ -47,9 +46,7 @@ deck = pdk.Deck(
             radius_max_pixels=5,
         ),
     ],
-    initial_view_state=pdk.ViewState(
-        latitude=-22.0175, longitude=-47.8908, zoom=12
-    ),
+    initial_view_state=pdk.ViewState(latitude=-22.0175, longitude=-47.8908, zoom=12),
     map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
     tooltip={"html": "<b>Linha {linha}</b>"},
 )
