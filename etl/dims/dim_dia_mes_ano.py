@@ -116,5 +116,4 @@ class DimDiaMesAnoProcessor(BaseProcessor):
         self._criar_tmp_feriados(feriados)
         self._criar_tmp_periodos_letivos(periodos)
         self._con.execute(self.query)
-        self._con.execute("CREATE UNIQUE INDEX idx_dim_dia_mes_ano_data ON dim_dia_mes_ano (data_completa)")
         self._registrar("dim_dia_mes_ano")

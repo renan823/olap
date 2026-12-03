@@ -41,5 +41,4 @@ class DimHoraMinutoProcessor(BaseProcessor):
 
     def execute(self) -> None:
         self._con.execute(self.query)
-        self._con.execute("CREATE UNIQUE INDEX idx_dim_hora_minuto_hm ON dim_hora_minuto (hora, minuto)")
         self._registrar("dim_hora_minuto")
