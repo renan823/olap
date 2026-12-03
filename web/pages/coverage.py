@@ -10,35 +10,19 @@ st.write(
     "que atendem cada área."
 )
 
-with st.expander("Resultados de referência do relatório (C2)"):
-    st.write(
-        "São Carlos tinha 1.133 paradas e 36 linhas, com atendimento em 364 dos "
-        "476 setores censitários. O Centro obteve índice consolidado de 1,00. "
-        "O Sul registrou 0,48, com 124 paradas, 17 linhas e 686 partidas diárias "
-        "no recorte de dias úteis. Entre os distritos, o relatório destacou "
-        "Santa Eudóxia (0,13) e Água Vermelha (0,26)."
-    )
-
 col_caminho, col_nivel, col_dias = st.columns(3)
 caminho = col_caminho.selectbox("Hierarquia geográfica", options=IAT_HIERARQUIAS)
 niveis = list(IAT_HIERARQUIAS[caminho])
 nivel = col_nivel.select_slider(
-    "Nível geográfico", options=niveis, value=niveis[2], key=f"iat_nivel_{caminho}"
+    "Nível geográfico",
+    options=niveis,
+    value=niveis[-1],
+    key=f"iat_nivel_cobertura_{caminho}",
 )
 tipo_dia = col_dias.selectbox("Dias da programação", options=IAT_TIPOS_DIA)
 trilha(niveis, nivel)
 
-nivel_pai = None
-membro_pai = None
-if nivel == "Setor censitário":
-    nivel_pai = niveis[2]
-    areas = iat_rollup(nivel_pai, tipo_dia).dados["membro"]
-    if areas.empty:
-        st.warning("Não há áreas com setores censitários.")
-        st.stop()
-    membro_pai = st.selectbox(nivel_pai, options=areas, key=f"iat_area_{caminho}")
-
-df = iat_rollup(nivel, tipo_dia, nivel_pai=nivel_pai, membro_pai=membro_pai).dados
+df = iat_rollup(nivel, tipo_dia).dados
 
 if df.empty:
     st.warning("Não há dados de cobertura para este nível.")
@@ -58,59 +42,59 @@ else:
     st.info("O calendário da programação não contém datas para o recorte selecionado.")
 
 ordem_areas = df["membro"].tolist()
-eixo_area = alt.Y("membro:N", sort=ordem_areas, title=None)
-altura = max(160, len(df) * 32)
+eixo_area = alt.Y(
+    "membro:N", sort=ordem_areas, title=None, axis=alt.Axis(labelFontSize=13)
+)
+altura = max(320, len(df) * 56)
+col_a, col_b = st.columns(2, border=True)
 
-with st.container(height=460 if altura > 400 else "content"):
-    col_a, col_b = st.columns(2, border=True)
-
-    with col_a:
-        chart_paradas = (
-            alt.Chart(df, title="Paradas e linhas por área")
-            .transform_fold(["qtd_paradas", "qtd_linhas"], as_=["metrica", "valor"])
-            .transform_calculate(
-                indicador="datum.metrica === 'qtd_paradas' ? 'Paradas' : 'Linhas'"
-            )
-            .mark_bar()
-            .encode(
-                x=alt.X("valor:Q", title=None),
-                y=eixo_area,
-                yOffset=alt.YOffset("indicador:N", sort=["Paradas", "Linhas"]),
-                color=alt.Color(
-                    "indicador:N",
-                    scale=alt.Scale(
-                        domain=["Paradas", "Linhas"], range=["#457b9d", "#2a9d8f"]
-                    ),
-                    title=None,
+with col_a:
+    chart_paradas = (
+        alt.Chart(df, title="Paradas e linhas por área")
+        .transform_fold(["qtd_paradas", "qtd_linhas"], as_=["metrica", "valor"])
+        .transform_calculate(
+            indicador="datum.metrica === 'qtd_paradas' ? 'Paradas' : 'Linhas'"
+        )
+        .mark_bar()
+        .encode(
+            x=alt.X("valor:Q", title=None),
+            y=eixo_area,
+            yOffset=alt.YOffset("indicador:N", sort=["Paradas", "Linhas"]),
+            color=alt.Color(
+                "indicador:N",
+                scale=alt.Scale(
+                    domain=["Paradas", "Linhas"], range=["#457b9d", "#2a9d8f"]
                 ),
+                legend=alt.Legend(orient="top", title=None),
+            ),
+            tooltip=[
+                alt.Tooltip("membro:N", title=nivel),
+                alt.Tooltip("qtd_paradas:Q", format=",", title="Paradas"),
+                alt.Tooltip("qtd_linhas:Q", format=",", title="Linhas"),
+            ],
+        )
+        .properties(height=altura)
+    )
+    st.altair_chart(chart_paradas, width="stretch")
+
+if qtd_dias:
+    with col_b:
+        chart_partidas = (
+            alt.Chart(df, title="Partidas programadas por área")
+            .mark_bar(color="#457b9d")
+            .encode(
+                x=alt.X("qtd_partidas:Q", title="Média de partidas por dia"),
+                y=eixo_area,
                 tooltip=[
                     alt.Tooltip("membro:N", title=nivel),
-                    alt.Tooltip("qtd_paradas:Q", format=",", title="Paradas"),
-                    alt.Tooltip("qtd_linhas:Q", format=",", title="Linhas"),
+                    alt.Tooltip(
+                        "qtd_partidas:Q", format=",.2f", title="Partidas por dia"
+                    ),
                 ],
             )
             .properties(height=altura)
         )
-        st.altair_chart(chart_paradas, width="stretch")
-
-    if qtd_dias:
-        with col_b:
-            chart_partidas = (
-                alt.Chart(df, title="Partidas programadas por área")
-                .mark_bar(color="#457b9d")
-                .encode(
-                    x=alt.X("qtd_partidas:Q", title="Média de partidas por dia"),
-                    y=eixo_area,
-                    tooltip=[
-                        alt.Tooltip("membro:N", title=nivel),
-                        alt.Tooltip(
-                            "qtd_partidas:Q", format=",.2f", title="Partidas por dia"
-                        ),
-                    ],
-                )
-                .properties(height=altura)
-            )
-            st.altair_chart(chart_partidas, width="stretch")
+        st.altair_chart(chart_partidas, width="stretch")
 
 st.dataframe(
     df[

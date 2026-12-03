@@ -3,8 +3,8 @@
 from services.queries.cube import Consulta, exec_consulta
 
 IAT_HIERARQUIAS = {
-    "Por macrorregião": ("UF", "Município", "Macrorregião", "Setor censitário"),
-    "Por distrito": ("UF", "Município", "Distrito", "Setor censitário"),
+    "Por macrorregião": ("UF", "Município", "Macrorregião"),
+    "Por distrito": ("UF", "Município", "Distrito"),
 }
 
 IAT_TIPOS_DIA = {
