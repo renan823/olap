@@ -45,7 +45,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
         "Pontualidade geral",
         "Pontualidade por região",
         "Pontualidade por dimensão",
-        "Pontualidade - Dice",
+        "Pontualidade - Slice + Dice",
         "Pontualidade - Pivot",
     ]
 )

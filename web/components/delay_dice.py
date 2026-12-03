@@ -18,8 +18,16 @@ from utils.format import fmt_num
 class DelayDiceComponent:
     @staticmethod
     def render():
-        st.subheader("Pontualidade - Pivot")
-        
+        st.subheader("Pontualidade - Slice + Dice")
+
+        st.markdown(
+            """
+O **Slice** fixa o período e os filtros abaixo — isso recorta o cubo em uma fatia temporal e dimensional.
+O **Dice** exige pelo menos **duas dimensões restritas simultaneamente**,
+formando um subcubo onde os indicadores serão calculados.
+"""
+        )
+
         cobertura = periodo_disponivel()
         tipos = opcoes("d.tipo_dia")
         regioes = opcoes("r.nome_regiao")
