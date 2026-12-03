@@ -714,6 +714,52 @@ def rotas_mapa() -> tuple[list[dict], list[dict]]:
     return paths, df_paradas.to_dict("records")
 
 
+def capturas_por_linha_categoria() -> Consulta | None:
+    fonte, rota_col = from_tables()
+    if rota_col is None:
+        return None
+    nome_col = (
+        ", MIN(rt.nome_rota) AS nome_rota"
+        if rota_col == "rt.nome_curto"
+        else ", NULL AS nome_rota"
+    )
+    sql = f"""
+        SELECT {rota_col} AS linha,
+               fl.categoria_atraso,
+               COUNT(*) AS capturas
+               {nome_col}
+        {fonte}
+        WHERE {rota_col} IS NOT NULL
+          AND fl.categoria_atraso IS NOT NULL
+          AND fl.categoria_atraso != 'Não informado'
+        GROUP BY {rota_col}, fl.categoria_atraso
+        ORDER BY {rota_col}, fl.categoria_atraso
+    """
+    return exec_consulta(sql)
+
+
+def capturas_por_periodo_categoria(linha: str) -> Consulta | None:
+    fonte, rota_col = from_tables()
+    if rota_col is None:
+        return None
+    sql = f"""
+        SELECT h.periodo_dia,
+               CASE h.periodo_dia
+                   WHEN 'Madrugada' THEN 1 WHEN 'Manhã' THEN 2
+                   WHEN 'Tarde' THEN 3 WHEN 'Noite' THEN 4 ELSE 5
+               END AS periodo_ordem,
+               fl.categoria_atraso,
+               COUNT(*) AS capturas
+        {fonte}
+        WHERE {rota_col} = ?
+          AND fl.categoria_atraso IS NOT NULL
+          AND fl.categoria_atraso != 'Não informado'
+        GROUP BY 1, 2, 3
+        ORDER BY 2, 3
+    """
+    return exec_consulta(sql, (linha,))
+
+
 def kpis_por_linha(sub: Subcubo, min_capturas: int = 30) -> Consulta | None:
     fonte, rota_col = from_tables()
     if rota_col is None:
