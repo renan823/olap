@@ -32,11 +32,11 @@ class DelayByAttributes:
                 opcoes = membros(dimensao)
                 if not opcoes:
                     st.warning(f"A dimensão {dimensao} não tem membros.")
-                    st.stop()
+                    return
                 membro = st.selectbox("Membro", opcoes, index=min(0, len(opcoes) - 1))
 
         if membro is None:
-            st.stop()
+            return
 
         resumo = slice_resumo(dimensao, membro)
         hora = slice_por_hora(dimensao, membro)

@@ -41,7 +41,7 @@ class DelayDiceComponent:
 
         if not isinstance(periodo, tuple) or len(periodo) != 2:
             st.info("Escolha o início e o fim do período.")
-            st.stop()
+            return
 
         sub = Subcubo(
             inicio=periodo[0],
@@ -62,7 +62,7 @@ class DelayDiceComponent:
                 )
                 + " Selecione pelo menos mais uma."
             )
-            st.stop()
+            return
         st.caption("Subcubo restrito em: " + ", ".join(restritas) + ".")
 
         cubo = kpis()
